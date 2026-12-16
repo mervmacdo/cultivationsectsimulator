@@ -1,0 +1,196 @@
+// Every tunable number lives here. Values come from the design doc's first
+// slice; they are first guesses to tune in playtesting.
+import type { BuildingId, PillId, Realm, Root, SiteId, Trait } from './types';
+
+// ---- Open decisions (Claude's recommendations, pending Merv) ----
+export const GAME_TITLE = 'Sect Patriarch';
+export const DEFAULT_SECT_NAME = 'Azure Cloud Sect';
+export const MS_PER_DAY = 5000; // 1 game day = 5 s at 1x
+export const OFFLINE_CAP_HOURS = 8;
+/** Offline time runs at this fraction of 1x: 8 h away = 576 days (~48 min of play). */
+export const OFFLINE_SPEED = 0.1;
+/** Upkeep is waived while away, so a returning player doesn't find an empty, mutinous sect. */
+export const OFFLINE_UPKEEP = false;
+export const OFFLINE_DEATHS = false; // offline: injuries yes, deaths and desertions no
+export const PERMADEATH = true;
+
+export const DAYS_PER_YEAR = 360;
+export const LOG_LIMIT = 300;
+
+// ---- Cultivation ----
+export const BASE_DAILY_QI = 5;
+export const ROOT_MULT: Record<Root, number> = { mortal: 0.5, common: 1, good: 1.5, heavenly: 2.5 };
+export const ROOT_LABEL: Record<Root, string> = {
+  mortal: 'Mortal',
+  common: 'Common',
+  good: 'Good',
+  heavenly: 'Heavenly',
+};
+
+export interface RealmInfo {
+  label: string;
+  layers: number;
+  qiPerLayer: (layer: number) => number;
+  /** Power at layer 1..layers. */
+  power: (layer: number) => number;
+  lifespanYears: number;
+}
+
+export const REALMS: Record<Realm, RealmInfo> = {
+  qi: {
+    label: 'Qi Condensation',
+    layers: 9,
+    qiPerLayer: (layer) => 100 * layer,
+    power: (layer) => 10 * layer,
+    lifespanYears: 120,
+  },
+  foundation: {
+    label: 'Foundation Establishment',
+    layers: 3,
+    qiPerLayer: () => 3000,
+    power: (layer) => 90 + 100 * layer,
+    lifespanYears: 200,
+  },
+};
+export const FOUNDATION_LAYER_NAMES = ['Early', 'Mid', 'Late'];
+
+export const BREAKTHROUGH = {
+  base: 0.4,
+  perComprehension: 0.03, // per point above (or below) 5
+  cap: 0.95,
+  floor: 0.05,
+  /** Rolls at or above this are a qi deviation (worst 5%). */
+  deviationRoll: 0.95,
+  injuryDays: 15,
+  deviationDays: DAYS_PER_YEAR,
+  renown: 20,
+};
+
+// ---- Traits (4 in the slice) ----
+export const TRAITS: Record<Trait, { label: string; description: string }> = {
+  diligent: { label: 'Diligent', description: '+20% qi' },
+  reckless: { label: 'Reckless', description: '+25% power, 1.5x injury chance' },
+  greedy: { label: 'Greedy', description: 'Keeps 20% of their stone share' },
+  kind: { label: 'Kind', description: '+10% party power' },
+};
+export const DILIGENT_QI = 1.2;
+export const RECKLESS_POWER = 1.25;
+export const RECKLESS_INJURY = 1.5;
+export const GREEDY_CUT = 0.2;
+export const KIND_PARTY = 1.1;
+
+// ---- Economy ----
+export const UPKEEP_PER_DISCIPLE = 1;
+export const RECRUIT_COST = 30;
+export const CANDIDATE_INTERVAL = 10;
+export const REWARD_COST = 20;
+export const REWARD_LOYALTY = 15;
+export const DESERT_LOYALTY = 30;
+export const DESERT_CHANCE = 0.03;
+export const BEAST_CORE_VALUE = 15;
+
+export interface BuildingInfo {
+  label: string;
+  icon: string;
+  baseCost: number;
+  effect: string;
+  renown: number;
+}
+
+export const BUILDINGS: Record<BuildingId, BuildingInfo> = {
+  mainHall: { label: 'Main Hall', icon: '🏯', baseCost: 100, effect: '+3 disciple capacity', renown: 5 },
+  gatheringArray: { label: 'Spirit Gathering Array', icon: '🌀', baseCost: 150, effect: '+20% qi for everyone', renown: 2 },
+  herbGarden: { label: 'Herb Garden', icon: '🌿', baseCost: 60, effect: '+2 herbs per day', renown: 2 },
+  alchemyRoom: { label: 'Alchemy Room', icon: '⚗️', baseCost: 120, effect: 'Unlocks pill brewing', renown: 2 },
+};
+export const BASE_CAPACITY = 5; // at Main Hall level 1
+export const CAPACITY_PER_HALL_LEVEL = 3;
+export const ARRAY_QI_PER_LEVEL = 0.2;
+export const HERBS_PER_GARDEN_LEVEL = 2;
+export const BUILD_DAYS_PER_LEVEL = 3;
+
+export interface PillInfo {
+  label: string;
+  icon: string;
+  herbs: number;
+  alchemyLevel: number;
+  effect: string;
+}
+
+export const PILLS: Record<PillId, PillInfo> = {
+  qiGathering: { label: 'Qi Gathering Pill', icon: '💊', herbs: 5, alchemyLevel: 1, effect: '+50% qi for 10 days' },
+  healing: { label: 'Healing Pill', icon: '🩹', herbs: 3, alchemyLevel: 1, effect: 'Halves recovery time' },
+  foundation: { label: 'Foundation Pill', icon: '🔮', herbs: 20, alchemyLevel: 1, effect: '+15% breakthrough chance' },
+};
+export const QI_PILL_BONUS = 0.5;
+export const QI_PILL_DAYS = 10;
+export const FOUNDATION_PILL_BONUS = 0.15;
+
+// ---- Expeditions ----
+export interface SiteInfo {
+  label: string;
+  icon: string;
+  danger: number;
+  days: number;
+  stones: [number, number];
+  herbs: [number, number];
+  beastCores: [number, number];
+  treasureChance: number;
+  treasurePower: [number, number];
+}
+
+export const SITES: Record<SiteId, SiteInfo> = {
+  mistyWoods: {
+    label: 'Misty Woods', icon: '🌫️', danger: 25, days: 3,
+    stones: [20, 40], herbs: [3, 6], beastCores: [0, 0], treasureChance: 0, treasurePower: [0, 0],
+  },
+  abandonedMine: {
+    label: 'Abandoned Mine', icon: '⛏️', danger: 120, days: 5,
+    stones: [60, 120], herbs: [0, 0], beastCores: [0, 0], treasureChance: 0.05, treasurePower: [15, 40],
+  },
+  beastRidge: {
+    label: 'Beast Ridge', icon: '🐺', danger: 300, days: 8,
+    stones: [200, 400], herbs: [0, 0], beastCores: [1, 3], treasureChance: 0.15, treasurePower: [40, 90],
+  },
+};
+export const MAX_PARTY = 4;
+export const RATIO_SWING = 0.2;
+export const TREASURE_VALUE_PER_POWER = 3;
+export const SELL_WITHOUT_VAULT = 0.5;
+export const LIGHT_INJURY_DAYS = 5;
+export const INJURY_DAYS = 15;
+export const OFFLINE_NEAR_DEATH_DAYS = 30;
+
+export interface Outcome {
+  label: 'Triumph' | 'Success' | 'Partial' | 'Failure';
+  minRatio: number;
+  lootMult: [number, number];
+  injuryChance: number;
+  injuryDays: number;
+  deathChance: number;
+  renown: number;
+  loyalty: number;
+}
+
+// Ordered best first.
+export const OUTCOMES: Outcome[] = [
+  { label: 'Triumph', minRatio: 1.5, lootMult: [1.5, 1.5], injuryChance: 0, injuryDays: 0, deathChance: 0, renown: 2, loyalty: 5 },
+  { label: 'Success', minRatio: 1.0, lootMult: [1, 1], injuryChance: 0.1, injuryDays: LIGHT_INJURY_DAYS, deathChance: 0, renown: 1, loyalty: 3 },
+  { label: 'Partial', minRatio: 0.7, lootMult: [0.5, 0.5], injuryChance: 0.3, injuryDays: INJURY_DAYS, deathChance: 0, renown: 0, loyalty: 0 },
+  { label: 'Failure', minRatio: 0, lootMult: [0, 0.2], injuryChance: 0.5, injuryDays: INJURY_DAYS, deathChance: 0.1, renown: -3, loyalty: -5 },
+];
+export const DEATH_RENOWN = -2;
+export const DESERTION_RENOWN = -5;
+export const CONTRIBUTION_PER_STONES = 10; // 1 contribution per 10 stones of loot
+
+// ---- Recruits ----
+export const START_AGE_YEARS: [number, number] = [14, 24];
+export const SURNAMES = ['Lin', 'Zhao', 'Wang', 'Chen', 'Li', 'Su', 'Mo', 'Bai', 'Han', 'Xiao', 'Ye', 'Qin', 'Lu', 'Feng', 'Gu', 'Shen'];
+export const GIVEN_NAMES = [
+  'Yun', 'Feng', 'Xue', 'Hao', 'Lan', 'Jian', 'Mei', 'Tian', 'Rui', 'Ling', 'Chen', 'Yu', 'Shan', 'Qing',
+  'Wei', 'Yan', 'Zhi', 'Ning', 'Hua', 'Bo', 'Xin', 'Long', 'Ming', 'Yi',
+];
+export const TREASURE_NAMES = [
+  'Jade Talisman', 'Iron Spirit Sword', 'Cloudstep Boots', 'Bronze Mirror', 'Serpent Whip',
+  'Thunder Seal', 'Crimson Fan', 'Turtle Shell Shield', 'Moonlight Hairpin', 'Black Iron Saber',
+];
