@@ -1,5 +1,6 @@
 // Owns the live game: clock, autosave, offline catch-up. The simulation itself is in src/sim.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { openStore, type SaveStore } from './storage';
 import {
   advanceDays, applyOffline, dateLabel, MS_PER_DAY, newGame, parseSave, serialize, STORAGE_KEY,
   type ActionResult, type GameState, type OfflineReport, type Speed,
@@ -10,30 +11,37 @@ const TICK_MS = 200;
 /** A gap longer than this (sleeping laptop, frozen tab) is treated as time away. */
 const AWAY_GAP_MS = 60_000;
 
-interface Boot {
+export interface Boot {
+  store: SaveStore;
   state: GameState;
   speed: Speed;
   report: OfflineReport | null;
   loadError: string | null;
 }
 
-function boot(): Boot {
-  const raw = localStorage.getItem(STORAGE_KEY);
-  if (!raw) return { state: newGame(), speed: 1, report: null, loadError: null };
+/** Loads the saved game (or starts a new one) and applies time passed while away. */
+export async function boot(): Promise<Boot> {
+  const store = await openStore();
+  const raw = await store.load();
+  if (!raw) return { store, state: newGame(), speed: 1, report: null, loadError: null };
   try {
     const save = parseSave(raw);
-    if (save.speed === 0) return { state: save.state, speed: 0, report: null, loadError: null };
+    if (save.speed === 0) return { store, state: save.state, speed: 0, report: null, loadError: null };
     const { state, report } = applyOffline(save.state, Date.now() - save.savedAt);
-    return { state, speed: save.speed, report, loadError: null };
+    return { store, state, speed: save.speed, report, loadError: null };
   } catch (e) {
     // Never silently destroy a playthrough: keep the unreadable save under a backup key.
-    localStorage.setItem(`${STORAGE_KEY}-backup-${Date.now()}`, raw);
-    return { state: newGame(), speed: 0, report: null, loadError: (e as Error).message };
+    try {
+      localStorage.setItem(`${STORAGE_KEY}-backup-${Date.now()}`, raw);
+    } catch {
+      /* storage unavailable */
+    }
+    return { store, state: newGame(), speed: 0, report: null, loadError: (e as Error).message };
   }
 }
 
-export function useGame() {
-  const [initial] = useState(boot);
+export function useGame(initial: Boot) {
+  const { store } = initial;
   const [state, setState] = useState<GameState>(initial.state);
   const [speed, setSpeed] = useState<Speed>(initial.speed);
   const [report, setReport] = useState<OfflineReport | null>(initial.report);
@@ -50,12 +58,10 @@ export function useGame() {
   const lastTickRef = useRef(Date.now());
 
   const save = useCallback(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, serialize(stateRef.current, speedRef.current));
-    } catch {
-      setNotice('Autosave failed: browser storage is full or blocked. Export your save to keep it safe.');
-    }
-  }, []);
+    store.save(serialize(stateRef.current, speedRef.current)).catch(() => {
+      setNotice('Autosave failed. Export your save to keep it safe.');
+    });
+  }, [store]);
 
   // Clock
   useEffect(() => {
@@ -112,14 +118,10 @@ export function useGame() {
     return true;
   }, []);
 
-  const exportSave = useCallback(() => {
-    const blob = new Blob([serialize(stateRef.current, speedRef.current)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `sect-save-day-${stateRef.current.day}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  }, []);
+  const exportSave = useCallback(async () => {
+    const text = serialize(stateRef.current, speedRef.current);
+    setNotice(await store.exportFile(`sect-save-day-${stateRef.current.day}.json`, text));
+  }, [store]);
 
   const importSave = useCallback(async (file: File) => {
     try {
@@ -146,6 +148,6 @@ export function useGame() {
 
   return {
     state, speed, setSpeed, run, report, dismissReport: () => setReport(null),
-    notice, dismissNotice: () => setNotice(null), dayProgress, exportSave, importSave, restart,
+    notice, dismissNotice: () => setNotice(null), dayProgress, exportSave, importSave, restart, storeLabel: store.label,
   };
 }

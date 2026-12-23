@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GAME_TITLE, dateLabel, renameSect, type Speed } from '../sim';
-import { useGame } from './useGame';
+import { boot, useGame, type Boot } from './useGame';
 import { DisciplesPanel } from './panels/Disciples';
 import { ExpeditionsPanel } from './panels/Expeditions';
 import { BuildingsPanel } from './panels/Buildings';
@@ -28,9 +28,20 @@ const SPEEDS: { value: Speed; label: string }[] = [
 ];
 
 export function App() {
-  const game = useGame();
+  const [initial, setInitial] = useState<Boot | null>(null);
+  useEffect(() => {
+    boot().then(setInitial);
+  }, []);
+  if (!initial) return <div className="loading">Opening the sect gates…</div>;
+  return <Game initial={initial} />;
+}
+
+function Game({ initial }: { initial: Boot }) {
+  const game = useGame(initial);
   const { state, speed, setSpeed, run } = game;
   const [tab, setTab] = useState<TabId>('disciples');
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [confirmNew, setConfirmNew] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const r = state.resources;
 
@@ -65,21 +76,32 @@ export function App() {
             <div className="menuBody">
               <button onClick={game.exportSave}>Export save file</button>
               <button onClick={() => fileRef.current?.click()}>Import save file</button>
-              <button
-                onClick={() => {
-                  const name = prompt('Rename your sect', state.sectName);
-                  if (name) run((s) => renameSect(s, name));
-                }}
-              >
-                Rename sect
-              </button>
+              {renaming === null ? (
+                <button onClick={() => setRenaming(state.sectName)}>Rename sect</button>
+              ) : (
+                <form
+                  className="rename"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (run((s) => renameSect(s, renaming))) setRenaming(null);
+                  }}
+                >
+                  <input id="sect-name" value={renaming} maxLength={40} autoFocus onChange={(e) => setRenaming(e.target.value)} />
+                  <button className="primary">Save</button>
+                </form>
+              )}
               <button
                 className="danger"
-                onClick={() => confirm('Start a new game? Your current playthrough will be overwritten. Export it first to keep it.') && game.restart()}
+                onClick={() => {
+                  if (!confirmNew) return setConfirmNew(true);
+                  setConfirmNew(false);
+                  game.restart();
+                }}
+                onBlur={() => setConfirmNew(false)}
               >
-                New game
+                {confirmNew ? 'Tap again: erase this playthrough' : 'New game'}
               </button>
-              <p className="hint">Autosaves every 30 seconds and when you leave the tab.</p>
+              <p className="hint">Autosaves to {game.storeLabel} every 30 seconds and when you leave. Export first to keep a copy before a new game.</p>
             </div>
             <input
               ref={fileRef}
