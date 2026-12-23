@@ -4,7 +4,7 @@ import { MS_PER_DAY, OFFLINE_CAP_HOURS, OFFLINE_SPEED } from './config';
 import { advanceDays } from './advance';
 import type { GameState, LogEntry, Resources } from './types';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 export const STORAGE_KEY = 'sect-patriarch-save';
 
 export type Speed = 0 | 1 | 2 | 4;
@@ -20,14 +20,32 @@ type Migration = (old: any) => any;
 
 /** MIGRATIONS[n] upgrades a version-n save to version n+1. */
 export const MIGRATIONS: Record<number, Migration> = {
-  // 1: (save) => ({ ...save, version: 2, state: { ...save.state, newField: 0 } }),
+  // v2 adds disciple paths. Old disciples get one picked from their id so it is stable.
+  1: (save) => {
+    const paths = ['sword', 'alchemy', 'formation', 'beast', 'body', 'talisman'];
+    const withPath = (d: any) => ({ ...d, path: d.path ?? paths[hashId(d.id) % paths.length] });
+    return {
+      ...save,
+      version: 2,
+      state: { ...save.state, disciples: save.state.disciples.map(withPath), candidates: save.state.candidates.map(withPath) },
+    };
+  },
 };
+
+function hashId(id: string): number {
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return h;
+}
 
 export function migrate(raw: unknown, migrations: Record<number, Migration> = MIGRATIONS, target = SAVE_VERSION): SaveFile {
   if (!raw || typeof raw !== 'object') throw new Error('Not a save file.');
   let save = raw as any;
   if (typeof save.version !== 'number') throw new Error('Save file has no version.');
   if (save.version > target) throw new Error(`Save is from a newer version of the game (v${save.version}).`);
+  if (!save.state || typeof save.state.day !== 'number' || !Array.isArray(save.state.disciples)) {
+    throw new Error('Save file is damaged.');
+  }
   while (save.version < target) {
     const m = migrations[save.version];
     if (!m) throw new Error(`No migration from save v${save.version}.`);

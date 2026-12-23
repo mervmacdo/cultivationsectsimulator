@@ -2,7 +2,7 @@ import {
   DAYS_PER_YEAR, DEFAULT_SECT_NAME, GIVEN_NAMES, LOG_LIMIT, START_AGE_YEARS, SURNAMES,
 } from './config';
 import { chance, pick, rand, randInt, weighted } from './rng';
-import type { Disciple, GameState, LogTone, Root, Trait } from './types';
+import type { Disciple, GameState, LogTone, Path, Root, Trait } from './types';
 
 export function newId(s: GameState, prefix: string): string {
   return `${prefix}${s.nextId++}`;
@@ -19,6 +19,7 @@ function rollStat(s: GameState): number {
 }
 
 const ALL_TRAITS: Trait[] = ['diligent', 'reckless', 'greedy', 'kind'];
+export const ALL_PATHS: Path[] = ['sword', 'alchemy', 'formation', 'beast', 'body', 'talisman'];
 
 /** Root odds improve with renown. */
 export function rootWeights(renown: number): Record<Root, number> {
@@ -41,6 +42,7 @@ export function makeDisciple(s: GameState, root?: Root): Disciple {
     luck: rollStat(s),
     loyalty: randInt(s, 55, 75),
     traits,
+    path: pick(s, ALL_PATHS),
     realm: 'qi',
     layer: 1,
     qi: 0,

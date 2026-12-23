@@ -1,5 +1,6 @@
 import type { ActionResult, Disciple, GameState } from '../sim';
-import { ROOT_LABEL, TRAITS, qiNeeded, realmLabel, status, ageYears } from '../sim';
+import { PATHS, ROOT_LABEL, TRAITS, qiNeeded, realmLabel, status, ageYears } from '../sim';
+import { Portrait, RANK_LABEL, rankOf } from './art/Portrait';
 
 export interface PanelProps {
   state: GameState;
@@ -26,8 +27,16 @@ export function statusText(d: Disciple): string {
 export function DiscipleSummary({ d }: { d: Disciple }) {
   return (
     <div className="dsum">
+      <div className="portrait">
+        <Portrait d={d} size={76} />
+      </div>
+      <div className="dinfo">
       <div className="dname">
         <strong>{d.name}</strong> <span className={`root root-${d.root}`}>{ROOT_LABEL[d.root]} root</span>
+      </div>
+      <div className="pathline">
+        <span className="path" style={{ background: PATHS[d.path].color }}>{PATHS[d.path].label}</span>
+        <span className="muted small">{RANK_LABEL[rankOf(d)]} · {PATHS[d.path].description}</span>
       </div>
       <div className="muted">
         {realmLabel(d)} · age {ageYears(d)} · 🧠{d.comprehension} 💪{d.constitution} 🍀{d.luck}
@@ -38,6 +47,7 @@ export function DiscipleSummary({ d }: { d: Disciple }) {
             {TRAITS[t].label}
           </span>
         ))}
+      </div>
       </div>
     </div>
   );

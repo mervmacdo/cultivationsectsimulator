@@ -1,6 +1,7 @@
 export type Realm = 'qi' | 'foundation';
 export type Root = 'mortal' | 'common' | 'good' | 'heavenly';
 export type Trait = 'diligent' | 'reckless' | 'greedy' | 'kind';
+export type Path = 'sword' | 'alchemy' | 'formation' | 'beast' | 'body' | 'talisman';
 export type BuildingId = 'mainHall' | 'gatheringArray' | 'herbGarden' | 'alchemyRoom';
 export type PillId = 'qiGathering' | 'healing' | 'foundation';
 export type SiteId = 'mistyWoods' | 'abandonedMine' | 'beastRidge';
@@ -16,6 +17,7 @@ export interface Disciple {
   luck: number; // 1-10
   loyalty: number; // 0-100
   traits: Trait[];
+  path: Path;
   realm: Realm;
   layer: number;
   qi: number;

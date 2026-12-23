@@ -2,7 +2,7 @@
 import {
   BUILDINGS, CANDIDATE_INTERVAL, CONTRIBUTION_PER_STONES, DEATH_RENOWN, DESERTION_RENOWN, DESERT_CHANCE,
   DESERT_LOYALTY, GREEDY_CUT, HERBS_PER_GARDEN_LEVEL, OFFLINE_DEATHS, OFFLINE_UPKEEP, OFFLINE_NEAR_DEATH_DAYS, OUTCOMES,
-  PERMADEATH, RATIO_SWING, RECKLESS_INJURY, REALMS, SITES, TREASURE_NAMES, TREASURE_VALUE_PER_POWER,
+  PERMADEATH, RATIO_SWING, RECKLESS_INJURY, BEAST_LUCK, BODY_INJURY, TALISMAN_PARTY_INJURY, REALMS, SITES, TREASURE_NAMES, TREASURE_VALUE_PER_POWER,
   UPKEEP_PER_DISCIPLE,
 } from './config';
 import { chance, pick, rand, randInt } from './rng';
@@ -167,7 +167,7 @@ function resolveExpedition(s: GameState, e: Expedition, opts: AdvanceOptions): v
   s.renown = Math.max(0, s.renown + outcome.renown);
 
   // Treasure: luck raises the odds; a triumph gets a second roll.
-  const avgLuck = members.reduce((a, d) => a + d.luck, 0) / members.length;
+  const avgLuck = members.reduce((a, d) => a + d.luck + (d.path === 'beast' ? BEAST_LUCK : 0), 0) / members.length;
   const tChance = site.treasureChance * lootMult * (1 + (avgLuck - 5) * 0.1);
   const found: string[] = [];
   const rolls = outcome.label === 'Triumph' ? 2 : 1;
@@ -194,6 +194,7 @@ function resolveExpedition(s: GameState, e: Expedition, opts: AdvanceOptions): v
   );
 
   // Injuries and deaths
+  const hasTalisman = members.some((d) => d.path === 'talisman');
   for (const d of members) {
     const deathChance = outcome.deathChance * (1.2 - d.constitution * 0.04);
     if (deathChance > 0 && chance(s, deathChance)) {
@@ -207,7 +208,11 @@ function resolveExpedition(s: GameState, e: Expedition, opts: AdvanceOptions): v
       }
       continue;
     }
-    const injuryChance = outcome.injuryChance * (d.traits.includes('reckless') ? RECKLESS_INJURY : 1);
+    const injuryChance =
+      outcome.injuryChance *
+      (d.traits.includes('reckless') ? RECKLESS_INJURY : 1) *
+      (d.path === 'body' ? BODY_INJURY : 1) *
+      (hasTalisman ? TALISMAN_PARTY_INJURY : 1);
     if (injuryChance > 0 && chance(s, injuryChance)) {
       const light = outcome.label === 'Success';
       injure(d, outcome.injuryDays, light ? 'light injury' : 'injured');

@@ -1,6 +1,6 @@
 // Every tunable number lives here. Values come from the design doc's first
 // slice; they are first guesses to tune in playtesting.
-import type { BuildingId, PillId, Realm, Root, SiteId, Trait } from './types';
+import type { BuildingId, Path, PillId, Realm, Root, SiteId, Trait } from './types';
 
 // ---- Open decisions (Claude's recommendations, pending Merv) ----
 export const GAME_TITLE = 'Sect Patriarch';
@@ -73,6 +73,23 @@ export const TRAITS: Record<Trait, { label: string; description: string }> = {
   greedy: { label: 'Greedy', description: 'Keeps 20% of their stone share' },
   kind: { label: 'Kind', description: '+10% party power' },
 };
+// ---- Paths: what a disciple is training to be. First-pass effects, tune in playtesting. ----
+export const PATHS: Record<Path, { label: string; color: string; description: string }> = {
+  sword: { label: 'Sword', color: '#3b5f8a', description: '+20% expedition power' },
+  alchemy: { label: 'Alchemy', color: '#8a5a1f', description: 'Each alchemist at home saves 1 herb per brew (max 2)' },
+  formation: { label: 'Formation', color: '#2f6f62', description: 'Each array master at home adds +5% qi sect-wide (max 3)' },
+  beast: { label: 'Beast taming', color: '#6f7d4c', description: '+15% power from a beast companion, +2 luck on finds' },
+  body: { label: 'Body refining', color: '#9b3b2c', description: 'Roots matter less (min 1x qi); 30% fewer injuries' },
+  talisman: { label: 'Talisman', color: '#7d6418', description: 'Party takes 20% fewer injuries' },
+};
+export const SWORD_POWER = 1.2;
+export const BEAST_POWER = 1.15;
+export const BEAST_LUCK = 2;
+export const BODY_INJURY = 0.7;
+export const TALISMAN_PARTY_INJURY = 0.8;
+export const FORMATION_QI = 0.05;
+export const PATH_BONUS_CAP = { alchemy: 2, formation: 3 };
+
 export const DILIGENT_QI = 1.2;
 export const RECKLESS_POWER = 1.25;
 export const RECKLESS_INJURY = 1.5;

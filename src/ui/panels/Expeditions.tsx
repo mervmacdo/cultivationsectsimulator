@@ -3,6 +3,7 @@ import {
   MAX_PARTY, OUTCOMES, SITES, disciplePower, partyPower, realmLabel, sendExpedition, status, type SiteId,
 } from '../../sim';
 import { type PanelProps } from '../common';
+import { RegionMap } from '../art/RegionMap';
 
 function outcomeLabel(ratio: number): string {
   return OUTCOMES.find((o) => ratio >= o.minRatio)!.label;
@@ -10,6 +11,7 @@ function outcomeLabel(ratio: number): string {
 
 export function ExpeditionsPanel({ state, run }: PanelProps) {
   const [picked, setPicked] = useState<string[]>([]);
+  const [selected, setSelected] = useState<SiteId | null>(null);
   const available = state.disciples.filter((d) => status(d) === 'cultivating');
   const party = picked
     .map((id) => available.find((d) => d.id === id))
@@ -25,6 +27,16 @@ export function ExpeditionsPanel({ state, run }: PanelProps) {
 
   return (
     <div>
+      <div className="mapWrap">
+        <RegionMap
+          state={state}
+          selected={selected}
+          onSelect={(id) => {
+            setSelected(id);
+            document.getElementById(`site-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }}
+        />
+      </div>
       {state.expeditions.length > 0 && (
         <>
           <h3>Away</h3>
@@ -73,7 +85,7 @@ export function ExpeditionsPanel({ state, run }: PanelProps) {
             site.treasureChance > 0 && `${Math.round(site.treasureChance * 100)}% treasure 💎`,
           ].filter(Boolean);
           return (
-            <div key={id} className="card site">
+            <div key={id} id={`site-${id}`} className={`card site ${selected === id ? 'on' : ''}`} onClick={() => setSelected(id)}>
               <h4>
                 {site.icon} {site.label}
               </h4>

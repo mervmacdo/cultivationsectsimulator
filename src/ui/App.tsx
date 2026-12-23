@@ -4,6 +4,7 @@ import { boot, useGame, type Boot } from './useGame';
 import { DisciplesPanel } from './panels/Disciples';
 import { ExpeditionsPanel } from './panels/Expeditions';
 import { BuildingsPanel } from './panels/Buildings';
+import { SectScene } from './art/SectScene';
 import { AlchemyPanel } from './panels/Alchemy';
 import { GatePanel } from './panels/Gate';
 import { TreasuryPanel } from './panels/Treasury';
@@ -11,9 +12,9 @@ import { Chronicle } from './panels/Chronicle';
 import { OfflineModal } from './OfflineModal';
 
 const TABS = [
+  { id: 'sect', label: '🏯 Sect' },
   { id: 'disciples', label: '🧘 Disciples' },
-  { id: 'expeditions', label: '🗺️ Expeditions' },
-  { id: 'buildings', label: '🏯 Buildings' },
+  { id: 'expeditions', label: '🗺️ Map' },
   { id: 'alchemy', label: '⚗️ Alchemy' },
   { id: 'gate', label: '⛩️ Gate' },
   { id: 'treasury', label: '💎 Treasury' },
@@ -39,7 +40,7 @@ export function App() {
 function Game({ initial }: { initial: Boot }) {
   const game = useGame(initial);
   const { state, speed, setSpeed, run } = game;
-  const [tab, setTab] = useState<TabId>('disciples');
+  const [tab, setTab] = useState<TabId>('sect');
   const [renaming, setRenaming] = useState<string | null>(null);
   const [confirmNew, setConfirmNew] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -136,7 +137,14 @@ function Game({ initial }: { initial: Boot }) {
           <section className="panel">
             {tab === 'disciples' && <DisciplesPanel state={state} run={run} />}
             {tab === 'expeditions' && <ExpeditionsPanel state={state} run={run} />}
-            {tab === 'buildings' && <BuildingsPanel state={state} run={run} />}
+            {tab === 'sect' && (
+              <>
+                <div className="sceneWrap">
+                  <SectScene state={state} />
+                </div>
+                <BuildingsPanel state={state} run={run} />
+              </>
+            )}
             {tab === 'alchemy' && <AlchemyPanel state={state} run={run} />}
             {tab === 'gate' && <GatePanel state={state} run={run} />}
             {tab === 'treasury' && <TreasuryPanel state={state} run={run} />}

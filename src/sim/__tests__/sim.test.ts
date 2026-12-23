@@ -36,10 +36,21 @@ describe('determinism and saves', () => {
       1: (save: any) => ({ ...save, version: 2, state: { ...save.state, a: 1 } }),
       2: (save: any) => ({ ...save, version: 3, state: { ...save.state, b: save.state.a + 1 } }),
     };
-    const v1 = JSON.parse(serialize(newGame(3), 1));
+    const v1 = { ...JSON.parse(serialize(newGame(3), 1)), version: 1 };
     const out = migrate(v1, migrations, 3) as any;
     expect(out.version).toBe(3);
     expect(out.state.b).toBe(2);
+  });
+
+  // Why: playthroughs saved before paths existed must still load, and keep the same path on every load.
+  it('upgrades a v1 save (no paths) to v2 with stable paths', () => {
+    const v2 = JSON.parse(serialize(newGame(8), 1));
+    const v1 = { ...v2, version: 1, state: { ...v2.state, disciples: v2.state.disciples.map(({ path, ...d }: any) => d) } };
+    const a = migrate(structuredClone(v1));
+    const b = migrate(structuredClone(v1));
+    expect(a.version).toBe(SAVE_VERSION);
+    expect(a.state.disciples.every((d) => typeof d.path === 'string')).toBe(true);
+    expect(a.state.disciples.map((d) => d.path)).toEqual(b.state.disciples.map((d) => d.path));
   });
 
   it('rejects saves from a newer version and junk files', () => {

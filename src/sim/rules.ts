@@ -2,9 +2,10 @@
 import {
   ARRAY_QI_PER_LEVEL, BASE_CAPACITY, BASE_DAILY_QI, BREAKTHROUGH, BUILDINGS, BUILD_DAYS_PER_LEVEL,
   CAPACITY_PER_HALL_LEVEL, DAYS_PER_YEAR, DILIGENT_QI, FOUNDATION_LAYER_NAMES, FOUNDATION_PILL_BONUS,
-  KIND_PARTY, QI_PILL_BONUS, REALMS, RECKLESS_POWER, ROOT_MULT,
+  KIND_PARTY, QI_PILL_BONUS, REALMS, RECKLESS_POWER, ROOT_MULT, SWORD_POWER, BEAST_POWER, FORMATION_QI,
+  PATH_BONUS_CAP, PILLS,
 } from './config';
-import type { BuildingId, Disciple, GameState, Status } from './types';
+import type { BuildingId, Disciple, GameState, Path, PillId, Status } from './types';
 
 export function status(d: Disciple): Status {
   if (d.expeditionId) return 'expedition';
@@ -20,9 +21,16 @@ export function qiNeeded(d: Disciple): number {
   return REALMS[d.realm].qiPerLayer(d.layer);
 }
 
+/** Disciples of a path who are at home and not injured. */
+export function atHome(s: GameState, path: Path): number {
+  return s.disciples.filter((d) => d.path === path && status(d) === 'cultivating').length;
+}
+
 export function dailyQi(s: GameState, d: Disciple): number {
-  let qi = BASE_DAILY_QI * ROOT_MULT[d.root];
+  const root = d.path === 'body' ? Math.max(1, ROOT_MULT[d.root]) : ROOT_MULT[d.root];
+  let qi = BASE_DAILY_QI * root;
   qi *= 1 + ARRAY_QI_PER_LEVEL * s.buildings.gatheringArray;
+  qi *= 1 + FORMATION_QI * Math.min(PATH_BONUS_CAP.formation, atHome(s, 'formation'));
   if (d.qiPillDays > 0) qi *= 1 + QI_PILL_BONUS;
   if (d.traits.includes('diligent')) qi *= DILIGENT_QI;
   return qi;
@@ -51,6 +59,8 @@ export function realmPower(d: Disciple): number {
 export function disciplePower(s: GameState, d: Disciple): number {
   let p = realmPower(d) * (0.8 + d.constitution / 25);
   if (d.traits.includes('reckless')) p *= RECKLESS_POWER;
+  if (d.path === 'sword') p *= SWORD_POWER;
+  if (d.path === 'beast') p *= BEAST_POWER;
   const t = d.treasureId ? s.treasures.find((x) => x.id === d.treasureId) : undefined;
   return p + (t?.power ?? 0);
 }
@@ -58,6 +68,10 @@ export function disciplePower(s: GameState, d: Disciple): number {
 export function partyPower(s: GameState, members: Disciple[]): number {
   const sum = members.reduce((acc, d) => acc + disciplePower(s, d), 0);
   return members.some((d) => d.traits.includes('kind')) ? sum * KIND_PARTY : sum;
+}
+
+export function brewCost(s: GameState, pill: PillId): number {
+  return Math.max(1, PILLS[pill].herbs - Math.min(PATH_BONUS_CAP.alchemy, atHome(s, 'alchemy')));
 }
 
 export function buildCost(s: GameState, b: BuildingId): number {

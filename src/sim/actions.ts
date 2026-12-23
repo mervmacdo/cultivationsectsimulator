@@ -5,7 +5,7 @@ import {
 } from './config';
 import { injure } from './advance';
 import { rand } from './rng';
-import { breakthroughChance, buildCost, buildDays, canBreakthrough, capacity, status } from './rules';
+import { breakthroughChance, brewCost, buildCost, buildDays, canBreakthrough, capacity, status } from './rules';
 import { log, newId } from './state';
 import type { BuildingId, Disciple, GameState, PillId, SiteId } from './types';
 
@@ -50,8 +50,9 @@ export function brew(state: GameState, pill: PillId): ActionResult {
   return act(state, (s) => {
     const p = PILLS[pill];
     if (s.buildings.alchemyRoom < p.alchemyLevel) return `Needs Alchemy Room level ${p.alchemyLevel}.`;
-    if (s.resources.herbs < p.herbs) return `Needs ${p.herbs} herbs.`;
-    s.resources.herbs -= p.herbs;
+    const cost = brewCost(s, pill);
+    if (s.resources.herbs < cost) return `Needs ${cost} herbs.`;
+    s.resources.herbs -= cost;
     s.pills[pill]++;
   });
 }
