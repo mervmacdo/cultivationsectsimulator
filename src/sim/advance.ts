@@ -7,8 +7,10 @@ import {
 } from './config';
 import { chance, pick, rand, randInt } from './rng';
 import { lifespanDays, partyPower, qiNeeded, realmLabel, status, dailyQi } from './rules';
-import { log, newId, rollCandidates } from './state';
+import { injure, log, newId, rollCandidates } from './state';
 import type { Disciple, Expedition, GameState } from './types';
+import { tickEvents } from './events';
+import { tickOrders, tickWorld } from './world';
 
 export interface AdvanceOptions {
   /** Offline catch-up: injuries can happen, but deaths and desertions cannot. */
@@ -103,6 +105,10 @@ function step(s: GameState, opts: AdvanceOptions): void {
     s.candidates = rollCandidates(s);
     log(s, `${s.candidates.length} candidate${s.candidates.length > 1 ? 's arrive' : ' arrives'} at the sect gate.`, 'info');
   }
+
+  tickWorld(s, !!opts.offline);
+  tickOrders(s);
+  tickEvents(s, !!opts.offline);
 }
 
 function cultivate(s: GameState, d: Disciple): void {
@@ -141,6 +147,10 @@ function resolveExpedition(s: GameState, e: Expedition, opts: AdvanceOptions): v
   s.expeditions = s.expeditions.filter((x) => x.id !== e.id);
   for (const d of members) d.expeditionId = null;
   if (members.length === 0) return;
+  if (e.fled) {
+    log(s, `The party returns from the road to ${site.label} with nothing.`, 'info');
+    return;
+  }
 
   const power = partyPower(s, members);
   const ratio = (power / site.danger) * (1 + (rand(s) * 2 - 1) * RATIO_SWING);
@@ -218,12 +228,5 @@ function resolveExpedition(s: GameState, e: Expedition, opts: AdvanceOptions): v
       injure(d, outcome.injuryDays, light ? 'light injury' : 'injured');
       log(s, `${d.name} was ${light ? 'lightly ' : ''}injured.`, 'bad');
     }
-  }
-}
-
-export function injure(d: Disciple, days: number, label: string): void {
-  if (days >= d.injuryDays) {
-    d.injuryDays = days;
-    d.injuryLabel = label;
   }
 }

@@ -2,9 +2,10 @@
 // add a migration from the previous version so old playthroughs keep working.
 import { MS_PER_DAY, OFFLINE_CAP_HOURS, OFFLINE_SPEED } from './config';
 import { advanceDays } from './advance';
+import { defaultOrders, initialRivals } from './state';
 import type { GameState, LogEntry, Resources } from './types';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const STORAGE_KEY = 'sect-patriarch-save';
 
 export type Speed = 0 | 1 | 2 | 4;
@@ -30,6 +31,12 @@ export const MIGRATIONS: Record<number, Migration> = {
       state: { ...save.state, disciples: save.state.disciples.map(withPath), candidates: save.state.candidates.map(withPath) },
     };
   },
+  // v3 adds tiers, rival sects, standing orders and events.
+  2: (save) => ({
+    ...save,
+    version: 3,
+    state: { ...save.state, tier: 'local', discovered: ['mistyWoods', 'abandonedMine', 'beastRidge'], rivals: initialRivals(), orders: defaultOrders(), events: [] },
+  }),
 };
 
 function hashId(id: string): number {

@@ -1,6 +1,6 @@
 // Every tunable number lives here. Values come from the design doc's first
 // slice; they are first guesses to tune in playtesting.
-import type { BuildingId, Path, PillId, Realm, Root, SiteId, Trait } from './types';
+import type { BuildingId, Path, PillId, Realm, RivalId, Root, SiteId, Tier, Trait } from './types';
 
 // ---- Open decisions (Claude's recommendations, pending Merv) ----
 export const GAME_TITLE = 'Sect Patriarch';
@@ -146,6 +146,9 @@ export const FOUNDATION_PILL_BONUS = 0.15;
 // ---- Expeditions ----
 export interface SiteInfo {
   label: string;
+  tier: Tier;
+  /** Renown needed before scouts find it. */
+  unlockRenown: number;
   icon: string;
   danger: number;
   days: number;
@@ -158,18 +161,71 @@ export interface SiteInfo {
 
 export const SITES: Record<SiteId, SiteInfo> = {
   mistyWoods: {
-    label: 'Misty Woods', icon: '🌫️', danger: 25, days: 3,
+    label: 'Misty Woods', icon: '🌫️', tier: 'local', unlockRenown: 0, danger: 25, days: 3,
     stones: [20, 40], herbs: [3, 6], beastCores: [0, 0], treasureChance: 0, treasurePower: [0, 0],
   },
+  ghostBamboo: {
+    label: 'Ghost Bamboo Grove', icon: '🎋', tier: 'local', unlockRenown: 30, danger: 70, days: 4,
+    stones: [30, 60], herbs: [8, 15], beastCores: [0, 0], treasureChance: 0.03, treasurePower: [10, 25],
+  },
   abandonedMine: {
-    label: 'Abandoned Mine', icon: '⛏️', danger: 120, days: 5,
+    label: 'Abandoned Mine', icon: '⛏️', tier: 'local', unlockRenown: 0, danger: 120, days: 5,
     stones: [60, 120], herbs: [0, 0], beastCores: [0, 0], treasureChance: 0.05, treasurePower: [15, 40],
   },
+  sunkenTomb: {
+    label: 'Sunken Tomb', icon: '⚱️', tier: 'local', unlockRenown: 80, danger: 200, days: 6,
+    stones: [120, 260], herbs: [0, 0], beastCores: [0, 0], treasureChance: 0.25, treasurePower: [25, 60],
+  },
   beastRidge: {
-    label: 'Beast Ridge', icon: '🐺', danger: 300, days: 8,
+    label: 'Beast Ridge', icon: '🐺', tier: 'local', unlockRenown: 0, danger: 300, days: 8,
     stones: [200, 400], herbs: [0, 0], beastCores: [1, 3], treasureChance: 0.15, treasurePower: [40, 90],
   },
+  crimsonMarsh: {
+    label: 'Crimson Lotus Marsh', icon: '🪷', tier: 'region', unlockRenown: 1000, danger: 500, days: 7,
+    stones: [300, 500], herbs: [20, 40], beastCores: [1, 2], treasureChance: 0.15, treasurePower: [60, 120],
+  },
+  thunderPeak: {
+    label: 'Thunder Peak', icon: '⚡', tier: 'region', unlockRenown: 1000, danger: 900, days: 10,
+    stones: [600, 1200], herbs: [0, 0], beastCores: [2, 4], treasureChance: 0.3, treasurePower: [100, 200],
+  },
 };
+/** Region tier opens at this renown once a disciple reaches Foundation Establishment. */
+export const REGION_RENOWN = 1000;
+
+// ---- Rival sects ----
+export const RIVALS: Record<RivalId, { name: string; color: string; strength: number; relation: number; growth: number }> = {
+  bloodMoon: { name: 'Blood Moon Sect', color: '#8f1d22', strength: 140, relation: -30, growth: 0.35 },
+  azureSword: { name: 'Azure Sword Pavilion', color: '#3b5f8a', strength: 110, relation: 0, growth: 0.3 },
+  hundredHerb: { name: 'Hundred Herb Valley', color: '#4d7a3e', strength: 60, relation: 20, growth: 0.2 },
+};
+export const HOSTILE_RELATION = -20;
+export const FRIENDLY_RELATION = 30;
+export const POACH_CHANCE = 0.3;
+/** A rival's champion is this share of its strength. */
+export const CHAMPION_SHARE = 0.4;
+export const TOURNAMENT_DAY = 180; // day of each year
+export const TOURNAMENT_PRIZES = [
+  { renown: 50, stones: 200 },
+  { renown: 25, stones: 80 },
+  { renown: 10, stones: 0 },
+  { renown: -10, stones: 0 },
+];
+
+// ---- Events ----
+export const HOME_EVENT_CHANCE = 0.05; // per day
+export const ROAD_EVENT_CHANCE = 0.35; // once per expedition, at the halfway point
+export const EVENT_EXPIRY_DAYS = 20;
+export const MAX_PENDING_EVENTS = 3;
+
+// ---- Standing orders ----
+/** Orders need an elder: a disciple at this Qi Condensation layer or in Foundation. */
+export const ELDER_LAYER = 7;
+export const AUTO_HEAL_MIN_DAYS = 4;
+export const RECRUIT_RESERVE = 50;
+export const MARKET_RENOWN = 50;
+export const MARKET_HERBS = { herbs: 10, stones: 25 };
+export const SELL_AT_MARKET = 0.75;
+
 export const MAX_PARTY = 4;
 export const RATIO_SWING = 0.2;
 export const TREASURE_VALUE_PER_POWER = 3;

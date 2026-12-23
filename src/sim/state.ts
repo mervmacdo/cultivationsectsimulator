@@ -1,8 +1,8 @@
 import {
-  DAYS_PER_YEAR, DEFAULT_SECT_NAME, GIVEN_NAMES, LOG_LIMIT, START_AGE_YEARS, SURNAMES,
+  DAYS_PER_YEAR, DEFAULT_SECT_NAME, RIVALS, GIVEN_NAMES, LOG_LIMIT, START_AGE_YEARS, SURNAMES,
 } from './config';
 import { chance, pick, rand, randInt, weighted } from './rng';
-import type { Disciple, GameState, LogTone, Path, Root, Trait } from './types';
+import type { Disciple, GameState, LogTone, Orders, Path, Rival, RivalId, Root, Trait } from './types';
 
 export function newId(s: GameState, prefix: string): string {
   return `${prefix}${s.nextId++}`;
@@ -70,6 +70,11 @@ export function newGame(seed: number = Date.now() >>> 0, sectName = DEFAULT_SECT
     candidates: [],
     expeditions: [],
     treasures: [],
+    tier: 'local',
+    discovered: ['mistyWoods', 'abandonedMine', 'beastRidge'],
+    rivals: initialRivals(),
+    orders: defaultOrders(),
+    events: [],
     log: [],
   };
   const starters: [Root, number][] = [['good', 3], ['common', 2], ['common', 1]];
@@ -83,7 +88,28 @@ export function newGame(seed: number = Date.now() >>> 0, sectName = DEFAULT_SECT
   return s;
 }
 
+export function initialRivals(): Rival[] {
+  return (Object.keys(RIVALS) as RivalId[]).map((id) => ({
+    id,
+    name: RIVALS[id].name,
+    color: RIVALS[id].color,
+    strength: RIVALS[id].strength,
+    relation: RIVALS[id].relation,
+  }));
+}
+
+export function defaultOrders(): Orders {
+  return { qiPillStock: 0, healingPillStock: 0, autoHeal: false, idleSite: null, recruitMinRoot: null };
+}
+
 export function rollCandidates(s: GameState): Disciple[] {
   const count = randInt(s, 1, 3) + (s.renown >= 50 ? 1 : 0) + (s.renown >= 150 ? 1 : 0);
   return Array.from({ length: count }, () => makeDisciple(s));
+}
+
+export function injure(d: Disciple, days: number, label: string): void {
+  if (days >= d.injuryDays) {
+    d.injuryDays = days;
+    d.injuryLabel = label;
+  }
 }

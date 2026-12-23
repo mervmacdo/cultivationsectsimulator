@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   advanceDay, advanceDays, applyOffline, attemptBreakthrough, breakthroughChance, migrate, newGame, offlineDays,
-  parseSave, recruit, sendExpedition, serialize, startBuilding, MS_PER_DAY, OFFLINE_CAP_HOURS, OFFLINE_SPEED, SAVE_VERSION,
+  chooseEvent, parseSave, recruit, sendExpedition, setOrders, serialize, startBuilding, MS_PER_DAY, OFFLINE_CAP_HOURS, OFFLINE_SPEED, SAVE_VERSION,
   type GameState,
 } from '..';
 import { botDaysToFirstAttempt } from './bot';
@@ -178,5 +178,74 @@ describe('pacing', () => {
       expect(minutes).toBeGreaterThan(15);
       expect(minutes).toBeLessThan(35);
     }
+  });
+});
+
+describe('events, orders and rivals', () => {
+  // Why: older players' saves must keep working when the world grows.
+  it('upgrades a v2 save to v3 with rivals, orders and starting sites', () => {
+    const v3 = JSON.parse(serialize(newGame(5), 1));
+    const { tier, rivals, orders, events, discovered, ...rest } = v3.state;
+    const out = migrate({ ...v3, version: 2, state: rest });
+    expect(out.version).toBe(SAVE_VERSION);
+    expect(out.state.rivals).toHaveLength(3);
+    expect(out.state.orders.qiPillStock).toBe(0);
+    expect(out.state.discovered).toEqual(['mistyWoods', 'abandonedMine', 'beastRidge']);
+  });
+
+  // Why: nobody is there to choose while offline, so events must resolve cautiously, never pile up.
+  it('offline play never leaves events waiting', () => {
+    const s = applyOffline(advanceDays(newGame(11), 30), offlineDays(OFFLINE_CAP_HOURS * 3600_000).days).state;
+    expect(s.events).toEqual([]);
+  });
+
+  it('live events wait for a choice, then expire into their fallback', () => {
+    let s = newGame(3);
+    let found = false;
+    for (let i = 0; i < 400 && !found; i++) {
+      s = advanceDay(s);
+      found = s.events.length > 0;
+    }
+    expect(found).toBe(true);
+    const e = s.events[0];
+    const later = advanceDays(s, 25);
+    expect(later.events.find((x) => x.id === e.id)).toBeUndefined();
+  });
+
+  it('a choice resolves the event and refuses what you cannot afford', () => {
+    let s = newGame(3);
+    s.events = [{ id: 'v1', kind: 'merchant', day: 0, expires: 20 }];
+    s.resources.stones = 10;
+    expect(chooseEvent(s, 'v1', 0).ok).toBe(false);
+    s.resources.stones = 200;
+    s = ok(chooseEvent(s, 'v1', 0));
+    expect(s.pills.foundation).toBe(1);
+    expect(s.events).toEqual([]);
+  });
+
+  // Why: the point of standing orders is that the sect runs itself while you're away.
+  it('pill orders keep the stock topped up from herbs', () => {
+    let s = newGame(4);
+    s.buildings.alchemyRoom = 1;
+    s.resources.herbs = 100;
+    s = ok(setOrders(s, { qiPillStock: 3 }));
+    s = advanceDay(s);
+    expect(s.pills.qiGathering).toBeGreaterThanOrEqual(3);
+  });
+
+  it('new sites appear as renown grows; undiscovered ones cannot be visited', () => {
+    let s = newGame(4);
+    const id = s.disciples[0].id;
+    expect(sendExpedition(s, 'ghostBamboo', [id]).ok).toBe(false);
+    s.renown = 35;
+    s = advanceDay(s);
+    expect(s.discovered).toContain('ghostBamboo');
+    expect(sendExpedition(s, 'ghostBamboo', [id]).ok).toBe(true);
+  });
+
+  it('rivals grow stronger over time', () => {
+    const s = newGame(2);
+    const later = advanceDays(s, 100);
+    for (const r of later.rivals) expect(r.strength).toBeGreaterThan(s.rivals.find((x) => x.id === r.id)!.strength);
   });
 });

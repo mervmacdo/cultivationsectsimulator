@@ -3,11 +3,12 @@ import {
   BEAST_CORE_VALUE, BREAKTHROUGH, BUILDINGS, MAX_PARTY, PILLS, QI_PILL_DAYS, RECRUIT_COST, REWARD_COST,
   REWARD_LOYALTY, SELL_WITHOUT_VAULT, SITES,
 } from './config';
-import { injure } from './advance';
 import { rand } from './rng';
 import { breakthroughChance, brewCost, buildCost, buildDays, canBreakthrough, capacity, status } from './rules';
-import { log, newId } from './state';
-import type { BuildingId, Disciple, GameState, PillId, SiteId } from './types';
+import { injure, log, newId } from './state';
+import type { BuildingId, Disciple, GameState, Orders, PillId, RivalId, SiteId } from './types';
+import { applyEventChoice } from './events';
+import { MARKET_HERBS, MARKET_RENOWN } from './config';
 
 export type ActionResult = { ok: true; state: GameState } | { ok: false; error: string };
 
@@ -117,6 +118,7 @@ export function sendExpedition(state: GameState, siteId: SiteId, memberIds: stri
       if (!d) return 'No such disciple.';
       if (status(d) !== 'cultivating') return `${d.name} is not available.`;
     }
+    if (!s.discovered.includes(siteId)) return 'Scouts have not found that place yet.';
     const e = { id: newId(s, 'e'), siteId, memberIds: [...memberIds], daysLeft: SITES[siteId].days };
     s.expeditions.push(e);
     for (const d of members) d!.expeditionId = e.id;
@@ -180,5 +182,37 @@ export function renameSect(state: GameState, name: string): ActionResult {
     const trimmed = name.trim().slice(0, 40);
     if (!trimmed) return 'The sect needs a name.';
     s.sectName = trimmed;
+  });
+}
+
+export function chooseEvent(state: GameState, eventId: string, choice: number): ActionResult {
+  return act(state, (s) => applyEventChoice(s, eventId, choice) ?? undefined);
+}
+
+export function setOrders(state: GameState, patch: Partial<Orders>): ActionResult {
+  return act(state, (s) => {
+    s.orders = { ...s.orders, ...patch };
+  });
+}
+
+/** Jade Lake Market: buy herbs for stones once renown opens the market. */
+export function buyHerbs(state: GameState): ActionResult {
+  return act(state, (s) => {
+    if (s.renown < MARKET_RENOWN) return `The market traders don't know you yet (${MARKET_RENOWN} renown).`;
+    if (s.resources.stones < MARKET_HERBS.stones) return `Needs ${MARKET_HERBS.stones} stones.`;
+    s.resources.stones -= MARKET_HERBS.stones;
+    s.resources.herbs += MARKET_HERBS.herbs;
+  });
+}
+
+/** Send a gift to warm relations with a rival sect. */
+export function giftRival(state: GameState, rivalId: RivalId): ActionResult {
+  return act(state, (s) => {
+    const r = s.rivals.find((x) => x.id === rivalId);
+    if (!r) return 'No such sect.';
+    if (s.resources.stones < 60) return 'A worthy gift costs 60 stones.';
+    s.resources.stones -= 60;
+    r.relation = Math.min(100, r.relation + 15);
+    log(s, `You send gifts to ${r.name}. Relations warm.`, 'info');
   });
 }

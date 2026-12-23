@@ -168,3 +168,25 @@ button.danger { color: var(--seal); }
 @media (prefers-reduced-motion: reduce) { .walker { transition: none; } }
 .tdInfo { display: flex; gap: 10px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin-bottom: 10px; }
 .tdInfo .portrait { width: 60px; height: 75px; }
+
+/* ---- Events, orders, rivals ---- */
+.good { color: var(--jade); }
+.bad { color: var(--seal); }
+.events { display: grid; gap: 8px; margin: 8px 0; }
+.event {
+  background: #fbf3e2; border: 1.5px solid var(--gold); border-left: 5px solid var(--seal);
+  border-radius: 8px; padding: 10px 12px;
+}
+.eventHead { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.event h4 { margin: 0; font-family: Spectral, Georgia, serif; }
+.event p { margin: 6px 0; }
+.eventOpts { display: flex; flex-wrap: wrap; gap: 6px; }
+.eventOpts .why { font-size: 0.8em; opacity: 0.8; }
+.card.locked { opacity: 0.6; }
+.card.rival { border-left-width: 5px; }
+.seg { display: inline-flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+.seg button.on { background: var(--jade); color: #fff; border-color: var(--jade); }
+.card select { margin-top: 6px; max-width: 100%; }
+.mapWrap { overflow: auto; -webkit-overflow-scrolling: touch; }
+.mapWrap.zoom .map { width: 220%; }
+button.link { background: none; border: none; padding: 0 0 0 2px; color: var(--seal); font: inherit; cursor: pointer; min-height: 0; }

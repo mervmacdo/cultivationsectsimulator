@@ -10,12 +10,15 @@ import { GatePanel } from './panels/Gate';
 import { TreasuryPanel } from './panels/Treasury';
 import { Chronicle } from './panels/Chronicle';
 import { OfflineModal } from './OfflineModal';
+import { Events } from './Events';
+import { OrdersPanel } from './panels/Orders';
 
 const TABS = [
   { id: 'sect', label: '🏯 Sect' },
   { id: 'disciples', label: '🧘 Disciples' },
   { id: 'expeditions', label: '🗺️ Map' },
   { id: 'alchemy', label: '⚗️ Alchemy' },
+  { id: 'orders', label: '📜 Orders' },
   { id: 'gate', label: '⛩️ Gate' },
   { id: 'treasury', label: '💎 Treasury' },
 ] as const;
@@ -134,6 +137,7 @@ function Game({ initial }: { initial: Boot }) {
               </button>
             ))}
           </nav>
+          <Events state={state} run={run} />
           <section className="panel">
             {tab === 'disciples' && <DisciplesPanel state={state} run={run} />}
             {tab === 'expeditions' && <ExpeditionsPanel state={state} run={run} />}
@@ -144,6 +148,7 @@ function Game({ initial }: { initial: Boot }) {
               </>
             )}
             {tab === 'alchemy' && <AlchemyPanel state={state} run={run} />}
+            {tab === 'orders' && <OrdersPanel state={state} run={run} />}
             {tab === 'gate' && <GatePanel state={state} run={run} />}
             {tab === 'treasury' && <TreasuryPanel state={state} run={run} />}
           </section>

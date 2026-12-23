@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
-  MAX_PARTY, OUTCOMES, SITES, disciplePower, partyPower, realmLabel, sendExpedition, status, type SiteId,
+  DAYS_PER_YEAR, MARKET_HERBS, MARKET_RENOWN, MAX_PARTY, OUTCOMES, SITES, TOURNAMENT_DAY, buyHerbs, disciplePower,
+  giftRival, partyPower, realmLabel, relationLabel, sectStrength, sendExpedition, status, type SiteId,
 } from '../../sim';
 import { type PanelProps } from '../common';
 import { RegionMap } from '../art/RegionMap';
@@ -12,6 +13,7 @@ function outcomeLabel(ratio: number): string {
 export function ExpeditionsPanel({ state, run }: PanelProps) {
   const [picked, setPicked] = useState<string[]>([]);
   const [selected, setSelected] = useState<SiteId | null>(null);
+  const [zoom, setZoom] = useState(false);
   const available = state.disciples.filter((d) => status(d) === 'cultivating');
   const party = picked
     .map((id) => available.find((d) => d.id === id))
@@ -27,7 +29,11 @@ export function ExpeditionsPanel({ state, run }: PanelProps) {
 
   return (
     <div>
-      <div className="mapWrap">
+      <div className="tdTools">
+        <span className="muted small">Tap a site to plan a trip. New places appear as your renown spreads.</span>
+        <button onClick={() => setZoom((z) => !z)}>{zoom ? 'Fit' : 'Zoom in'}</button>
+      </div>
+      <div className={`mapWrap ${zoom ? 'zoom' : ''}`}>
         <RegionMap
           state={state}
           selected={selected}
@@ -74,7 +80,7 @@ export function ExpeditionsPanel({ state, run }: PanelProps) {
       </p>
 
       <div className="cards">
-        {(Object.keys(SITES) as SiteId[]).map((id) => {
+        {state.discovered.map((id) => {
           const site = SITES[id];
           const ratio = party.length ? power / site.danger : 0;
           const expected = party.length ? outcomeLabel(ratio) : null;
@@ -105,6 +111,44 @@ export function ExpeditionsPanel({ state, run }: PanelProps) {
           );
         })}
       </div>
+      <h3>Jade Lake Market</h3>
+      {state.renown < MARKET_RENOWN ? (
+        <p className="muted small">Traders won't deal with an unknown sect. Opens at {MARKET_RENOWN} renown.</p>
+      ) : (
+        <p>
+          <button onClick={() => run(buyHerbs)} disabled={state.resources.stones < MARKET_HERBS.stones}>
+            Buy {MARKET_HERBS.herbs} 🌿 for {MARKET_HERBS.stones} 💠
+          </button>
+        </p>
+      )}
+
+      <h3>Rival sects</h3>
+      <p className="muted small">
+        Your strength (top five disciples): <strong>⚔️ {Math.round(sectStrength(state))}</strong>. Valley Tournament in{' '}
+        {(TOURNAMENT_DAY - (state.day % DAYS_PER_YEAR) + DAYS_PER_YEAR) % DAYS_PER_YEAR || DAYS_PER_YEAR} days.
+      </p>
+      <div className="cards">
+        {state.rivals.map((r) => (
+          <div key={r.id} className="card rival" style={{ borderLeftColor: r.color }}>
+            <h4>{r.name}</h4>
+            <div className="small">
+              ⚔️ {Math.round(r.strength)} ·{' '}
+              <span className={r.relation <= -20 ? 'bad' : r.relation >= 30 ? 'good' : ''}>
+                {relationLabel(r.relation)} ({Math.round(r.relation)})
+              </span>
+            </div>
+            <div className="muted small">
+              {r.relation <= -20
+                ? 'May ambush your parties, challenge you to duels and lure away unhappy disciples.'
+                : 'Sends envoys. Stays out of your way.'}
+            </div>
+            <button onClick={() => run((s) => giftRival(s, r.id))} disabled={state.resources.stones < 60}>
+              Send gifts · 60 💠
+            </button>
+          </div>
+        ))}
+      </div>
+
       <details className="small muted">
         <summary>How outcomes work</summary>
         <ul>

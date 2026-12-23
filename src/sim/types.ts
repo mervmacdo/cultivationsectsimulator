@@ -4,7 +4,16 @@ export type Trait = 'diligent' | 'reckless' | 'greedy' | 'kind';
 export type Path = 'sword' | 'alchemy' | 'formation' | 'beast' | 'body' | 'talisman';
 export type BuildingId = 'mainHall' | 'gatheringArray' | 'herbGarden' | 'alchemyRoom';
 export type PillId = 'qiGathering' | 'healing' | 'foundation';
-export type SiteId = 'mistyWoods' | 'abandonedMine' | 'beastRidge';
+export type SiteId =
+  | 'mistyWoods'
+  | 'ghostBamboo'
+  | 'abandonedMine'
+  | 'sunkenTomb'
+  | 'beastRidge'
+  | 'crimsonMarsh'
+  | 'thunderPeak';
+export type Tier = 'local' | 'region';
+export type RivalId = 'bloodMoon' | 'azureSword' | 'hundredHerb';
 export type Status = 'cultivating' | 'expedition' | 'recovering';
 
 export interface Disciple {
@@ -34,6 +43,57 @@ export interface Expedition {
   siteId: SiteId;
   memberIds: string[];
   daysLeft: number;
+  /** Fled after an ambush: comes home with nothing. */
+  fled?: boolean;
+  /** Sent by the standing gathering order. */
+  auto?: boolean;
+  /** A road event already happened on this trip. */
+  hadEvent?: boolean;
+}
+
+export interface Rival {
+  id: RivalId;
+  name: string;
+  color: string;
+  strength: number;
+  /** -100 (sworn enemies) to 100 (allies). */
+  relation: number;
+}
+
+export interface Orders {
+  /** Brew Qi Gathering Pills until this many are in stock (0 = off). */
+  qiPillStock: number;
+  healingPillStock: number;
+  /** Give a Healing Pill to anyone badly injured. */
+  autoHeal: boolean;
+  /** Idle outer disciples gather here when strong enough. */
+  idleSite: SiteId | null;
+  /** Recruit candidates with at least this root. */
+  recruitMinRoot: Root | null;
+}
+
+export type EventKind =
+  | 'wanderer'
+  | 'blight'
+  | 'ambition'
+  | 'quarrel'
+  | 'merchant'
+  | 'duel'
+  | 'envoy'
+  | 'beast'
+  | 'ambush'
+  | 'cave';
+
+export interface PendingEvent {
+  id: string;
+  kind: EventKind;
+  day: number;
+  expires: number;
+  /** Disciples involved, a rival, an expedition: whatever the event needs. */
+  a?: string;
+  b?: string;
+  rival?: RivalId;
+  expedition?: string;
 }
 
 export interface Treasure {
@@ -76,6 +136,12 @@ export interface GameState {
   candidates: Disciple[];
   expeditions: Expedition[];
   treasures: Treasure[];
+  tier: Tier;
+  /** Sites scouts have found, in the order found. */
+  discovered: SiteId[];
+  rivals: Rival[];
+  orders: Orders;
+  events: PendingEvent[];
   /** Newest last. Trimmed to LOG_LIMIT. */
   log: LogEntry[];
 }
