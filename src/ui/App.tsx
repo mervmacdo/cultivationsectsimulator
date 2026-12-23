@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { GAME_TITLE, dateLabel, renameSect, type Speed } from '../sim';
+import { GAME_TITLE, buildDays, dateLabel, renameSect, type Speed } from '../sim';
 import { boot, useGame, type Boot } from './useGame';
 import { DisciplesPanel } from './panels/Disciples';
 import { ExpeditionsPanel } from './panels/Expeditions';
 import { BuildingsPanel } from './panels/Buildings';
-import { SectScene } from './art/SectScene';
+import { TopDownSect } from './art/TopDownSect';
 import { AlchemyPanel } from './panels/Alchemy';
 import { GatePanel } from './panels/Gate';
 import { TreasuryPanel } from './panels/Treasury';
@@ -139,9 +139,7 @@ function Game({ initial }: { initial: Boot }) {
             {tab === 'expeditions' && <ExpeditionsPanel state={state} run={run} />}
             {tab === 'sect' && (
               <>
-                <div className="sceneWrap">
-                  <SectScene state={state} />
-                </div>
+                <TopDownSect state={state} buildDaysTotal={state.construction ? buildDays(state, state.construction.building) : 1} />
                 <BuildingsPanel state={state} run={run} />
               </>
             )}

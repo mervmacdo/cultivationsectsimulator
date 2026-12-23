@@ -158,3 +158,13 @@ button.danger { color: var(--seal); }
 .path { color: #fff; font-size: 0.72rem; font-weight: 600; padding: 1px 7px; border-radius: 10px; font-family: Inter, system-ui, sans-serif; }
 .card.site { cursor: pointer; }
 .card.site.on { border-color: var(--seal); box-shadow: 0 0 0 2px #f1c9c3; }
+
+/* Top-down sect */
+.tdTools { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.tdWrap { border: 1px solid var(--line); border-radius: 8px; overflow: auto; margin-bottom: 10px; -webkit-overflow-scrolling: touch; }
+.topdown { display: block; width: 100%; height: auto; }
+.tdWrap.zoom .topdown { width: 200%; }
+.walker { transition: transform 2.5s ease-in-out, opacity 1.5s; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .walker { transition: none; } }
+.tdInfo { display: flex; gap: 10px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin-bottom: 10px; }
+.tdInfo .portrait { width: 60px; height: 75px; }
