@@ -1,6 +1,6 @@
 // Every tunable number lives here. Values come from the design doc's first
 // slice; they are first guesses to tune in playtesting.
-import type { BuildingId, Path, PillId, Realm, RivalId, Root, SiteId, Tier, Trait } from './types';
+import type { BuildingId, Duty, Path, PillId, Realm, RivalId, Root, SiteId, Tier, Trait } from './types';
 
 // ---- Open decisions (Claude's recommendations, pending Merv) ----
 export const GAME_TITLE = 'Sect Patriarch';
@@ -82,6 +82,40 @@ export const PATHS: Record<Path, { label: string; color: string; description: st
   body: { label: 'Body refining', color: '#9b3b2c', description: 'Roots matter less (min 1x qi); 30% fewer injuries' },
   talisman: { label: 'Talisman', color: '#7d6418', description: 'Party takes 20% fewer injuries' },
 };
+// ---- Duties ----
+export interface DutyInfo {
+  label: string;
+  icon: string;
+  /** Share of normal cultivation they still manage while working. */
+  qiShare: number;
+  /** Paths that do this duty faster. */
+  affinity: Path[];
+  description: string;
+}
+export const DUTIES: Record<Duty, DutyInfo> = {
+  cultivate: { label: 'Cultivate', icon: '🧘', qiShare: 1, affinity: [], description: 'Full cultivation. Also the pool for gathering trips.' },
+  herbs: { label: 'Tend herbs', icon: '🌿', qiShare: 0.5, affinity: ['alchemy', 'beast'], description: '+1 herb a day (+50% with affinity, +50% with a Herb Garden).' },
+  alchemy: { label: 'Make pills', icon: '⚗️', qiShare: 0.5, affinity: ['alchemy'], description: 'Brews a pill every 3 days from herbs. Needs an Alchemy Room.' },
+  artifacts: { label: 'Forge artifacts', icon: '🔨', qiShare: 0.5, affinity: ['sword', 'body'], description: 'Forges a treasure every 20 days for 40 stones.' },
+  talismans: { label: 'Write talismans', icon: '📜', qiShare: 0.5, affinity: ['talisman'], description: 'A talisman every 4 days. Parties carry them: 40% fewer injuries.' },
+  scrolls: { label: 'Copy scrolls', icon: '📚', qiShare: 0.6, affinity: ['formation'], description: '+4% qi for the whole sect each (max 3), +1 renown every 10 days.' },
+  training: { label: 'Martial training', icon: '⚔️', qiShare: 0.75, affinity: ['sword', 'body', 'beast'], description: 'Sword, fist and spell practice. Builds mastery: +1% power a point, up to 50.' },
+};
+export const AFFINITY_MULT = 1.5;
+export const PILL_CRAFT = 3;
+export const ARTIFACT_CRAFT = 20;
+export const ARTIFACT_COST = 40;
+export const TALISMAN_CRAFT = 4;
+export const TALISMAN_INJURY = 0.6;
+export const SCROLL_QI = 0.04;
+export const SCROLL_CAP = 3;
+export const SCROLL_RENOWN_CRAFT = 10;
+export const MASTERY_PER_DAY = 0.5;
+export const MASTERY_CAP = 50;
+/** Each daily spirit stone paid as allowance adds this much qi. */
+export const ALLOWANCE_QI = 0.15;
+export const ALLOWANCE_OPTIONS = [0, 1, 2, 4];
+
 export const SWORD_POWER = 1.2;
 export const BEAST_POWER = 1.15;
 export const BEAST_LUCK = 2;

@@ -43,6 +43,9 @@ export function makeDisciple(s: GameState, root?: Root): Disciple {
     loyalty: randInt(s, 55, 75),
     traits,
     path: pick(s, ALL_PATHS),
+    duty: 'cultivate',
+    mastery: 0,
+    craft: 0,
     realm: 'qi',
     layer: 1,
     qi: 0,
@@ -61,7 +64,7 @@ export function newGame(seed: number = Date.now() >>> 0, sectName = DEFAULT_SECT
     rng: seed >>> 0,
     nextId: 1,
     sectName,
-    resources: { stones: 200, herbs: 10, beastCores: 0 },
+    resources: { stones: 200, herbs: 10, beastCores: 0, talismans: 0 },
     pills: { qiGathering: 0, healing: 0, foundation: 0 },
     renown: 0,
     buildings: { mainHall: 1, gatheringArray: 0, herbGarden: 1, alchemyRoom: 0 },
@@ -99,7 +102,7 @@ export function initialRivals(): Rival[] {
 }
 
 export function defaultOrders(): Orders {
-  return { qiPillStock: 0, healingPillStock: 0, autoHeal: false, idleSite: null, recruitMinRoot: null };
+  return { qiPillStock: 0, healingPillStock: 0, autoHeal: false, idleSite: null, recruitMinRoot: null, allowance: 0 };
 }
 
 export function rollCandidates(s: GameState): Disciple[] {

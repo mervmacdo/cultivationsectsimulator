@@ -4,7 +4,7 @@
 // so the simulation stays pure.
 import { useState } from 'react';
 import type { Disciple, GameState } from '../../sim';
-import { BUILDINGS, PATHS, realmLabel, status } from '../../sim';
+import { BUILDINGS, DUTIES, PATHS, realmLabel, status } from '../../sim';
 import { Portrait, RANK_LABEL, rankOf } from './Portrait';
 import { statusText } from '../common';
 
@@ -68,6 +68,22 @@ function spot(d: Disciple, s: GameState, L: Layout, index: number): { x: number;
     return { x: dorm.x + dorm.w / 2 + jx * 0.8, y: dorm.y + dorm.h / 2, visible: true };
   }
   const inRect = (r: Rect) => ({ x: r.x + r.w / 2 + jx * (r.w / 2 - 0.6), y: r.y + r.h / 2 + jy * (r.h / 2 - 0.6), visible: true });
+  switch (d.duty) {
+    case 'herbs':
+      return inRect(L.garden);
+    case 'alchemy':
+      return { x: L.alchemy.x + L.alchemy.w / 2 + jx * 2, y: L.alchemy.y + L.alchemy.h + 0.8, visible: true };
+    case 'training':
+      return inRect(L.yard);
+    case 'artifacts':
+      return { x: L.yard.x + L.yard.w + 0.8, y: L.yard.y + 1 + Math.abs(jy) * 2, visible: true };
+    case 'talismans':
+      return { x: L.mainHall.x + L.mainHall.w / 2 + jx * 3, y: L.mainHall.y + L.mainHall.h + 1, visible: true };
+    case 'scrolls':
+      return { x: L.mainHall.x - 0.8, y: L.mainHall.y + L.mainHall.h / 2 + jy * 1.5, visible: true };
+    case 'cultivate':
+      break;
+  }
   switch (d.path) {
     case 'sword':
     case 'body':
@@ -270,7 +286,7 @@ export function TopDownSect({ state, buildDaysTotal }: { state: GameState; build
           <div className="portrait"><Portrait d={sel} size={60} /></div>
           <div>
             <strong>{sel.name}</strong> <span className="muted small">{PATHS[sel.path].label} · {RANK_LABEL[rankOf(sel)]}</span>
-            <div className="small">{realmLabel(sel)} · {statusText(sel)}</div>
+            <div className="small">{realmLabel(sel)} · {statusText(sel)} · {DUTIES[sel.duty].icon} {DUTIES[sel.duty].label}</div>
             <div className="small muted">{PATHS[sel.path].description}</div>
           </div>
         </div>

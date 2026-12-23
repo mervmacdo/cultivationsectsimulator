@@ -93,7 +93,7 @@ export function tickWorld(s: GameState, offline: boolean): void {
   }
 }
 
-/** Standing orders. Pill orders need an Alchemy Room; gathering and recruiting need an elder. */
+/** Standing orders. Pill orders need an Alchemy Room. */
 export function tickOrders(s: GameState): void {
   const o = s.orders;
   for (const [pill, target] of [['qiGathering', o.qiPillStock], ['healing', o.healingPillStock]] as const) {
@@ -114,8 +114,6 @@ export function tickOrders(s: GameState): void {
       }
     }
   }
-  if (!elders(s).length) return;
-
   if (o.recruitMinRoot) {
     for (const c of [...s.candidates]) {
       if (ROOT_RANK[c.root] < ROOT_RANK[o.recruitMinRoot]) continue;
@@ -132,7 +130,7 @@ export function tickOrders(s: GameState): void {
     const site = SITES[siteId];
     // Weakest first, so the elders keep cultivating; stop once the party can handle it.
     const pool = s.disciples
-      .filter((d) => status(d) === 'cultivating' && !isElder(d))
+      .filter((d) => status(d) === 'cultivating' && d.duty === 'cultivate' && !isElder(d))
       .sort((a, b) => disciplePower(s, a) - disciplePower(s, b));
     const party: Disciple[] = [];
     for (const d of pool) {

@@ -190,3 +190,14 @@ button.danger { color: var(--seal); }
 .mapWrap { overflow: auto; -webkit-overflow-scrolling: touch; }
 .mapWrap.zoom .map { width: 220%; }
 button.link { background: none; border: none; padding: 0 0 0 2px; color: var(--seal); font: inherit; cursor: pointer; min-height: 0; }
+.roster h3 { margin-top: 4px; }
+.allowance { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+.rosterCounts { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 6px 0; }
+.rosterList { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 4px; }
+.rosterList li {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px;
+}
+.rosterName { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rosterName .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+.dutySelect { max-width: 52%; font-size: 16px; }

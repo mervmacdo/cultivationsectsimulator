@@ -3,9 +3,9 @@
 import { MS_PER_DAY, OFFLINE_CAP_HOURS, OFFLINE_SPEED } from './config';
 import { advanceDays } from './advance';
 import { defaultOrders, initialRivals } from './state';
-import type { GameState, LogEntry, Resources } from './types';
+import type { Disciple, GameState, LogEntry, Resources } from './types';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const STORAGE_KEY = 'sect-patriarch-save';
 
 export type Speed = 0 | 1 | 2 | 4;
@@ -37,6 +37,21 @@ export const MIGRATIONS: Record<number, Migration> = {
     version: 3,
     state: { ...save.state, tier: 'local', discovered: ['mistyWoods', 'abandonedMine', 'beastRidge'], rivals: initialRivals(), orders: defaultOrders(), events: [] },
   }),
+  // v4 adds duties, martial mastery, talismans and the daily allowance.
+  3: (save) => {
+    const withDuty = (d: Disciple) => ({ ...d, duty: d.duty ?? 'cultivate', mastery: d.mastery ?? 0, craft: d.craft ?? 0 });
+    return {
+      ...save,
+      version: 4,
+      state: {
+        ...save.state,
+        disciples: save.state.disciples.map(withDuty),
+        candidates: save.state.candidates.map(withDuty),
+        resources: { ...save.state.resources, talismans: 0 },
+        orders: { ...save.state.orders, allowance: 0 },
+      },
+    };
+  },
 };
 
 function hashId(id: string): number {
@@ -116,6 +131,7 @@ export function applyOffline(state: GameState, elapsedMs: number): { state: Game
         stones: next.resources.stones - state.resources.stones,
         herbs: next.resources.herbs - state.resources.herbs,
         beastCores: next.resources.beastCores - state.resources.beastCores,
+        talismans: next.resources.talismans - state.resources.talismans,
       },
       renown: next.renown - state.renown,
       layersGained: totalLayers(next) - totalLayers(state),

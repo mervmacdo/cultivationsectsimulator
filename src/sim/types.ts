@@ -2,6 +2,7 @@ export type Realm = 'qi' | 'foundation';
 export type Root = 'mortal' | 'common' | 'good' | 'heavenly';
 export type Trait = 'diligent' | 'reckless' | 'greedy' | 'kind';
 export type Path = 'sword' | 'alchemy' | 'formation' | 'beast' | 'body' | 'talisman';
+export type Duty = 'cultivate' | 'herbs' | 'alchemy' | 'artifacts' | 'talismans' | 'scrolls' | 'training';
 export type BuildingId = 'mainHall' | 'gatheringArray' | 'herbGarden' | 'alchemyRoom';
 export type PillId = 'qiGathering' | 'healing' | 'foundation';
 export type SiteId =
@@ -27,6 +28,12 @@ export interface Disciple {
   loyalty: number; // 0-100
   traits: Trait[];
   path: Path;
+  /** The standing job you gave them. They do it every day at home. */
+  duty: Duty;
+  /** Martial mastery from training, 0-50: +1% power per point. */
+  mastery: number;
+  /** Progress toward the next thing their duty makes. */
+  craft: number;
   realm: Realm;
   layer: number;
   qi: number;
@@ -70,6 +77,8 @@ export interface Orders {
   idleSite: SiteId | null;
   /** Recruit candidates with at least this root. */
   recruitMinRoot: Root | null;
+  /** Spirit stones paid to each disciple at home every day, to fuel cultivation. */
+  allowance: number;
 }
 
 export type EventKind =
@@ -120,6 +129,7 @@ export interface Resources {
   stones: number;
   herbs: number;
   beastCores: number;
+  talismans: number;
 }
 
 export interface GameState {

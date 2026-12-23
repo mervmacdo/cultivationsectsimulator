@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   advanceDay, advanceDays, applyOffline, attemptBreakthrough, breakthroughChance, migrate, newGame, offlineDays,
-  chooseEvent, parseSave, recruit, sendExpedition, setOrders, serialize, startBuilding, MS_PER_DAY, OFFLINE_CAP_HOURS, OFFLINE_SPEED, SAVE_VERSION,
+  chooseEvent, parseSave, recruit, sendExpedition, setDuty, setOrders, serialize, startBuilding, MS_PER_DAY, OFFLINE_CAP_HOURS, OFFLINE_SPEED, SAVE_VERSION,
   type GameState,
 } from '..';
 import { botDaysToFirstAttempt } from './bot';
@@ -247,5 +247,61 @@ describe('events, orders and rivals', () => {
     const s = newGame(2);
     const later = advanceDays(s, 100);
     for (const r of later.rivals) expect(r.strength).toBeGreaterThan(s.rivals.find((x) => x.id === r.id)!.strength);
+  });
+});
+
+describe('duties and allowance', () => {
+  // Why: Merv's current save must keep working; everyone starts on plain cultivation.
+  it('upgrades a v3 save to v4 with everyone cultivating and no allowance', () => {
+    const cur = JSON.parse(serialize(newGame(6), 1));
+    const strip = ({ duty, mastery, craft, ...d }: any) => d;
+    const { talismans, ...res } = cur.state.resources;
+    const { allowance, ...orders } = cur.state.orders;
+    const v3 = { ...cur, version: 3, state: { ...cur.state, disciples: cur.state.disciples.map(strip), resources: res, orders } };
+    const out = migrate(v3);
+    expect(out.state.disciples.every((d) => d.duty === 'cultivate' && d.mastery === 0)).toBe(true);
+    expect(out.state.resources.talismans).toBe(0);
+    expect(out.state.orders.allowance).toBe(0);
+  });
+
+  // Why: the patriarch assigns jobs once; disciples must keep doing them without more taps.
+  it('disciples produce from their duty every day on their own', () => {
+    let s = newGame(9);
+    const [a, b, c] = s.disciples;
+    s = ok(setDuty(s, a.id, 'herbs'));
+    s = ok(setDuty(s, b.id, 'talismans'));
+    s = ok(setDuty(s, c.id, 'training'));
+    s.events = [];
+    const herbs0 = s.resources.herbs;
+    const later = advanceDays(s, 12);
+    const find = (id: string) => later.disciples.find((d) => d.id === id);
+    if (find(a.id)?.injuryDays === 0) expect(later.resources.herbs).toBeGreaterThan(herbs0);
+    expect(later.resources.talismans).toBeGreaterThanOrEqual(2);
+    expect(find(c.id)!.mastery).toBeGreaterThan(0);
+  });
+
+  it('pill making needs an Alchemy Room', () => {
+    const s = newGame(9);
+    expect(setDuty(s, s.disciples[0].id, 'alchemy').ok).toBe(false);
+  });
+
+  it('a pill maker brews from herbs every few days', () => {
+    let s = newGame(9);
+    s.buildings.alchemyRoom = 1;
+    s.resources.herbs = 50;
+    s.disciples[0].injuryDays = 0;
+    s = ok(setDuty(s, s.disciples[0].id, 'alchemy'));
+    s.events = [];
+    const later = advanceDays(s, 9);
+    expect(later.pills.qiGathering).toBeGreaterThanOrEqual(2);
+  });
+
+  it('an allowance costs stones and speeds cultivation', () => {
+    const base = newGame(10);
+    const paid = ok(setOrders(base, { allowance: 2 }));
+    const a = advanceDay(base), b = advanceDay(paid);
+    const qi = (x: GameState) => x.disciples.reduce((n, d) => n + d.qi + d.layer * 1000, 0);
+    expect(qi(b)).toBeGreaterThan(qi(a));
+    expect(b.resources.stones).toBeLessThan(a.resources.stones);
   });
 });

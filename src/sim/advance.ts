@@ -3,10 +3,11 @@ import {
   BUILDINGS, CANDIDATE_INTERVAL, CONTRIBUTION_PER_STONES, DEATH_RENOWN, DESERTION_RENOWN, DESERT_CHANCE,
   DESERT_LOYALTY, GREEDY_CUT, HERBS_PER_GARDEN_LEVEL, OFFLINE_DEATHS, OFFLINE_UPKEEP, OFFLINE_NEAR_DEATH_DAYS, OUTCOMES,
   PERMADEATH, RATIO_SWING, RECKLESS_INJURY, BEAST_LUCK, BODY_INJURY, TALISMAN_PARTY_INJURY, REALMS, SITES, TREASURE_NAMES, TREASURE_VALUE_PER_POWER,
-  UPKEEP_PER_DISCIPLE,
+  UPKEEP_PER_DISCIPLE, ARTIFACT_COST, ARTIFACT_CRAFT, MASTERY_CAP, MASTERY_PER_DAY, PILL_CRAFT,
+  SCROLL_RENOWN_CRAFT, TALISMAN_CRAFT, TALISMAN_INJURY,
 } from './config';
 import { chance, pick, rand, randInt } from './rng';
-import { lifespanDays, partyPower, qiNeeded, realmLabel, status, dailyQi } from './rules';
+import { brewCost, dutySpeed, lifespanDays, partyPower, qiNeeded, realmLabel, status, dailyQi } from './rules';
 import { injure, log, newId, rollCandidates } from './state';
 import type { Disciple, Expedition, GameState } from './types';
 import { tickEvents } from './events';
@@ -56,6 +57,13 @@ function step(s: GameState, opts: AdvanceOptions): void {
   s.resources.stones = paid ? s.resources.stones - upkeep : 0;
   if (!paid && s.disciples.length > 0 && s.day % 5 === 0) log(s, 'The treasury is empty. Disciples go unpaid.', 'bad');
 
+  // Daily cultivation allowance, all or nothing.
+  const home = s.disciples.filter((d) => status(d) === 'cultivating').length;
+  const allowance = s.orders.allowance * home;
+  const allowancePaid = allowance > 0 && s.resources.stones >= allowance;
+  if (allowancePaid) s.resources.stones -= allowance;
+  else if (allowance > 0 && s.day % 5 === 0) log(s, 'Not enough stones for the daily allowance.', 'bad');
+
   for (const d of [...s.disciples]) {
     d.ageDays++;
     if (!paid) d.loyalty = Math.max(0, d.loyalty - 2);
@@ -78,7 +86,10 @@ function step(s: GameState, opts: AdvanceOptions): void {
       continue;
     }
 
-    if (status(d) === 'cultivating') cultivate(s, d);
+    if (status(d) === 'cultivating') {
+      cultivate(s, d, allowancePaid);
+      work(s, d);
+    }
   }
 
   // Expeditions
@@ -111,10 +122,10 @@ function step(s: GameState, opts: AdvanceOptions): void {
   tickEvents(s, !!opts.offline);
 }
 
-function cultivate(s: GameState, d: Disciple): void {
+function cultivate(s: GameState, d: Disciple, allowancePaid: boolean): void {
   const realm = REALMS[d.realm];
   const wasPeak = d.layer === realm.layers && d.qi >= qiNeeded(d);
-  d.qi += dailyQi(s, d);
+  d.qi += dailyQi(s, d, allowancePaid);
   // Layers within a realm advance automatically; the realm gate waits for the player.
   while (d.qi >= qiNeeded(d) && d.layer < realm.layers) {
     d.qi -= qiNeeded(d);
@@ -131,6 +142,65 @@ function cultivate(s: GameState, d: Disciple): void {
         'good',
       );
     }
+  }
+}
+
+/** A day at their duty. */
+function work(s: GameState, d: Disciple): void {
+  const speed = dutySpeed(d);
+  switch (d.duty) {
+    case 'cultivate':
+      return;
+    case 'herbs':
+      d.craft += speed * (s.buildings.herbGarden > 0 ? 1.5 : 1);
+      while (d.craft >= 1) {
+        d.craft--;
+        s.resources.herbs++;
+      }
+      return;
+    case 'alchemy': {
+      if (s.buildings.alchemyRoom < 1) return;
+      // Healing Pills first if the order wants more, else Qi Gathering Pills.
+      const pill = s.pills.healing < s.orders.healingPillStock ? 'healing' : 'qiGathering';
+      const cost = brewCost(s, pill);
+      if (d.craft + speed >= PILL_CRAFT && s.resources.herbs < cost) return; // waits for herbs
+      d.craft += speed;
+      if (d.craft >= PILL_CRAFT) {
+        d.craft -= PILL_CRAFT;
+        s.resources.herbs -= cost;
+        s.pills[pill]++;
+      }
+      return;
+    }
+    case 'artifacts':
+      if (d.craft + speed >= ARTIFACT_CRAFT && s.resources.stones < ARTIFACT_COST) return;
+      d.craft += speed;
+      if (d.craft >= ARTIFACT_CRAFT) {
+        d.craft -= ARTIFACT_CRAFT;
+        s.resources.stones -= ARTIFACT_COST;
+        const power = randInt(s, 10, 25) + d.layer * 2 + (d.realm === 'foundation' ? 30 : 0);
+        const t = { id: newId(s, 't'), name: pick(s, TREASURE_NAMES), power, value: power * TREASURE_VALUE_PER_POWER };
+        s.treasures.push(t);
+        log(s, `${d.name} forges a ${t.name} (+${power} power).`, 'good');
+      }
+      return;
+    case 'talismans':
+      d.craft += speed;
+      while (d.craft >= TALISMAN_CRAFT) {
+        d.craft -= TALISMAN_CRAFT;
+        s.resources.talismans++;
+      }
+      return;
+    case 'scrolls':
+      d.craft += speed;
+      if (d.craft >= SCROLL_RENOWN_CRAFT) {
+        d.craft -= SCROLL_RENOWN_CRAFT;
+        s.renown++;
+      }
+      return;
+    case 'training':
+      d.mastery = Math.min(MASTERY_CAP, d.mastery + MASTERY_PER_DAY * speed);
+      return;
   }
 }
 
@@ -222,11 +292,19 @@ function resolveExpedition(s: GameState, e: Expedition, opts: AdvanceOptions): v
       outcome.injuryChance *
       (d.traits.includes('reckless') ? RECKLESS_INJURY : 1) *
       (d.path === 'body' ? BODY_INJURY : 1) *
-      (hasTalisman ? TALISMAN_PARTY_INJURY : 1);
+      (hasTalisman ? TALISMAN_PARTY_INJURY : 1) *
+      (outcome.injuryChance > 0 && useTalisman(s) ? TALISMAN_INJURY : 1);
     if (injuryChance > 0 && chance(s, injuryChance)) {
       const light = outcome.label === 'Success';
       injure(d, outcome.injuryDays, light ? 'light injury' : 'injured');
       log(s, `${d.name} was ${light ? 'lightly ' : ''}injured.`, 'bad');
     }
   }
+}
+
+/** Burns one carried talisman if the sect has any. */
+function useTalisman(s: GameState): boolean {
+  if (s.resources.talismans < 1) return false;
+  s.resources.talismans--;
+  return true;
 }

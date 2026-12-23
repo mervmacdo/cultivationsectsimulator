@@ -12,6 +12,7 @@ import { Chronicle } from './panels/Chronicle';
 import { OfflineModal } from './OfflineModal';
 import { Events } from './Events';
 import { OrdersPanel } from './panels/Orders';
+import { DutyRoster } from './panels/Duties';
 
 const TABS = [
   { id: 'sect', label: '🏯 Sect' },
@@ -64,6 +65,7 @@ function Game({ initial }: { initial: Boot }) {
           <span title="Spirit stones">💠 {r.stones}</span>
           <span title="Herbs">🌿 {r.herbs}</span>
           {r.beastCores > 0 && <span title="Beast cores">🦴 {r.beastCores}</span>}
+          {r.talismans > 0 && <span title="Talismans">📜 {r.talismans}</span>}
           <span title="Renown">📜 {state.renown}</span>
           <span title="Disciples">🧘 {state.disciples.length}</span>
         </div>
@@ -144,6 +146,7 @@ function Game({ initial }: { initial: Boot }) {
             {tab === 'sect' && (
               <>
                 <TopDownSect state={state} buildDaysTotal={state.construction ? buildDays(state, state.construction.building) : 1} />
+                <DutyRoster state={state} run={run} />
                 <BuildingsPanel state={state} run={run} />
               </>
             )}

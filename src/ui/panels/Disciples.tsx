@@ -4,6 +4,7 @@ import {
   rewardDisciple, status, giveHealingPill, giveQiPill,
 } from '../../sim';
 import { Bar, DiscipleSummary, QiBar, statusText, type PanelProps } from '../common';
+import { DutySelect, dutyProgress } from './Duties';
 
 export function DisciplesPanel({ state, run }: PanelProps) {
   const [usePill, setUsePill] = useState<Record<string, boolean>>({});
@@ -25,6 +26,10 @@ export function DisciplesPanel({ state, run }: PanelProps) {
             <div key={d.id} className={`card ${ready ? 'ready' : ''}`}>
               <DiscipleSummary d={d} />
               <QiBar d={d} />
+              <div className="row small">
+                <DutySelect state={state} d={d} run={run} />
+                {dutyProgress(d) && <span className="muted">{dutyProgress(d)}</span>}
+              </div>
               <div className="row small">
                 <span>{statusText(d)}</span>
                 {st === 'cultivating' && <span className="muted">+{dailyQi(state, d).toFixed(1)} qi/day</span>}

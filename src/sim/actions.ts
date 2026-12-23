@@ -6,7 +6,7 @@ import {
 import { rand } from './rng';
 import { breakthroughChance, brewCost, buildCost, buildDays, canBreakthrough, capacity, status } from './rules';
 import { injure, log, newId } from './state';
-import type { BuildingId, Disciple, GameState, Orders, PillId, RivalId, SiteId } from './types';
+import type { BuildingId, Disciple, Duty, GameState, Orders, PillId, RivalId, SiteId } from './types';
 import { applyEventChoice } from './events';
 import { MARKET_HERBS, MARKET_RENOWN } from './config';
 
@@ -214,5 +214,15 @@ export function giftRival(state: GameState, rivalId: RivalId): ActionResult {
     s.resources.stones -= 60;
     r.relation = Math.min(100, r.relation + 15);
     log(s, `You send gifts to ${r.name}. Relations warm.`, 'info');
+  });
+}
+
+export function setDuty(state: GameState, discipleId: string, duty: Duty): ActionResult {
+  return act(state, (s) => {
+    const d = findDisciple(s, discipleId);
+    if (!d) return 'No such disciple.';
+    if (duty === 'alchemy' && s.buildings.alchemyRoom < 1) return 'Pill making needs an Alchemy Room.';
+    if (d.duty !== duty) d.craft = 0;
+    d.duty = duty;
   });
 }
