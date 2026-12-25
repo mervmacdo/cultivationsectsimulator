@@ -1,0 +1,125 @@
+// Derived values. Pure functions of state; nothing here changes anything.
+import {
+  ARRAY_DEFENCE, ARRAY_QI, BASE_CAPACITY, BASE_QI, BUILD_DAYS, BUILDINGS, DORM_CAPACITY, FORMATION_QI, GRADE_VALUE,
+  INSTRUCTOR_QI, ITEMS, NEXT_REALM, PILL_QI, POST_QI, POSTS, PURSE_BURN, PURSE_QI, REALMS, ROOT_MULT, SECLUSION_QI,
+  SUITED_SPEED, WALL_DEFENCE,
+} from './data';
+import type { BuildingId, Disciple, GameState, Rank, RealmId, Stones } from './types';
+
+export const REALM_ORDER: RealmId[] = ['qi', 'foundation', 'core'];
+export const realmIndex = (r: RealmId) => REALM_ORDER.indexOf(r);
+
+export function rankOf(d: Pick<Disciple, 'realm' | 'layer'>): Rank {
+  if (d.realm === 'core') return 'elder';
+  if (d.realm === 'foundation') return 'core';
+  return d.layer >= 6 ? 'inner' : 'outer';
+}
+
+export function realmLabel(d: Pick<Disciple, 'realm' | 'layer'>): string {
+  return `${REALMS[d.realm].label} ${d.layer}`;
+}
+
+export function qiFor(d: Pick<Disciple, 'realm' | 'layer'>): number {
+  return REALMS[d.realm].qiFor(d.layer);
+}
+
+export function atPeak(d: Disciple): boolean {
+  return d.layer === 9 && d.qi >= qiFor(d);
+}
+
+/** The next realm, if their cultivation method can carry them there. */
+export function nextRealmAllowed(d: Disciple): RealmId | null {
+  const next = NEXT_REALM[d.realm];
+  if (!next) return null;
+  const max = ITEMS[d.method]?.maxRealm ?? 'qi';
+  return realmIndex(next) <= realmIndex(max) ? next : null;
+}
+
+export function isHome(d: Disciple): boolean {
+  return !d.partyId;
+}
+export function isAvailable(d: Disciple): boolean {
+  return !d.partyId && d.injuryDays === 0 && d.activity !== 'tribulation';
+}
+
+export function capacity(s: GameState): number {
+  return BASE_CAPACITY + DORM_CAPACITY * s.buildings.dorms;
+}
+
+export function onPost(s: GameState, post: Disciple['post']): Disciple[] {
+  return s.disciples.filter((d) => d.post === post && isAvailable(d));
+}
+
+export function postSpeed(d: Disciple): number {
+  return POSTS[d.post].suits.includes(d.talent) ? SUITED_SPEED : 1;
+}
+
+export function dailyQi(s: GameState, d: Disciple): number {
+  let qi = BASE_QI * ROOT_MULT[d.root] * REALMS[d.realm].qiMult * (ITEMS[d.method]?.qiMult ?? 1);
+  qi *= 1 + ARRAY_QI * s.buildings.array;
+  qi *= 1 + FORMATION_QI * Math.min(3, onPost(s, 'formation').length);
+  qi *= d.post === 'none' ? SECLUSION_QI : POST_QI;
+  if (d.purse >= PURSE_BURN[d.realm]) qi *= 1 + PURSE_QI;
+  if (d.pillDays > 0) qi *= 1 + PILL_QI;
+  if (d.traits.includes('diligent')) qi *= 1.2;
+  const r = rankOf(d);
+  if ((r === 'outer' || r === 'inner') && onPost(s, 'instructor').length) qi *= 1 + INSTRUCTOR_QI;
+  qi *= 0.8 + (0.4 * d.mood) / 100;
+  return qi;
+}
+
+export function power(s: GameState, d: Disciple): number {
+  let p = REALMS[d.realm].power(d.layer) * (0.8 + d.constitution / 25);
+  p *= 1 + d.mastery / 100;
+  if (d.skills.includes('flyingSword')) p *= 1 + (ITEMS.flyingSword.power ?? 0) / 100;
+  if (d.traits.includes('brave')) p *= 1.1;
+  if (d.traits.includes('timid')) p *= 0.9;
+  if (d.weapon) p += ITEMS[d.weapon]?.power ?? 0;
+  void s;
+  return p;
+}
+
+export function partyPower(s: GameState, members: Disciple[]): number {
+  const sum = members.reduce((n, d) => n + power(s, d), 0);
+  return members.some((d) => d.traits.includes('kind')) ? sum * 1.1 : sum;
+}
+
+export function defence(s: GameState): number {
+  let total = s.buildings.wall * WALL_DEFENCE + s.buildings.array * ARRAY_DEFENCE;
+  for (const d of s.disciples) {
+    if (!isAvailable(d)) continue;
+    const p = power(s, d);
+    total += d.post === 'guardian' ? p * 1.5 : d.post === 'gate' ? p : d.post === 'formation' ? p * 0.8 : p * 0.3;
+  }
+  return total;
+}
+
+export function buildCost(s: GameState, b: BuildingId): number {
+  return BUILDINGS[b].cost * 2 ** s.buildings[b];
+}
+export function buildDays(s: GameState, b: BuildingId): number {
+  return BUILD_DAYS * (s.buildings[b] + 1);
+}
+
+export function stoneValue(st: Stones): number {
+  return st.low * GRADE_VALUE.low + st.mid * GRADE_VALUE.mid + st.high * GRADE_VALUE.high;
+}
+
+export function lifespanDays(d: Disciple): number {
+  return REALMS[d.realm].lifespan * 360;
+}
+
+export function ageYears(d: Disciple): number {
+  return Math.floor(d.ageDays / 360);
+}
+
+export function dateLabel(day: number): string {
+  const year = Math.floor(day / 360) + 1;
+  const month = Math.floor((day % 360) / 30) + 1;
+  const dom = (day % 30) + 1;
+  return `Year ${year}, Month ${month}, Day ${dom}`;
+}
+
+export function itemCount(s: GameState, id: string): number {
+  return s.items[id] ?? 0;
+}

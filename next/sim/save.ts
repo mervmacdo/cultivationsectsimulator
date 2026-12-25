@@ -1,0 +1,65 @@
+// Saves: versioned JSON with migrations, plus offline catch-up.
+import { MS_PER_DAY, OFFLINE_CAP_HOURS, OFFLINE_SPEED, SAVE_VERSION } from './data';
+import { advanceDays } from './tick';
+import type { GameState, LogEntry } from './types';
+
+export type Speed = 0 | 1 | 3 | 10;
+export interface SaveFile {
+  version: number;
+  savedAt: number;
+  speed: Speed;
+  state: GameState;
+}
+type Migration = (save: SaveFile) => SaveFile;
+/** MIGRATIONS[n] upgrades a version-n save to n+1. */
+export const MIGRATIONS: Record<number, Migration> = {};
+
+export function serialize(state: GameState, speed: Speed): string {
+  const save: SaveFile = { version: SAVE_VERSION, savedAt: Date.now(), speed, state };
+  return JSON.stringify(save);
+}
+
+export function migrate(raw: unknown): SaveFile {
+  const save = raw as SaveFile;
+  if (!save || typeof save !== 'object' || typeof save.version !== 'number' || !save.state || !Array.isArray(save.state.disciples)) {
+    throw new Error('This file is not a Sect Patriarch save.');
+  }
+  if (save.version > SAVE_VERSION) throw new Error('This save comes from a newer version of the game.');
+  let out = save;
+  while (out.version < SAVE_VERSION) {
+    const m = MIGRATIONS[out.version];
+    if (!m) throw new Error(`No upgrade path from save version ${out.version}.`);
+    out = m(out);
+  }
+  out.state.version = SAVE_VERSION;
+  return out;
+}
+
+export function parseSave(text: string): SaveFile {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new Error('This file is not valid JSON.');
+  }
+  return migrate(raw);
+}
+
+export function offlineDays(ms: number): { days: number; capped: boolean } {
+  const cap = OFFLINE_CAP_HOURS * 3600_000;
+  const capped = ms > cap;
+  return { days: Math.floor((Math.min(ms, cap) * OFFLINE_SPEED) / MS_PER_DAY), capped };
+}
+
+export interface OfflineReport {
+  days: number;
+  capped: boolean;
+  entries: LogEntry[];
+}
+
+export function applyOffline(state: GameState, ms: number): { state: GameState; report: OfflineReport | null } {
+  const { days, capped } = offlineDays(ms);
+  if (days < 1) return { state, report: null };
+  const next = advanceDays(state, days, { offline: true });
+  return { state: next, report: { days, capped, entries: next.log.filter((e) => e.day > state.day) } };
+}

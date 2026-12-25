@@ -1,0 +1,97 @@
+// Parties away from the sect: secret realms, jobs, steward errands. Resolved when they return.
+import { ITEMS, OUTCOMES, PERMADEATH, SECRET_REALMS } from './data';
+import { chance, pick, rand, randInt } from './rng';
+import { partyPower } from './rules';
+import { gain, pay } from './stones';
+import { addItem, injure, log, takeItem } from './state';
+import { progressAmbition } from './ai';
+import type { Disciple, GameState, Party } from './types';
+
+export function partiesDay(s: GameState, offline: boolean): void {
+  for (const p of [...s.parties]) {
+    if (--p.daysLeft > 0) continue;
+    s.parties = s.parties.filter((x) => x !== p);
+    const members = p.memberIds.map((id) => s.disciples.find((d) => d.id === id)).filter((d): d is Disciple => !!d);
+    for (const d of members) d.partyId = null;
+    if (!members.length) continue;
+    if (p.kind === 'errand') errand(s, p, members[0]);
+    else fight(s, p, members, offline);
+  }
+}
+
+function errand(s: GameState, p: Party, steward: Disciple): void {
+  if (chance(s, 0.05)) {
+    log(s, `${steward.name} was robbed on the road home and returns empty-handed.`, 'bad');
+    return;
+  }
+  const bought: string[] = [];
+  for (const line of p.shopping ?? []) {
+    const offer = s.market.find((m) => m.item === line.item);
+    if (!offer) continue;
+    let n = 0;
+    while (n < line.qty && pay(s, offer.price)) n++;
+    if (n) {
+      addItem(s, line.item, n);
+      bought.push(`${n} ${ITEMS[line.item].label}`);
+    }
+  }
+  log(s, bought.length ? `${steward.name} returns from market with ${bought.join(', ')}.` : `${steward.name} found nothing affordable on the list.`, 'info');
+  steward.contribution += 3;
+}
+
+function fight(s: GameState, p: Party, members: Disciple[], offline: boolean): void {
+  const realm = p.kind === 'realm' ? SECRET_REALMS[p.target] : null;
+  const danger = realm ? randInt(s, realm.danger[0], realm.danger[1]) : (p.danger ?? 50);
+  const label = realm ? realm.label : (p.title ?? 'the job');
+  const ratio = (partyPower(s, members) * (0.8 + rand(s) * 0.4)) / danger;
+  const o = OUTCOMES.find((x) => ratio >= x.min)!;
+  const talismans = Math.min(members.length, s.items.talismanCharge ?? 0);
+  takeItem(s, 'talismanCharge', talismans);
+
+  // Loot
+  const found: string[] = [];
+  if (realm) {
+    const st = Math.round(randInt(s, realm.loot.stones[0], realm.loot.stones[1]) * o.loot);
+    gain(s, realm.loot.grade, st);
+    if (st) found.push(`${st} ${realm.loot.grade}-grade stones`);
+    const picks = Math.round(realm.loot.picks * o.loot);
+    for (let i = 0; i < picks; i++) {
+      const item = pick(s, realm.loot.items);
+      addItem(s, item);
+      found.push(ITEMS[item].label);
+    }
+  } else if (p.reward) {
+    const greedy = members.some((d) => d.traits.includes('greedy')) ? 0.85 : 1;
+    const st = Math.round(p.reward * o.loot * greedy);
+    gain(s, 'low', st);
+    found.push(`${st} stones`);
+    if (p.extra && o.loot >= 1) {
+      addItem(s, p.extra.item, p.extra.qty);
+      found.push(`${p.extra.qty} ${ITEMS[p.extra.item].label}`);
+    }
+  }
+  if (o.loot >= 1) s.renown += realm ? 10 : 2;
+  log(s, `${o.label} at ${label}: ${members.map((d) => d.name).join(', ')}. ${found.length ? `Brought back ${found.join(', ')}.` : 'Nothing gained.'}`, o.loot >= 1 ? (realm ? 'big' : 'good') : 'bad');
+
+  for (const d of members) {
+    d.contribution += realm ? 20 : 5;
+    if (o.loot >= 1) progressAmbition(s, d, 'glory');
+    const deathChance = o.death * (d.skills.includes('cloudStep') ? 0 : 1) * (1.2 - d.constitution * 0.04);
+    if (deathChance > 0 && chance(s, deathChance)) {
+      if (PERMADEATH && !offline) {
+        s.disciples = s.disciples.filter((x) => x !== d);
+        log(s, `${d.name} fell in ${label}.`, 'bad');
+        for (const o2 of s.disciples) o2.mood = Math.max(0, o2.mood - 6);
+        continue;
+      }
+      injure(d, 40);
+      log(s, `${d.name} barely escaped ${label} alive.`, 'bad');
+      continue;
+    }
+    const inj = o.injury * (talismans ? 0.6 : 1) * (d.skills.includes('goldenBell') ? 0.5 : 1) * (d.traits.includes('timid') ? 0.6 : 1);
+    if (chance(s, inj)) {
+      injure(d, randInt(s, 6, 20));
+      log(s, `${d.name} was injured.`, 'bad');
+    }
+  }
+}
