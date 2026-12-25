@@ -3,9 +3,9 @@ import {
   ARRAY_QI_PER_LEVEL, BASE_CAPACITY, BASE_DAILY_QI, BREAKTHROUGH, BUILDINGS, BUILD_DAYS_PER_LEVEL,
   CAPACITY_PER_HALL_LEVEL, DAYS_PER_YEAR, DILIGENT_QI, FOUNDATION_LAYER_NAMES, FOUNDATION_PILL_BONUS,
   KIND_PARTY, QI_PILL_BONUS, REALMS, RECKLESS_POWER, ROOT_MULT, SWORD_POWER, BEAST_POWER, FORMATION_QI,
-  PATH_BONUS_CAP, PILLS, DUTIES, SCROLL_QI, SCROLL_CAP, AFFINITY_MULT, ALLOWANCE_QI,
+  PATH_BONUS_CAP, PILLS, DUTIES, SCROLL_QI, SCROLL_CAP, AFFINITY_MULT, PURSE_QI, PURSE_DAILY,
 } from './config';
-import type { BuildingId, Disciple, GameState, Path, PillId, Status } from './types';
+import type { BuildingId, Disciple, GameState, Path, PillId, Rank, Status } from './types';
 
 export function status(d: Disciple): Status {
   if (d.expeditionId) return 'expedition';
@@ -38,14 +38,19 @@ export function scribes(s: GameState): number {
     .reduce((n, d) => n + dutySpeed(d), 0);
 }
 
-export function dailyQi(s: GameState, d: Disciple, allowancePaid = true): number {
+export function rankOf(d: Pick<Disciple, 'realm' | 'layer'>): Rank {
+  if (d.realm === 'foundation') return 'core';
+  return d.layer >= 6 ? 'inner' : 'outer';
+}
+
+export function dailyQi(s: GameState, d: Disciple): number {
   const root = d.path === 'body' ? Math.max(1, ROOT_MULT[d.root]) : ROOT_MULT[d.root];
   let qi = BASE_DAILY_QI * root;
   qi *= 1 + ARRAY_QI_PER_LEVEL * s.buildings.gatheringArray;
   qi *= 1 + FORMATION_QI * Math.min(PATH_BONUS_CAP.formation, atHome(s, 'formation'));
   qi *= 1 + SCROLL_QI * Math.min(SCROLL_CAP, scribes(s));
   qi *= DUTIES[d.duty].qiShare;
-  if (allowancePaid) qi *= 1 + ALLOWANCE_QI * s.orders.allowance;
+  if (d.purse >= PURSE_DAILY) qi *= 1 + PURSE_QI;
   if (d.qiPillDays > 0) qi *= 1 + QI_PILL_BONUS;
   if (d.traits.includes('diligent')) qi *= DILIGENT_QI;
   return qi;

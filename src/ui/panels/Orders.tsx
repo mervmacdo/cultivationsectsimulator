@@ -3,7 +3,7 @@ import {
   ELDER_LAYER, ROOT_LABEL, SITES, brewCost, setOrders, type Root, type SiteId,
 } from '../../sim';
 import { type PanelProps } from '../common';
-import { AllowanceControl } from './Duties';
+import { HallControl, StipendControl } from './Duties';
 
 const STOCK = [0, 2, 5, 10];
 const ROOTS: Root[] = ['common', 'good', 'heavenly'];
@@ -19,7 +19,8 @@ export function OrdersPanel({ state, run }: PanelProps) {
         Standing orders run every day, and keep running while you're away. Give each disciple a duty on the Sect tab;
         these orders cover the rest.
       </p>
-      <AllowanceControl state={state} run={run} />
+      <StipendControl state={state} run={run} />
+      <HallControl state={state} run={run} />
 
       <div className="cards">
         <div className={`card ${room ? '' : 'locked'}`}>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  REWARD_COST, attemptBreakthrough, breakthroughChance, canBreakthrough, capacity, dailyQi, disciplePower,
+  AMBITIONS, REWARD_COST, attemptBreakthrough, breakthroughChance, canBreakthrough, capacity, dailyQi, disciplePower,
   rewardDisciple, status, giveHealingPill, giveQiPill,
 } from '../../sim';
 import { Bar, DiscipleSummary, QiBar, statusText, type PanelProps } from '../common';
@@ -37,9 +37,15 @@ export function DisciplesPanel({ state, run }: PanelProps) {
               </div>
               <div className="row small">
                 <span title="Expedition power">⚔️ {Math.round(disciplePower(state, d))}</span>
-                <span title="Contribution">🏅 {d.contribution}</span>
+                <span title="Contribution points">🏅 {Math.floor(d.contribution)}</span>
+                <span title="Own spirit stones">👛 {d.purse}</span>
                 {t && <span title={`+${t.power} power`}>💎 {t.name}</span>}
               </div>
+              {d.ambition && (
+                <div className="small muted">
+                  Ambition: {AMBITIONS[d.ambition.kind].text(d.ambition.goal)} ({d.ambition.progress}/{d.ambition.goal})
+                </div>
+              )}
               <div className="row small loyalty">
                 <span>Loyalty</span>
                 <Bar value={d.loyalty} max={100} className={d.loyalty < 30 ? 'low' : ''} />

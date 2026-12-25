@@ -2,7 +2,24 @@ export type Realm = 'qi' | 'foundation';
 export type Root = 'mortal' | 'common' | 'good' | 'heavenly';
 export type Trait = 'diligent' | 'reckless' | 'greedy' | 'kind';
 export type Path = 'sword' | 'alchemy' | 'formation' | 'beast' | 'body' | 'talisman';
-export type Duty = 'cultivate' | 'herbs' | 'alchemy' | 'artifacts' | 'talismans' | 'scrolls' | 'training';
+export type Duty =
+  | 'cultivate'
+  | 'guard'
+  | 'guardian'
+  | 'hunt'
+  | 'herbs'
+  | 'alchemy'
+  | 'artifacts'
+  | 'talismans'
+  | 'scrolls'
+  | 'training';
+export type Rank = 'outer' | 'inner' | 'core';
+export type AmbitionKind = 'treasure' | 'breakthrough' | 'pills' | 'glory';
+export interface Ambition {
+  kind: AmbitionKind;
+  progress: number;
+  goal: number;
+}
 export type BuildingId = 'mainHall' | 'gatheringArray' | 'herbGarden' | 'alchemyRoom';
 export type PillId = 'qiGathering' | 'healing' | 'foundation';
 export type SiteId =
@@ -34,6 +51,11 @@ export interface Disciple {
   mastery: number;
   /** Progress toward the next thing their duty makes. */
   craft: number;
+  /** Their own spirit stones, from the stipend. They burn 1 a day to cultivate faster. */
+  purse: number;
+  ambition: Ambition | null;
+  /** Last day they asked to attempt a breakthrough. */
+  askedDay?: number;
   realm: Realm;
   layer: number;
   qi: number;
@@ -77,8 +99,10 @@ export interface Orders {
   idleSite: SiteId | null;
   /** Recruit candidates with at least this root. */
   recruitMinRoot: Root | null;
-  /** Spirit stones paid to each disciple at home every day, to fuel cultivation. */
-  allowance: number;
+  /** Spirit stones paid to each disciple on the first of every month, by rank. */
+  stipend: Record<Rank, number>;
+  /** What disciples may buy for themselves with contribution points. */
+  hall: { qiGathering: boolean; healing: boolean; foundation: boolean; treasures: boolean };
 }
 
 export type EventKind =
@@ -91,7 +115,9 @@ export type EventKind =
   | 'envoy'
   | 'beast'
   | 'ambush'
-  | 'cave';
+  | 'cave'
+  | 'breakthrough'
+  | 'raid';
 
 export interface PendingEvent {
   id: string;

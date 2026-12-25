@@ -4,14 +4,15 @@ import {
   DESERT_LOYALTY, GREEDY_CUT, HERBS_PER_GARDEN_LEVEL, OFFLINE_DEATHS, OFFLINE_UPKEEP, OFFLINE_NEAR_DEATH_DAYS, OUTCOMES,
   PERMADEATH, RATIO_SWING, RECKLESS_INJURY, BEAST_LUCK, BODY_INJURY, TALISMAN_PARTY_INJURY, REALMS, SITES, TREASURE_NAMES, TREASURE_VALUE_PER_POWER,
   UPKEEP_PER_DISCIPLE, ARTIFACT_COST, ARTIFACT_CRAFT, MASTERY_CAP, MASTERY_PER_DAY, PILL_CRAFT,
-  SCROLL_RENOWN_CRAFT, TALISMAN_CRAFT, TALISMAN_INJURY,
+  SCROLL_RENOWN_CRAFT, TALISMAN_CRAFT, TALISMAN_INJURY, PURSE_DAILY, POST_CONTRIBUTION, HUNT_FIND_CHANCE, HUNT_STONES,
+  HUNT_CORE_CHANCE, HUNT_INJURY_CHANCE,
 } from './config';
 import { chance, pick, rand, randInt } from './rng';
-import { brewCost, dutySpeed, lifespanDays, partyPower, qiNeeded, realmLabel, status, dailyQi } from './rules';
-import { injure, log, newId, rollCandidates } from './state';
+import { brewCost, dutySpeed, rankOf, lifespanDays, partyPower, qiNeeded, realmLabel, status, dailyQi } from './rules';
+import { advanceAmbition, injure, log, newId, rollCandidates } from './state';
 import type { Disciple, Expedition, GameState } from './types';
 import { tickEvents } from './events';
-import { tickOrders, tickWorld } from './world';
+import { tickDisciples, tickOrders, tickWorld } from './world';
 
 export interface AdvanceOptions {
   /** Offline catch-up: injuries can happen, but deaths and desertions cannot. */
@@ -57,12 +58,8 @@ function step(s: GameState, opts: AdvanceOptions): void {
   s.resources.stones = paid ? s.resources.stones - upkeep : 0;
   if (!paid && s.disciples.length > 0 && s.day % 5 === 0) log(s, 'The treasury is empty. Disciples go unpaid.', 'bad');
 
-  // Daily cultivation allowance, all or nothing.
-  const home = s.disciples.filter((d) => status(d) === 'cultivating').length;
-  const allowance = s.orders.allowance * home;
-  const allowancePaid = allowance > 0 && s.resources.stones >= allowance;
-  if (allowancePaid) s.resources.stones -= allowance;
-  else if (allowance > 0 && s.day % 5 === 0) log(s, 'Not enough stones for the daily allowance.', 'bad');
+  // Monthly stipend, paid into each disciple's own purse on the first of the month.
+  if (s.day % 30 === 1) payStipends(s);
 
   for (const d of [...s.disciples]) {
     d.ageDays++;
@@ -87,7 +84,7 @@ function step(s: GameState, opts: AdvanceOptions): void {
     }
 
     if (status(d) === 'cultivating') {
-      cultivate(s, d, allowancePaid);
+      cultivate(s, d);
       work(s, d);
     }
   }
@@ -119,13 +116,16 @@ function step(s: GameState, opts: AdvanceOptions): void {
 
   tickWorld(s, !!opts.offline);
   tickOrders(s);
+  tickDisciples(s, !!opts.offline);
   tickEvents(s, !!opts.offline);
 }
 
-function cultivate(s: GameState, d: Disciple, allowancePaid: boolean): void {
+function cultivate(s: GameState, d: Disciple): void {
   const realm = REALMS[d.realm];
   const wasPeak = d.layer === realm.layers && d.qi >= qiNeeded(d);
-  d.qi += dailyQi(s, d, allowancePaid);
+  const qi = dailyQi(s, d);
+  if (d.purse >= PURSE_DAILY) d.purse -= PURSE_DAILY;
+  d.qi += qi;
   // Layers within a realm advance automatically; the realm gate waits for the player.
   while (d.qi >= qiNeeded(d) && d.layer < realm.layers) {
     d.qi -= qiNeeded(d);
@@ -148,8 +148,27 @@ function cultivate(s: GameState, d: Disciple, allowancePaid: boolean): void {
 /** A day at their duty. */
 function work(s: GameState, d: Disciple): void {
   const speed = dutySpeed(d);
+  if (d.duty !== 'cultivate') d.contribution += POST_CONTRIBUTION;
   switch (d.duty) {
     case 'cultivate':
+    case 'guard':
+    case 'guardian':
+      return;
+    case 'hunt':
+      if (!chance(s, HUNT_FIND_CHANCE * speed)) return;
+      {
+        const stones = Math.round(randInt(s, HUNT_STONES[0], HUNT_STONES[1]) * (1 + d.layer / 5) * (d.realm === 'foundation' ? 3 : 1));
+        s.resources.stones += stones;
+        d.contribution += 2;
+        const core = chance(s, HUNT_CORE_CHANCE);
+        if (core) s.resources.beastCores++;
+        if (chance(s, HUNT_INJURY_CHANCE * (d.path === 'body' ? BODY_INJURY : 1))) {
+          injure(d, 5, 'clawed by a demon');
+          log(s, `${d.name} slays a demon for ${stones} stones but is clawed.`, 'bad');
+        } else if (core || stones >= 20) {
+          log(s, `${d.name} hunts down a demon: ${stones} stones${core ? ' and a beast core' : ''}.`, 'good');
+        }
+      }
       return;
     case 'herbs':
       d.craft += speed * (s.buildings.herbGarden > 0 ? 1.5 : 1);
@@ -245,6 +264,7 @@ function resolveExpedition(s: GameState, e: Expedition, opts: AdvanceOptions): v
   s.resources.herbs += herbs;
   s.resources.beastCores += cores;
   s.renown = Math.max(0, s.renown + outcome.renown);
+  if (outcome.label === 'Success' || outcome.label === 'Triumph') for (const d of members) advanceAmbition(s, d, 'glory');
 
   // Treasure: luck raises the odds; a triumph gets a second roll.
   const avgLuck = members.reduce((a, d) => a + d.luck + (d.path === 'beast' ? BEAST_LUCK : 0), 0) / members.length;
@@ -307,4 +327,21 @@ function useTalisman(s: GameState): boolean {
   if (s.resources.talismans < 1) return false;
   s.resources.talismans--;
   return true;
+}
+
+function payStipends(s: GameState): void {
+  let short = 0;
+  for (const d of s.disciples) {
+    const amount = s.orders.stipend[rankOf(d)];
+    if (amount <= 0) continue;
+    if (s.resources.stones >= amount) {
+      s.resources.stones -= amount;
+      d.purse += amount;
+      d.loyalty = Math.min(100, d.loyalty + 1);
+    } else {
+      short++;
+      d.loyalty = Math.max(0, d.loyalty - 5);
+    }
+  }
+  if (short) log(s, `The treasury could not pay ${short} stipend${short > 1 ? 's' : ''}. Loyalty falls.`, 'bad');
 }

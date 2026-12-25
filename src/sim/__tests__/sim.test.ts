@@ -195,7 +195,8 @@ describe('events, orders and rivals', () => {
 
   // Why: nobody is there to choose while offline, so events must resolve cautiously, never pile up.
   it('offline play never leaves events waiting', () => {
-    const s = applyOffline(advanceDays(newGame(11), 30), offlineDays(OFFLINE_CAP_HOURS * 3600_000).days).state;
+    const before = { ...advanceDays(newGame(11), 30), events: [] };
+    const s = applyOffline(before, offlineDays(OFFLINE_CAP_HOURS * 3600_000).days).state;
     expect(s.events).toEqual([]);
   });
 
@@ -252,16 +253,17 @@ describe('events, orders and rivals', () => {
 
 describe('duties and allowance', () => {
   // Why: Merv's current save must keep working; everyone starts on plain cultivation.
-  it('upgrades a v3 save to v4 with everyone cultivating and no allowance', () => {
+  it('upgrades a v3 save with everyone cultivating and no stipend', () => {
     const cur = JSON.parse(serialize(newGame(6), 1));
-    const strip = ({ duty, mastery, craft, ...d }: any) => d;
+    const strip = ({ duty, mastery, craft, purse, ambition, ...d }: any) => d;
     const { talismans, ...res } = cur.state.resources;
-    const { allowance, ...orders } = cur.state.orders;
+    const { stipend, hall, ...orders } = cur.state.orders;
     const v3 = { ...cur, version: 3, state: { ...cur.state, disciples: cur.state.disciples.map(strip), resources: res, orders } };
     const out = migrate(v3);
     expect(out.state.disciples.every((d) => d.duty === 'cultivate' && d.mastery === 0)).toBe(true);
     expect(out.state.resources.talismans).toBe(0);
-    expect(out.state.orders.allowance).toBe(0);
+    expect(out.state.orders.stipend).toEqual({ outer: 0, inner: 0, core: 0 });
+    expect(out.state.disciples.every((d) => d.purse === 0 && d.ambition === null)).toBe(true);
   });
 
   // Why: the patriarch assigns jobs once; disciples must keep doing them without more taps.
@@ -296,12 +298,47 @@ describe('duties and allowance', () => {
     expect(later.pills.qiGathering).toBeGreaterThanOrEqual(2);
   });
 
-  it('an allowance costs stones and speeds cultivation', () => {
+  // Why: Merv's model is base cultivation for everyone, sped up by a monthly stipend the disciples spend themselves.
+  it('a monthly stipend fills purses and speeds cultivation', () => {
     const base = newGame(10);
-    const paid = ok(setOrders(base, { allowance: 2 }));
-    const a = advanceDay(base), b = advanceDay(paid);
+    const paid = ok(setOrders(base, { stipend: { outer: 20, inner: 20, core: 20 } }));
+    const a = advanceDays(base, 5), b = advanceDays(paid, 5);
     const qi = (x: GameState) => x.disciples.reduce((n, d) => n + d.qi + d.layer * 1000, 0);
     expect(qi(b)).toBeGreaterThan(qi(a));
+    expect(b.disciples.every((d) => d.purse > 0)).toBe(true);
     expect(b.resources.stones).toBeLessThan(a.resources.stones);
+  });
+
+  it('a v4 save with a daily allowance becomes a matching monthly stipend', () => {
+    const cur = JSON.parse(serialize(newGame(6), 1));
+    const { stipend, hall, ...orders } = cur.state.orders;
+    const v4 = { ...cur, version: 4, state: { ...cur.state, orders: { ...orders, allowance: 2 } } };
+    expect(migrate(v4).state.orders.stipend.outer).toBe(20);
+  });
+
+  // Why: disciples should look after themselves instead of being hand-fed.
+  it('disciples buy pills and claim treasures with their own contribution', () => {
+    let s = newGame(12);
+    s.pills.qiGathering = 5;
+    s.treasures = [{ id: 't1', name: 'Jade Sword', power: 10, value: 30 }];
+    for (const d of s.disciples) { d.contribution = 50; d.injuryDays = 0; }
+    s = advanceDay(s);
+    expect(s.pills.qiGathering).toBeLessThan(5);
+    expect(s.disciples.some((d) => d.treasureId === 't1')).toBe(true);
+  });
+
+  it('a disciple at the peak asks to break through instead of waiting silently', () => {
+    let s = newGame(13);
+    const d = s.disciples[0];
+    d.layer = 9; d.qi = 1e6; d.injuryDays = 0;
+    s.events = [];
+    s = advanceDay(s);
+    expect(s.events.some((e) => e.kind === 'breakthrough' && e.a === d.id)).toBe(true);
+  });
+
+  it('guardians refuse to leave the sect', () => {
+    let s = newGame(14);
+    s = ok(setDuty(s, s.disciples[0].id, 'guardian'));
+    expect(sendExpedition(s, 'mistyWoods', [s.disciples[0].id]).ok).toBe(false);
   });
 });

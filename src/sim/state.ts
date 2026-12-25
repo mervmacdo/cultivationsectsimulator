@@ -1,8 +1,8 @@
 import {
-  DAYS_PER_YEAR, DEFAULT_SECT_NAME, RIVALS, GIVEN_NAMES, LOG_LIMIT, START_AGE_YEARS, SURNAMES,
+  DAYS_PER_YEAR, DEFAULT_SECT_NAME, RIVALS, AMBITIONS, GIVEN_NAMES, LOG_LIMIT, START_AGE_YEARS, SURNAMES,
 } from './config';
 import { chance, pick, rand, randInt, weighted } from './rng';
-import type { Disciple, GameState, LogTone, Orders, Path, Rival, RivalId, Root, Trait } from './types';
+import type { AmbitionKind, Disciple, GameState, LogTone, Orders, Path, Rival, RivalId, Root, Trait } from './types';
 
 export function newId(s: GameState, prefix: string): string {
   return `${prefix}${s.nextId++}`;
@@ -46,6 +46,8 @@ export function makeDisciple(s: GameState, root?: Root): Disciple {
     duty: 'cultivate',
     mastery: 0,
     craft: 0,
+    purse: 0,
+    ambition: null,
     realm: 'qi',
     layer: 1,
     qi: 0,
@@ -102,11 +104,15 @@ export function initialRivals(): Rival[] {
 }
 
 export function defaultOrders(): Orders {
-  return { qiPillStock: 0, healingPillStock: 0, autoHeal: false, idleSite: null, recruitMinRoot: null, allowance: 0 };
+  return { qiPillStock: 0, healingPillStock: 0, autoHeal: false, idleSite: null, recruitMinRoot: null,
+    stipend: { outer: 0, inner: 0, core: 0 },
+    hall: { qiGathering: true, healing: true, foundation: false, treasures: true },
+  };
 }
 
 export function rollCandidates(s: GameState): Disciple[] {
-  const count = randInt(s, 1, 3) + (s.renown >= 50 ? 1 : 0) + (s.renown >= 150 ? 1 : 0);
+  const guards = s.disciples.some((d) => d.duty === 'guard' && d.injuryDays === 0 && !d.expeditionId) ? 1 : 0;
+  const count = randInt(s, 1, 3) + (s.renown >= 50 ? 1 : 0) + (s.renown >= 150 ? 1 : 0) + guards;
   return Array.from({ length: count }, () => makeDisciple(s));
 }
 
@@ -114,5 +120,18 @@ export function injure(d: Disciple, days: number, label: string): void {
   if (days >= d.injuryDays) {
     d.injuryDays = days;
     d.injuryLabel = label;
+  }
+}
+
+/** Moves a disciple's ambition along; fulfilling it lifts loyalty. Mutates s. */
+export function advanceAmbition(s: GameState, d: Disciple, kind: AmbitionKind, n = 1): void {
+  const a = d.ambition;
+  if (!a || a.kind !== kind) return;
+  a.progress += n;
+  if (a.progress >= a.goal) {
+    log(s, `${d.name} fulfils their ambition to ${AMBITIONS[kind].text(a.goal)}. Their loyalty deepens.`, 'good');
+    d.ambition = null;
+    d.loyalty = Math.min(100, d.loyalty + 15);
+    d.contribution += 10;
   }
 }

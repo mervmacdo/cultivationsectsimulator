@@ -3,11 +3,15 @@
 import {
   AUTO_HEAL_MIN_DAYS, CHAMPION_SHARE, DESERTION_RENOWN, ELDER_LAYER, HOSTILE_RELATION, MAX_PARTY, POACH_CHANCE,
   RECRUIT_COST, RECRUIT_RESERVE, REGION_RENOWN, RIVALS, SITES, TOURNAMENT_DAY, TOURNAMENT_PRIZES, DAYS_PER_YEAR,
+  AMBITIONS, AMBITION_CHANCE, ARRAY_DEFENCE, GUARDIAN_DEFENCE, HALL_PRICES, OTHER_DEFENCE, QI_PILL_DAYS, RAID_CHANCE,
+  TREASURE_CONTRIBUTION_PER_POWER,
 } from './config';
 import { chance, pick, rand } from './rng';
-import { brewCost, capacity, disciplePower, partyPower, status } from './rules';
-import { log, newId } from './state';
-import type { Disciple, GameState, Root, SiteId } from './types';
+import { brewCost, canBreakthrough, capacity, disciplePower, partyPower, status } from './rules';
+import { push } from './events';
+import { rollBreakthrough } from './breakthrough';
+import { advanceAmbition, log, newId } from './state';
+import type { AmbitionKind, Disciple, GameState, Root, SiteId } from './types';
 
 const ROOT_RANK: Record<Root, number> = { mortal: 0, common: 1, good: 2, heavenly: 3 };
 export const ALL_SITES = Object.keys(SITES) as SiteId[];
@@ -63,12 +67,22 @@ export function tickWorld(s: GameState, offline: boolean): void {
   if (!offline && s.day % 30 === 15) {
     for (const r of s.rivals.filter((x) => x.relation <= HOSTILE_RELATION)) {
       const unhappy = s.disciples.filter((d) => d.loyalty < 40 && !d.expeditionId);
-      if (!unhappy.length || !chance(s, POACH_CHANCE)) continue;
+      const guarded = s.disciples.some((d) => d.duty === 'guard' && status(d) === 'cultivating');
+      if (!unhappy.length || !chance(s, POACH_CHANCE * (guarded ? 0.5 : 1))) continue;
       const d = pick(s, unhappy);
       if (d.treasureId) d.treasureId = null;
       s.disciples = s.disciples.filter((x) => x !== d);
       s.renown = Math.max(0, s.renown + DESERTION_RENOWN);
       log(s, `${r.name} lures ${d.name} away with promises. Loyalty matters.`, 'bad');
+    }
+  }
+
+  // Raids on the sect by hostile rivals. Two days' warning to choose: fight or pay.
+  if (s.disciples.length && s.day > 60 && !s.events.some((e) => e.kind === 'raid')) {
+    for (const r of s.rivals) {
+      if (r.relation > HOSTILE_RELATION || !chance(s, RAID_CHANCE)) continue;
+      push(s, { kind: 'raid', rival: r.id }, offline, 2);
+      break;
     }
   }
 
@@ -143,6 +157,75 @@ export function tickOrders(s: GameState): void {
       s.expeditions.push(e);
       for (const d of party) d.expeditionId = e.id;
       log(s, `Standing order: ${party.map((d) => d.name).join(', ')} set out for ${site.label}.`, 'info');
+    }
+  }
+}
+
+/** Who is home to fight: guardians count 1.5x, gate guards fully, everyone else a little. Plus the array. */
+export function raidDefence(s: GameState): number {
+  let total = s.buildings.gatheringArray * ARRAY_DEFENCE;
+  for (const d of s.disciples) {
+    if (status(d) !== 'cultivating') continue;
+    const p = disciplePower(s, d);
+    total += d.duty === 'guardian' ? p * GUARDIAN_DEFENCE : d.duty === 'guard' ? p : p * OTHER_DEFENCE;
+  }
+  return total;
+}
+
+/** Each disciple's own choices for the day: shop the Contribution Hall, chase an ambition, ask to break through. */
+export function tickDisciples(s: GameState, offline: boolean): void {
+  const hall = s.orders.hall;
+  for (const d of s.disciples) {
+    if (d.expeditionId) continue;
+    // Heal themselves if badly hurt.
+    if (hall.healing && d.injuryDays >= 4 && s.pills.healing > 0 && d.contribution >= HALL_PRICES.healing) {
+      s.pills.healing--;
+      d.contribution -= HALL_PRICES.healing;
+      d.injuryDays = Math.ceil(d.injuryDays / 2);
+      log(s, `${d.name} trades contribution for a Healing Pill.`, 'info');
+    }
+    if (status(d) !== 'cultivating') continue;
+    // Buy a Qi Gathering Pill when the last one wears off.
+    if (hall.qiGathering && d.qiPillDays === 0 && s.pills.qiGathering > 0 && d.contribution >= HALL_PRICES.qiGathering) {
+      s.pills.qiGathering--;
+      d.contribution -= HALL_PRICES.qiGathering;
+      d.qiPillDays += QI_PILL_DAYS;
+      advanceAmbition(s, d, 'pills');
+    }
+    // Claim the best treasure in the vault they can afford.
+    if (hall.treasures && !d.treasureId) {
+      const taken = new Set(s.disciples.map((x) => x.treasureId));
+      const t = s.treasures
+        .filter((x) => !taken.has(x.id) && d.contribution >= Math.ceil(x.power * TREASURE_CONTRIBUTION_PER_POWER))
+        .sort((a, b) => b.power - a.power)[0];
+      if (t) {
+        d.contribution -= Math.ceil(t.power * TREASURE_CONTRIBUTION_PER_POWER);
+        d.treasureId = t.id;
+        log(s, `${d.name} claims the ${t.name} from the Contribution Hall.`, 'good');
+        advanceAmbition(s, d, 'treasure');
+      }
+    }
+    // A Foundation Pill for themselves, if you stock it and they've earned it.
+    if (hall.foundation && canBreakthrough(d) && s.pills.foundation > 0 && d.contribution >= HALL_PRICES.foundation) {
+      d.contribution -= HALL_PRICES.foundation;
+      d.askedDay = s.day;
+      log(s, `${d.name} buys a Foundation Pill with their contribution and enters seclusion.`, 'info');
+      rollBreakthrough(s, d, true);
+      continue;
+    }
+    // Otherwise ask the patriarch, at most once a month.
+    if (canBreakthrough(d) && s.day - (d.askedDay ?? -999) >= 30 && !s.events.some((e) => e.kind === 'breakthrough' && e.a === d.id)) {
+      d.askedDay = s.day;
+      push(s, { kind: 'breakthrough', a: d.id }, offline);
+    }
+    // New ambitions.
+    if (!d.ambition && chance(s, AMBITION_CHANCE)) {
+      const kinds: AmbitionKind[] = ['pills', 'glory'];
+      if (!d.treasureId) kinds.push('treasure');
+      if (d.realm === 'qi') kinds.push('breakthrough');
+      const kind = pick(s, kinds);
+      d.ambition = { kind, progress: 0, goal: AMBITIONS[kind].goal };
+      log(s, `${d.name} resolves to ${AMBITIONS[kind].text(AMBITIONS[kind].goal)}.`, 'info');
     }
   }
 }

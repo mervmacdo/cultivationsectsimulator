@@ -69,6 +69,12 @@ function spot(d: Disciple, s: GameState, L: Layout, index: number): { x: number;
   }
   const inRect = (r: Rect) => ({ x: r.x + r.w / 2 + jx * (r.w / 2 - 0.6), y: r.y + r.h / 2 + jy * (r.h / 2 - 0.6), visible: true });
   switch (d.duty) {
+    case 'guard':
+      return { x: L.gate.x + (index % 2 ? 1.6 : -1.6), y: L.gate.y + 0.8, visible: true };
+    case 'guardian':
+      return { x: L.mainHall.x + L.mainHall.w / 2 + jx * 4, y: L.mainHall.y + L.mainHall.h + 2.2, visible: true };
+    case 'hunt':
+      return { x: L.gate.x + jx * 8, y: Math.min(H - 1.5, L.gate.y + 4 + Math.abs(jy) * 3), visible: true };
     case 'herbs':
       return inRect(L.garden);
     case 'alchemy':

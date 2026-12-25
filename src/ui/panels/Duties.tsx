@@ -1,7 +1,7 @@
 // The duty roster: give each disciple a standing job. They do it every day on their own.
 import {
-  ALLOWANCE_OPTIONS, ALLOWANCE_QI, ARTIFACT_CRAFT, DUTIES, PILL_CRAFT, SCROLL_RENOWN_CRAFT, TALISMAN_CRAFT, PATHS,
-  dutySpeed, setDuty, setOrders, status, type Disciple, type Duty, type GameState,
+  STIPEND_OPTIONS, PURSE_QI, PURSE_DAILY, RANK_LABEL, HALL_PRICES, ARTIFACT_CRAFT, DUTIES, PILL_CRAFT, SCROLL_RENOWN_CRAFT, TALISMAN_CRAFT, PATHS,
+  dutySpeed, rankOf, setDuty, setOrders, status, type Disciple, type Duty, type GameState, type Rank,
 } from '../../sim';
 import { type PanelProps } from '../common';
 
@@ -35,22 +35,62 @@ export function dutyProgress(d: Disciple): string | null {
   return goal ? `${Math.floor((d.craft / goal) * 100)}% to next` : null;
 }
 
-export function AllowanceControl({ state, run }: PanelProps) {
-  const home = state.disciples.filter((d) => status(d) === 'cultivating').length;
+const RANKS: Rank[] = ['outer', 'inner', 'core'];
+
+export function StipendControl({ state, run }: PanelProps) {
+  const st = state.orders.stipend;
+  const monthly = state.disciples.reduce((n, d) => n + st[rankOf(d)], 0);
   return (
     <div className="allowance">
       <div>
-        <strong>💠 Daily allowance</strong>{' '}
+        <strong>💠 Monthly stipend</strong>{' '}
         <span className="muted small">
-          stones per disciple per day, +{Math.round(ALLOWANCE_QI * 100)}% qi each. Costs{' '}
-          {state.orders.allowance * home} 💠/day now.
+          paid on the 1st into each disciple's purse. They burn {PURSE_DAILY} a day for +{Math.round(PURSE_QI * 100)}% cultivation.
+          Costs {monthly} 💠 a month now.
         </span>
       </div>
-      <div className="seg">
-        {ALLOWANCE_OPTIONS.map((n) => (
-          <button key={n} className={state.orders.allowance === n ? 'on' : ''} onClick={() => run((s) => setOrders(s, { allowance: n }))}>
-            {n === 0 ? 'None' : `${n} 💠`}
-          </button>
+      {RANKS.map((r) => (
+        <div key={r} className="stipendRow">
+          <span className="small">{RANK_LABEL[r]}</span>
+          <div className="seg">
+            {STIPEND_OPTIONS.map((n) => (
+              <button key={n} className={st[r] === n ? 'on' : ''} onClick={() => run((s) => setOrders(s, { stipend: { ...s.orders.stipend, [r]: n } }))}>
+                {n === 0 ? 'None' : n}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const HALL_ITEMS = [
+  { key: 'qiGathering', label: `💊 Qi Gathering Pills (${HALL_PRICES.qiGathering} pts)` },
+  { key: 'healing', label: `🩹 Healing Pills (${HALL_PRICES.healing} pts)` },
+  { key: 'foundation', label: `🌕 Foundation Pills (${HALL_PRICES.foundation} pts)` },
+  { key: 'treasures', label: '💎 Treasures in the vault (1.5 pts per power)' },
+] as const;
+
+export function HallControl({ state, run }: PanelProps) {
+  return (
+    <div className="allowance">
+      <div>
+        <strong>🏅 Contribution Hall</strong>{' '}
+        <span className="muted small">
+          Disciples earn points from posts and expeditions and buy what you allow here for themselves, from the sect's stock.
+        </span>
+      </div>
+      <div className="hallList">
+        {HALL_ITEMS.map((it) => (
+          <label key={it.key} className="small">
+            <input
+              type="checkbox"
+              checked={state.orders.hall[it.key]}
+              onChange={(e) => run((s) => setOrders(s, { hall: { ...s.orders.hall, [it.key]: e.target.checked } }))}
+            />{' '}
+            {it.label}
+          </label>
         ))}
       </div>
     </div>
@@ -62,12 +102,12 @@ export function DutyRoster({ state, run }: PanelProps) {
   const counts = ALL.map((k) => [k, state.disciples.filter((d) => d.duty === k).length] as const).filter(([, n]) => n);
   return (
     <div className="roster">
-      <h3>Duties</h3>
+      <h3>Posts</h3>
       <p className="muted small">
-        Assign each disciple a job. They do it every day by themselves, and still cultivate a little. ★ marks a duty that
-        suits their path (50% faster).
+        Give each disciple a post. Everyone cultivates every day on their own; a post costs 15% of that, seclusion adds
+        25%. ★ marks a post that suits their path (50% faster).
       </p>
-      <AllowanceControl state={state} run={run} />
+      <StipendControl state={state} run={run} />
       <div className="rosterCounts small">
         {counts.map(([k, n]) => (
           <span key={k} title={DUTIES[k].description}>
@@ -82,7 +122,7 @@ export function DutyRoster({ state, run }: PanelProps) {
         ))}
       </ul>
       <details className="small muted">
-        <summary>What each duty does</summary>
+        <summary>What each post does</summary>
         <ul>
           {ALL.map((k) => (
             <li key={k}>

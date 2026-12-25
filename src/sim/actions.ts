@@ -1,13 +1,13 @@
 // Player actions. Each returns a new state, or an error explaining why it can't happen.
 import {
-  BEAST_CORE_VALUE, BREAKTHROUGH, BUILDINGS, MAX_PARTY, PILLS, QI_PILL_DAYS, RECRUIT_COST, REWARD_COST,
+  BEAST_CORE_VALUE, BUILDINGS, MAX_PARTY, PILLS, QI_PILL_DAYS, RECRUIT_COST, REWARD_COST,
   REWARD_LOYALTY, SELL_WITHOUT_VAULT, SITES,
 } from './config';
-import { rand } from './rng';
-import { breakthroughChance, brewCost, buildCost, buildDays, canBreakthrough, capacity, status } from './rules';
-import { injure, log, newId } from './state';
+import { brewCost, buildCost, buildDays, canBreakthrough, capacity, status } from './rules';
+import { advanceAmbition, log, newId } from './state';
 import type { BuildingId, Disciple, Duty, GameState, Orders, PillId, RivalId, SiteId } from './types';
 import { applyEventChoice } from './events';
+import { rollBreakthrough } from './breakthrough';
 import { MARKET_HERBS, MARKET_RENOWN } from './config';
 
 export type ActionResult = { ok: true; state: GameState } | { ok: false; error: string };
@@ -66,6 +66,7 @@ export function giveQiPill(state: GameState, discipleId: string): ActionResult {
     if (d.expeditionId) return `${d.name} is away.`;
     s.pills.qiGathering--;
     d.qiPillDays += QI_PILL_DAYS;
+    advanceAmbition(s, d, 'pills');
   });
 }
 
@@ -87,26 +88,7 @@ export function attemptBreakthrough(state: GameState, discipleId: string, useFou
     if (!d) return 'No such disciple.';
     if (!canBreakthrough(d)) return `${d.name} is not ready.`;
     if (useFoundationPill && s.pills.foundation < 1) return 'No Foundation Pills.';
-    if (useFoundationPill) s.pills.foundation--;
-
-    const p = breakthroughChance(d, useFoundationPill);
-    const roll = rand(s);
-    if (roll < p) {
-      d.realm = 'foundation';
-      d.layer = 1;
-      d.qi = 0;
-      d.loyalty = Math.min(100, d.loyalty + 5);
-      s.renown += BREAKTHROUGH.renown;
-      log(s, `${d.name} breaks through to Foundation Establishment! The valley trembles.`, 'good');
-    } else if (roll >= BREAKTHROUGH.deviationRoll) {
-      d.qi = Math.floor(d.qi / 2);
-      injure(d, BREAKTHROUGH.deviationDays, 'qi deviation');
-      log(s, `${d.name} suffers a qi deviation and is crippled for a year.`, 'bad');
-    } else {
-      d.qi = Math.floor(d.qi / 2);
-      injure(d, BREAKTHROUGH.injuryDays, 'failed breakthrough');
-      log(s, `${d.name} fails the breakthrough, losing half their qi.`, 'bad');
-    }
+    rollBreakthrough(s, d, useFoundationPill);
   });
 }
 
@@ -119,6 +101,8 @@ export function sendExpedition(state: GameState, siteId: SiteId, memberIds: stri
       if (status(d) !== 'cultivating') return `${d.name} is not available.`;
     }
     if (!s.discovered.includes(siteId)) return 'Scouts have not found that place yet.';
+    const guardian = members.find((d) => d!.duty === 'guardian');
+    if (guardian) return `${guardian.name} is a sect guardian and stays home. Change their post first.`;
     const e = { id: newId(s, 'e'), siteId, memberIds: [...memberIds], daysLeft: SITES[siteId].days };
     s.expeditions.push(e);
     for (const d of members) d!.expeditionId = e.id;

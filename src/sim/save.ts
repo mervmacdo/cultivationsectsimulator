@@ -5,7 +5,7 @@ import { advanceDays } from './advance';
 import { defaultOrders, initialRivals } from './state';
 import type { Disciple, GameState, LogEntry, Resources } from './types';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 export const STORAGE_KEY = 'sect-patriarch-save';
 
 export type Speed = 0 | 1 | 2 | 4;
@@ -48,7 +48,28 @@ export const MIGRATIONS: Record<number, Migration> = {
         disciples: save.state.disciples.map(withDuty),
         candidates: save.state.candidates.map(withDuty),
         resources: { ...save.state.resources, talismans: 0 },
-        orders: { ...save.state.orders, allowance: 0 },
+        orders: { ...save.state.orders, allowance: 0 } as GameState['orders'],
+      },
+    };
+  },
+  // v5: the daily allowance becomes a monthly stipend; disciples get purses and ambitions.
+  4: (save) => {
+    const a = (save.state.orders as { allowance?: number }).allowance ?? 0;
+    const monthly = a >= 4 ? 40 : a >= 2 ? 20 : a >= 1 ? 10 : 0;
+    const { allowance: _drop, ...orders } = save.state.orders as typeof save.state.orders & { allowance?: number };
+    const withPurse = (d: Disciple) => ({ ...d, purse: d.purse ?? 0, ambition: d.ambition ?? null });
+    return {
+      ...save,
+      version: 5,
+      state: {
+        ...save.state,
+        disciples: save.state.disciples.map(withPurse),
+        candidates: save.state.candidates.map(withPurse),
+        orders: {
+          ...orders,
+          stipend: { outer: monthly, inner: monthly, core: monthly },
+          hall: { qiGathering: true, healing: true, foundation: false, treasures: true },
+        },
       },
     };
   },

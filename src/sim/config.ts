@@ -1,6 +1,6 @@
 // Every tunable number lives here. Values come from the design doc's first
 // slice; they are first guesses to tune in playtesting.
-import type { BuildingId, Duty, Path, PillId, Realm, RivalId, Root, SiteId, Tier, Trait } from './types';
+import type { AmbitionKind, BuildingId, Duty, Path, Rank, PillId, Realm, RivalId, Root, SiteId, Tier, Trait } from './types';
 
 // ---- Open decisions (Claude's recommendations, pending Merv) ----
 export const GAME_TITLE = 'Sect Patriarch';
@@ -93,13 +93,16 @@ export interface DutyInfo {
   description: string;
 }
 export const DUTIES: Record<Duty, DutyInfo> = {
-  cultivate: { label: 'Cultivate', icon: '🧘', qiShare: 1, affinity: [], description: 'Full cultivation. Also the pool for gathering trips.' },
-  herbs: { label: 'Tend herbs', icon: '🌿', qiShare: 0.5, affinity: ['alchemy', 'beast'], description: '+1 herb a day (+50% with affinity, +50% with a Herb Garden).' },
-  alchemy: { label: 'Make pills', icon: '⚗️', qiShare: 0.5, affinity: ['alchemy'], description: 'Brews a pill every 3 days from herbs. Needs an Alchemy Room.' },
-  artifacts: { label: 'Forge artifacts', icon: '🔨', qiShare: 0.5, affinity: ['sword', 'body'], description: 'Forges a treasure every 20 days for 40 stones.' },
-  talismans: { label: 'Write talismans', icon: '📜', qiShare: 0.5, affinity: ['talisman'], description: 'A talisman every 4 days. Parties carry them: 40% fewer injuries.' },
-  scrolls: { label: 'Copy scrolls', icon: '📚', qiShare: 0.6, affinity: ['formation'], description: '+4% qi for the whole sect each (max 3), +1 renown every 10 days.' },
-  training: { label: 'Martial training', icon: '⚔️', qiShare: 0.75, affinity: ['sword', 'body', 'beast'], description: 'Sword, fist and spell practice. Builds mastery: +1% power a point, up to 50.' },
+  cultivate: { label: 'Secluded cultivation', icon: '🧘', qiShare: 1.25, affinity: [], description: 'No post: +25% cultivation. Also the pool for gathering trips.' },
+  guard: { label: 'Gate guard', icon: '🛡️', qiShare: 0.85, affinity: ['body', 'sword'], description: 'Watches the gate: one more candidate each arrival, half as much poaching, and helps repel raids.' },
+  guardian: { label: 'Sect guardian', icon: '🏯', qiShare: 0.85, affinity: ['sword', 'body'], description: 'Stays home to defend the sect. Fights raids at 1.5x power. Never sent away.' },
+  hunt: { label: 'Demon hunter', icon: '🗡️', qiShare: 0.85, affinity: ['sword', 'beast'], description: 'Patrols nearby wilds for demons: spirit stones and beast cores, with some risk of injury.' },
+  herbs: { label: 'Tend herbs', icon: '🌿', qiShare: 0.85, affinity: ['alchemy', 'beast'], description: '+1 herb a day (+50% with affinity, +50% with a Herb Garden).' },
+  alchemy: { label: 'Make pills', icon: '⚗️', qiShare: 0.85, affinity: ['alchemy'], description: 'Brews a pill every 3 days from herbs. Needs an Alchemy Room.' },
+  artifacts: { label: 'Forge artifacts', icon: '🔨', qiShare: 0.85, affinity: ['sword', 'body'], description: 'Forges a treasure every 20 days for 40 stones.' },
+  talismans: { label: 'Write talismans', icon: '📜', qiShare: 0.85, affinity: ['talisman'], description: 'A talisman every 4 days. Parties carry them: 40% fewer injuries.' },
+  scrolls: { label: 'Copy scrolls', icon: '📚', qiShare: 0.85, affinity: ['formation'], description: '+4% qi for the whole sect each (max 3), +1 renown every 10 days.' },
+  training: { label: 'Martial training', icon: '⚔️', qiShare: 0.85, affinity: ['sword', 'body', 'beast'], description: 'Sword, fist and spell practice. Builds mastery: +1% power a point, up to 50.' },
 };
 export const AFFINITY_MULT = 1.5;
 export const PILL_CRAFT = 3;
@@ -112,9 +115,35 @@ export const SCROLL_CAP = 3;
 export const SCROLL_RENOWN_CRAFT = 10;
 export const MASTERY_PER_DAY = 0.5;
 export const MASTERY_CAP = 50;
-/** Each daily spirit stone paid as allowance adds this much qi. */
-export const ALLOWANCE_QI = 0.15;
-export const ALLOWANCE_OPTIONS = [0, 1, 2, 4];
+// ---- Stipend, purse and contribution ----
+export const STIPEND_OPTIONS = [0, 5, 10, 20, 40];
+export const RANK_LABEL: Record<Rank, string> = { outer: 'Outer', inner: 'Inner', core: 'Core' };
+/** A disciple burns this many stones a day from their purse... */
+export const PURSE_DAILY = 1;
+/** ...for this much extra qi. */
+export const PURSE_QI = 0.3;
+/** Contribution points earned per day working a post. */
+export const POST_CONTRIBUTION = 1;
+export const HALL_PRICES = { qiGathering: 12, healing: 8, foundation: 90 };
+export const TREASURE_CONTRIBUTION_PER_POWER = 1.5;
+// ---- Hunting ----
+export const HUNT_FIND_CHANCE = 0.3;
+export const HUNT_STONES: [number, number] = [4, 12];
+export const HUNT_CORE_CHANCE = 0.12;
+export const HUNT_INJURY_CHANCE = 0.03;
+// ---- Raids ----
+export const RAID_CHANCE = 1 / 150; // per hostile rival per day
+export const GUARDIAN_DEFENCE = 1.5;
+export const OTHER_DEFENCE = 0.3;
+export const ARRAY_DEFENCE = 25;
+// ---- Ambitions ----
+export const AMBITION_CHANCE = 1 / 45;
+export const AMBITIONS: Record<AmbitionKind, { goal: number; text: (n: number) => string }> = {
+  treasure: { goal: 1, text: () => 'own a treasure' },
+  breakthrough: { goal: 1, text: () => 'reach Foundation Establishment' },
+  pills: { goal: 3, text: (n) => `take ${n} Qi Gathering Pills` },
+  glory: { goal: 2, text: (n) => `return from ${n} successful expeditions` },
+};
 
 export const SWORD_POWER = 1.2;
 export const BEAST_POWER = 1.15;

@@ -5,8 +5,10 @@ import {
   ROAD_EVENT_CHANCE, SITES, TREASURE_NAMES, TREASURE_VALUE_PER_POWER,
 } from './config';
 import { chance, pick, rand, randInt } from './rng';
-import { disciplePower, partyPower, qiNeeded, status } from './rules';
+import { breakthroughChance, canBreakthrough, disciplePower, partyPower, qiNeeded, status } from './rules';
 import { injure, log, newId } from './state';
+import { rollBreakthrough } from './breakthrough';
+import { raidDefence } from './world';
 import type { Disciple, Expedition, EventKind, GameState, PendingEvent, Rival } from './types';
 
 export interface EventOption {
@@ -32,6 +34,7 @@ const party = (s: GameState, e?: Expedition) =>
 const strongest = (s: GameState) =>
   s.disciples.filter((d) => status(d) === 'cultivating').sort((a, b) => disciplePower(s, b) - disciplePower(s, a))[0];
 const champion = (r: Rival) => r.strength * CHAMPION_SHARE;
+const tribute = (s: GameState) => Math.max(50, Math.floor(s.resources.stones * 0.15));
 
 function addTreasure(s: GameState, lo: number, hi: number, name?: string) {
   const power = randInt(s, lo, hi);
@@ -269,6 +272,70 @@ export const EVENTS: Record<EventKind, EventDef> = {
       }
     },
   },
+  breakthrough: {
+    title: (s, e) => `${disciple(s, e.a)?.name ?? 'A disciple'} asks to attempt Foundation Establishment`,
+    text: (s, e) => {
+      const d = disciple(s, e.a);
+      if (!d) return 'They are gone.';
+      return `${d.name} has reached the peak of Qi Condensation and kneels before you. Alone: ${Math.round(breakthroughChance(d, false) * 100)}% chance. With a Foundation Pill: ${Math.round(breakthroughChance(d, true) * 100)}%. Failure injures them and halves their qi.`;
+    },
+    options: (s, e) => {
+      const d = disciple(s, e.a);
+      const ready = d && canBreakthrough(d) ? undefined : 'Not ready now';
+      return [
+        { label: 'Support them with a Foundation Pill', disabled: ready ?? (s.pills.foundation < 1 ? 'No Foundation Pill' : undefined) },
+        { label: 'Let them try alone', disabled: ready },
+        { label: 'Tell them to wait and consolidate' },
+      ];
+    },
+    fallback: 2,
+    resolve(s, e, c) {
+      const d = disciple(s, e.a);
+      if (!d || c === 2 || !canBreakthrough(d)) {
+        if (d && c === 2) log(s, `${d.name} returns to seclusion to consolidate.`, 'info');
+        return;
+      }
+      rollBreakthrough(s, d, c === 0);
+    },
+  },
+  raid: {
+    title: (s, e) => `${rival(s, e.rival)?.name ?? 'Raiders'} march on the sect`,
+    text: (s, e) => {
+      const r = rival(s, e.rival);
+      return `Scouts report ${r?.name} disciples two days out, about ${Math.round((r?.strength ?? 0) * 0.5)} strong. Your defence at home: ${Math.round(raidDefence(s))}. They will accept ${tribute(s)} stones to turn back.`;
+    },
+    options: (s) => [
+      { label: 'Man the walls and fight' },
+      { label: `Pay tribute (${tribute(s)} stones)`, disabled: s.resources.stones < tribute(s) ? 'Not enough stones' : undefined },
+    ],
+    fallback: 0,
+    resolve(s, e, c) {
+      const r = rival(s, e.rival);
+      if (!r) return;
+      if (c === 1) {
+        s.resources.stones -= tribute(s);
+        s.renown = Math.max(0, s.renown - 5);
+        log(s, `You pay ${r.name} to turn back. The valley talks.`, 'bad');
+        return;
+      }
+      const attack = r.strength * 0.5 * (0.8 + rand(s) * 0.4);
+      const defence = raidDefence(s) * (0.8 + rand(s) * 0.4);
+      const defenders = s.disciples.filter((d) => status(d) === 'cultivating');
+      if (defence >= attack) {
+        s.renown += 10;
+        r.strength *= 0.95;
+        log(s, `${r.name}'s raid breaks against your gate. +10 renown.`, 'good');
+      } else {
+        const stones = Math.floor(s.resources.stones * 0.25);
+        const herbs = Math.floor(s.resources.herbs * 0.3);
+        s.resources.stones -= stones;
+        s.resources.herbs -= herbs;
+        const hurt = defenders.length ? pick(s, defenders) : undefined;
+        if (hurt) injure(hurt, 12, 'wounded defending the sect');
+        log(s, `${r.name} breaks through and loots ${stones} stones and ${herbs} herbs${hurt ? `. ${hurt.name} is wounded` : ''}.`, 'bad');
+      }
+    },
+  },
   cave: {
     title: () => 'A hidden cave',
     text: () => 'Behind a waterfall the party finds a cave mouth that breathes cold qi.',
@@ -310,8 +377,8 @@ export function applyEventChoice(s: GameState, eventId: string, choice: number):
   return null;
 }
 
-function push(s: GameState, e: Omit<PendingEvent, 'id' | 'day' | 'expires'>, offline: boolean) {
-  const ev: PendingEvent = { ...e, id: newId(s, 'v'), day: s.day, expires: s.day + EVENT_EXPIRY_DAYS };
+export function push(s: GameState, e: Omit<PendingEvent, 'id' | 'day' | 'expires'>, offline: boolean, days = EVENT_EXPIRY_DAYS) {
+  const ev: PendingEvent = { ...e, id: newId(s, 'v'), day: s.day, expires: s.day + days };
   if (offline) {
     // Nobody is there to choose: take the cautious option at once.
     EVENTS[ev.kind].resolve(s, ev, EVENTS[ev.kind].fallback);
