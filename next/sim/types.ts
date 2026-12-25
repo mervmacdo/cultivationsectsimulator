@@ -18,7 +18,8 @@ export type PostId =
   | 'hunter'
   | 'scout'
   | 'steward'
-  | 'instructor';
+  | 'instructor'
+  | 'mission';
 export type BuildingId =
   | 'hall'
   | 'dorms'
@@ -80,6 +81,10 @@ export interface Disciple {
   partyId: string | null;
   /** Day they last asked for a breakthrough. */
   askedDay: number;
+  /** What they achieved today, shown floating over them in the sect view. */
+  fx?: string[];
+  /** They fought a demon today (hunters). */
+  fought?: boolean;
 }
 
 export interface Party {

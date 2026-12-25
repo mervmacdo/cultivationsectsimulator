@@ -7,7 +7,7 @@ import {
 } from '../sim';
 
 const AUTOSAVE_MS = 30_000;
-const TICK_MS = 200;
+const TICK_MS = 100;
 /** A gap longer than this (sleeping laptop, frozen tab) is treated as time away. */
 const AWAY_GAP_MS = 60_000;
 

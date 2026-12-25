@@ -7,7 +7,7 @@ import {
 } from './data';
 import { pushEvent } from './events';
 import { chance, pick, rand, randInt } from './rng';
-import { isAvailable, onPost, power, rankOf } from './rules';
+import { isAvailable, onPost, partyPower, power, rankOf } from './rules';
 import { gain, pay } from './stones';
 import { addItem, log, makeDisciple, newId } from './state';
 import type { GameState } from './types';
@@ -28,6 +28,7 @@ export function worldDay(s: GameState, offline: boolean): void {
   if (dom === 2 || s.jobs.length === 0) refreshJobs(s);
   if (dom === 3 || s.market.length === 0) restockMarket(s);
 
+  autoMissions(s);
   scheduleCalendar(s);
   runCalendar(s);
 
@@ -198,4 +199,21 @@ function runTournament(s: GameState): void {
   s.renown += prize.renown;
   gain(s, 'low', prize.low);
   log(s, `Tournament results: ${entries.map((e, i) => `${i + 1}. ${e.name}`).join(', ')}.${prize.low ? ` Prize: ${prize.low} stones, +${prize.renown} renown.` : ''}`, place === 0 ? 'big' : 'info');
+}
+
+/** Disciples on the "Run missions" order take the best job they can handle, by themselves. */
+function autoMissions(s: GameState): void {
+  const crew = s.disciples.filter((d) => d.post === 'mission' && isAvailable(d)).slice(0, 4);
+  if (!crew.length) return;
+  const strength = partyPower(s, crew);
+  const job = s.jobs.filter((j) => j.danger * 1.1 <= strength).sort((a, b) => b.reward.low - a.reward.low)[0];
+  if (!job) return;
+  s.jobs = s.jobs.filter((x) => x !== job);
+  const p = {
+    id: newId(s, 'p'), target: job.id, kind: 'job' as const, memberIds: crew.map((d) => d.id), daysLeft: job.days,
+    totalDays: job.days, title: job.title, danger: job.danger, reward: job.reward.low, extra: job.extra,
+  };
+  s.parties.push(p);
+  for (const d of crew) d.partyId = p.id;
+  log(s, `${crew.map((d) => d.name).join(', ')} take a job on their own: ${job.title}.`, 'info');
 }

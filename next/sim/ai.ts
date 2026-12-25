@@ -14,6 +14,8 @@ import type { Disciple, GameState } from './types';
 
 export function discipleDay(s: GameState, d: Disciple, offline: boolean): void {
   d.ageDays++;
+  d.fx = [];
+  d.fought = false;
   if (d.pillDays > 0) d.pillDays--;
   if (d.partyId) {
     d.activity = 'away';
@@ -105,13 +107,19 @@ function work(s: GameState, d: Disciple): void {
     case 'steward':
       d.thought = 'Balancing the sect ledgers.';
       return;
+    case 'mission':
+      d.thought = s.jobs.length ? 'Waiting for the others to set out on a job.' : 'No jobs on the board. Training until one comes.';
+      d.mastery = Math.min(50, d.mastery + 0.05);
+      return;
     case 'gardener': {
       d.craft += speed * (1 + 0.5 * (s.buildings.garden - 1));
       const herbs = Math.floor(d.craft);
       d.craft -= herbs;
       addItem(s, 'herb', herbs);
+      if (herbs) d.fx!.push(`+${herbs} 🌿`);
       if (chance(s, 0.015 * s.buildings.garden * speed)) {
         addItem(s, 'rareHerb');
+        d.fx!.push('+1 🍀');
         log(s, `${d.name} coaxes a rare spirit grass from the garden.`, 'good');
       }
       d.thought = 'The spirit herbs are coming along.';
@@ -128,6 +136,7 @@ function work(s: GameState, d: Disciple): void {
       if (d.craft >= 4) {
         d.craft -= 4;
         addItem(s, 'talismanCharge');
+        d.fx!.push('+1 📜');
       }
       d.thought = 'Brushing talismans in cinnabar.';
       return;
@@ -136,6 +145,7 @@ function work(s: GameState, d: Disciple): void {
       if (d.craft >= 15) {
         d.craft -= 15;
         gain(s, 'low', 30);
+        d.fx!.push('+30 💠');
         d.thought = 'Sold a copied scroll for 30 stones.';
       } else d.thought = 'Copying the old scriptures.';
       return;
@@ -147,8 +157,13 @@ function work(s: GameState, d: Disciple): void {
       if (big && chance(s, 0.3)) gain(s, 'mid', 1);
       gain(s, 'low', d.traits.includes('greedy') ? Math.round(low * 0.8) : low);
       d.contribution += 2;
+      d.fought = true;
+      d.fx!.push(`+${low} 💠`);
       const core = chance(s, HUNT.core);
-      if (core) addItem(s, 'demonCore');
+      if (core) {
+        addItem(s, 'demonCore');
+        d.fx!.push('+1 🔮');
+      }
       const hurt = chance(s, HUNT.injury * (d.skills.includes('goldenBell') ? 0.5 : 1) * (d.traits.includes('timid') ? 0.5 : 1));
       if (hurt) {
         injure(d, 6);
@@ -189,6 +204,7 @@ function craftToward(s: GameState, d: Disciple, kind: 'recipe' | 'plan', targets
   d.craft = 0;
   for (const [m, q] of Object.entries(r.inputs ?? {})) takeItem(s, m, q);
   addItem(s, r.makes!);
+  d.fx!.push(`+1 ${ITEMS[r.makes!].icon}`);
   const big = ITEMS[r.makes!].value >= 300;
   log(s, `${d.name} ${kind === 'recipe' ? 'brews' : 'forges'} a ${ITEMS[r.makes!].label}.`, big ? 'good' : 'info');
 }

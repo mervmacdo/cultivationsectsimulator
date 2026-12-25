@@ -6,7 +6,7 @@ export const SAVE_VERSION = 1;
 export const STORAGE_KEY = 'sect-patriarch-next';
 export const DAYS_PER_MONTH = 30;
 export const DAYS_PER_YEAR = 360;
-export const MS_PER_DAY = 2000; // at 1x
+export const MS_PER_DAY = 10000; // at 1x: a month is 5 minutes, a year an hour
 export const LOG_LIMIT = 300;
 export const PERMADEATH = true;
 
@@ -96,6 +96,7 @@ export const POSTS: Record<PostId, PostInfo> = {
   hunter: { label: 'Demon hunter', icon: '🗡️', suits: ['sword', 'beast'], text: 'Hunts demons nearby for demon cores and spirit stones. Some risk.' },
   scout: { label: 'Scout', icon: '🦅', suits: ['beast'], text: 'Learns more about secret realms before they open, and warns of raids.' },
   steward: { label: 'Steward', icon: '💰', suits: [], text: 'Runs your shopping errands to the market town and bids at auctions.' },
+  mission: { label: 'Run missions', icon: '🗺️', suits: ['sword', 'beast', 'body'], text: 'Keeps taking jobs from the board with the others on this order, when the party is strong enough.' },
   instructor: { label: 'Instructor', icon: '🎓', suits: [], minRealm: 'foundation', staysHome: true, text: 'Outer and inner disciples cultivate 25% faster.' },
 };
 export const SUITED_SPEED = 1.5;

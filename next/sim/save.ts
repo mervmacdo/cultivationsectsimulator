@@ -3,7 +3,7 @@ import { MS_PER_DAY, OFFLINE_CAP_HOURS, OFFLINE_SPEED, SAVE_VERSION } from './da
 import { advanceDays } from './tick';
 import type { GameState, LogEntry } from './types';
 
-export type Speed = 0 | 1 | 3 | 10;
+export type Speed = 0 | 1 | 2 | 5;
 export interface SaveFile {
   version: number;
   savedAt: number;

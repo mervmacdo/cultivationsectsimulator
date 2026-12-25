@@ -8,18 +8,18 @@ import { DiscipleHead, Kit, Mood, QiBar, Thought, activityText, type PanelProps 
 const ALL_POSTS = Object.keys(POSTS) as PostId[];
 const RANKS: Rank[] = ['outer', 'inner', 'core', 'elder'];
 
-export function DisciplesPanel({ state, run }: PanelProps) {
+export function DisciplesPanel({ state, run, onSelect }: PanelProps & { onSelect?: (id: string) => void }) {
   const [confirm, setConfirm] = useState<string | null>(null);
   return (
     <div>
       <Stipends state={state} run={run} />
       <p className="muted small">
-        {state.disciples.length} / {capacity(state)} disciples. Give each a post; they do the rest. ★ marks posts that suit their talent.
+        {state.disciples.length} / {capacity(state)} disciples. Give each a standing order; they repeat it every day. ★ marks orders that suit their talent. Click a portrait to watch them.
       </p>
       <div className="cards">
         {state.disciples.map((d) => (
           <div key={d.id} className="card">
-            <DiscipleHead d={d} />
+            <div className="clickable" onClick={() => onSelect?.(d.id)}><DiscipleHead d={d} /></div>
             <QiBar d={d} />
             <div className="row small">
               <span>{activityText(d)}</span>
@@ -34,7 +34,7 @@ export function DisciplesPanel({ state, run }: PanelProps) {
               <select
                 className="postSelect"
                 value={d.post}
-                aria-label={`Post for ${d.name}`}
+                aria-label={`Order for ${d.name}`}
                 disabled={!!d.partyId}
                 onChange={(e) => run((s) => setPost(s, d.id, e.target.value as PostId))}
               >
