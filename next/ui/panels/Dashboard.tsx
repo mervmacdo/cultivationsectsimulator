@@ -78,7 +78,7 @@ export function Dashboard({ state }: { state: GameState }) {
       </div>
 
       <h3>Disciples</h3>
-      <table className="dtable small wide">
+      <div className="tableScroll"><table className="dtable small wide">
         <thead><tr><th>Name</th><th>Rank</th><th>Realm</th><th>Order</th><th>⚔️ Power</th><th>Mood · loyalty</th><th>🏅 Contribution</th><th>👛 Purse</th><th>Weapon</th><th>Doing</th></tr></thead>
         <tbody>
           {[...s.disciples].sort((a, b) => power(s, b) - power(s, a)).map((d) => (
@@ -96,7 +96,7 @@ export function Dashboard({ state }: { state: GameState }) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
 
       <div className="dashCols">
         <div>

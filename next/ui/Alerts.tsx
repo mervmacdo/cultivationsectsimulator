@@ -48,7 +48,14 @@ export function useAlerts(state: GameState, onUrgent: () => void) {
     seen.current = new Set(candidates(state).filter((a) => a.target === 'calendar').map((a) => a.key));
   }
   useEffect(() => {
-    const fresh = candidates(state).filter((a) => !seen.current!.has(a.key));
+    const all = candidates(state);
+    const live = new Set(all.map((a) => a.key));
+    // Drop alerts for things already dealt with (an event answered, a tribulation over).
+    setAlerts((prev) => {
+      const kept = prev.filter((a) => a.target === 'calendar' || live.has(a.key));
+      return kept.length === prev.length ? prev : kept;
+    });
+    const fresh = all.filter((a) => !seen.current!.has(a.key));
     if (!fresh.length) return;
     fresh.forEach((a) => seen.current!.add(a.key));
     const now = Date.now();

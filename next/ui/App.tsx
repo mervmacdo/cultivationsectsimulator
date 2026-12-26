@@ -40,6 +40,7 @@ function Game({ initial }: { initial: Boot }) {
   const [tab, setTab] = useState<TabId>('disciple');
   const [selected, setSelected] = useState<string | null>(null);
   const [view, setView] = useState<'sect' | 'dash'>('sect');
+  const [fit, setFit] = useState(false);
   const [autoPause, setAutoPause] = useState(() => localStorage.getItem('sect-next-autopause') !== 'off');
   const [flash, setFlash] = useState(0);
   const autoRef = useRef(autoPause);
@@ -47,7 +48,13 @@ function Game({ initial }: { initial: Boot }) {
   const onUrgent = useCallback(() => { if (autoRef.current) setSpeed(0); }, [setSpeed]);
   const { alerts, dismiss } = useAlerts(state, onUrgent);
   const openAlert = (a: Alert) => (a.target === 'calendar' ? setTab('calendar') : setFlash((n) => n + 1));
-  const select = (id: string | null) => { setSelected(id); if (id) setTab('disciple'); };
+  const select = (id: string | null) => {
+    setSelected(id);
+    if (!id) return;
+    setTab('disciple');
+    // On a phone the side panel sits below the view: bring it up so the orders are in reach.
+    if (window.matchMedia('(max-width: 820px)').matches) setTimeout(() => document.querySelector('.side')?.scrollIntoView({ behavior: 'smooth' }), 50);
+  };
   const [renaming, setRenaming] = useState<string | null>(null);
   const [confirmNew, setConfirmNew] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -108,20 +115,21 @@ function Game({ initial }: { initial: Boot }) {
 
       <div className="desk">
         <div className="stage">
+          <div className={`moments overlay ${flash ? 'flash' : ''}`} key={flash}>
+            <TribulationCard state={state} run={run} />
+            <Events state={state} run={run} />
+          </div>
           <div className="viewTabs">
             <button className={view === 'sect' ? 'on' : ''} onClick={() => setView('sect')}>🏯 Sect view</button>
             <button className={view === 'dash' ? 'on' : ''} onClick={() => setView('dash')}>📊 Dashboard</button>
           </div>
-          <div className="viewWrap">
+          <div className={`viewWrap ${fit ? 'fit' : ''}`}>
             {view === 'sect' ? (
               <WorldView state={state} progress={game.dayProgress} selected={selected} onSelect={(id) => { select(id); }} />
             ) : (
               <div className="dashScroll"><Dashboard state={state} /></div>
             )}
-            <div className={`moments overlay ${flash ? 'flash' : ''}`} key={flash}>
-              <TribulationCard state={state} run={run} />
-              <Events state={state} run={run} />
-            </div>
+            {view === 'sect' && <button className="zoomBtn mobileOnly" onClick={() => setFit(!fit)}>{fit ? '🔍 Zoom in' : '🗺️ Whole map'}</button>}
             {speed === 0 && <div className="pausedTag">⏸ Paused</div>}
           </div>
           <Feed state={state} />
