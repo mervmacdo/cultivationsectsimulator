@@ -1,0 +1,154 @@
+// Derived values. Pure functions of state; nothing here changes anything.
+import {
+  ARRAY_DEFENCE, ARRAY_QI, BASE_CAPACITY, BASE_QI, BUILD_DAYS, BUILDINGS, DORM_CAPACITY, FORMATION_QI, GRADE_VALUE,
+  INSTRUCTOR_QI, ITEMS, NEXT_REALM, PILL_QI, POST_QI, PURSE_BURN, PURSE_QI, REALMS, ROOT_MULT, SECLUSION_QI,
+  WALL_DEFENCE, BACKGROUNDS, MAP_TIERS,
+} from './data';
+import { affinity, postSpeed, rootPurity, sig } from './persona';
+import type { Element } from './types';
+
+export { postSpeed };
+import type { BuildingId, Disciple, GameState, Rank, RealmId, Stones } from './types';
+
+export const REALM_ORDER: RealmId[] = ['qi', 'foundation', 'core'];
+export const realmIndex = (r: RealmId) => REALM_ORDER.indexOf(r);
+
+export function rankOf(d: Pick<Disciple, 'realm' | 'layer'>): Rank {
+  if (d.realm === 'core') return 'elder';
+  if (d.realm === 'foundation') return 'core';
+  return d.layer >= 6 ? 'inner' : 'outer';
+}
+
+export function realmLabel(d: Pick<Disciple, 'realm' | 'layer'>): string {
+  return `${REALMS[d.realm].label} ${d.layer}`;
+}
+
+export function qiFor(d: Pick<Disciple, 'realm' | 'layer'>): number {
+  return REALMS[d.realm].qiFor(d.layer);
+}
+
+export function atPeak(d: Disciple): boolean {
+  return d.layer === 9 && d.qi >= qiFor(d);
+}
+
+/** The next realm, if their cultivation method can carry them there. */
+export function nextRealmAllowed(d: Disciple): RealmId | null {
+  const next = NEXT_REALM[d.realm];
+  if (!next) return null;
+  const max = ITEMS[d.method]?.maxRealm ?? 'qi';
+  return realmIndex(next) <= realmIndex(max) ? next : null;
+}
+
+export function isHome(d: Disciple): boolean {
+  return !d.partyId;
+}
+export function isAvailable(d: Disciple): boolean {
+  return !d.partyId && d.injuryDays === 0 && d.activity !== 'tribulation';
+}
+
+export function capacity(s: GameState): number {
+  return BASE_CAPACITY + DORM_CAPACITY * s.buildings.dorms;
+}
+
+export function onPost(s: GameState, post: Disciple['post']): Disciple[] {
+  return s.disciples.filter((d) => d.post === post && isAvailable(d));
+}
+
+
+export function dailyQi(s: GameState, d: Disciple): number {
+  const m = ITEMS[d.method];
+  // A manual of their own element works far better for them; a clashing one drags.
+  const methodMult = 1 + ((m?.qiMult ?? 1) - 1 + 0.15) * affinity(d, m?.element) - 0.15;
+  let qi = BASE_QI * ROOT_MULT[d.root] * rootPurity(d) * REALMS[d.realm].qiMult * Math.max(0.7, methodMult);
+  qi *= BACKGROUNDS[d.background]?.qi ?? 1;
+  qi *= 1 + sig(d, 'insight') / 100;
+  // A sect-wide aura from anyone else at home (the strongest one counts).
+  if (isAvailable(d)) {
+    const aura = Math.max(0, ...s.disciples.filter((o) => o !== d && isAvailable(o)).map((o) => sig(o, 'sectAura')));
+    qi *= 1 + aura / 100;
+  }
+  qi *= 1 + ARRAY_QI * s.buildings.array;
+  qi *= 1 + FORMATION_QI * Math.min(3, onPost(s, 'formation').length);
+  qi *= d.post === 'none' ? SECLUSION_QI : POST_QI;
+  if (d.purse >= PURSE_BURN[d.realm]) qi *= 1 + PURSE_QI;
+  if (d.pillDays > 0) qi *= 1 + PILL_QI;
+  if (d.traits.includes('diligent')) qi *= 1.2;
+  const r = rankOf(d);
+  if ((r === 'outer' || r === 'inner') && onPost(s, 'instructor').length) qi *= 1 + INSTRUCTOR_QI;
+  qi *= 0.8 + (0.4 * d.mood) / 100;
+  return qi;
+}
+
+export function power(s: GameState, d: Disciple): number {
+  let p = REALMS[d.realm].power(d.layer) * (0.8 + d.constitution / 25);
+  p *= 1 + d.mastery / 100;
+  if (d.skills.includes('flyingSword')) p *= 1 + (ITEMS.flyingSword.power ?? 0) / 100;
+  if (d.traits.includes('brave')) p *= 1.1;
+  if (d.traits.includes('timid')) p *= 0.9;
+  if (d.traits.includes('proud')) p *= 1.1;
+  p *= BACKGROUNDS[d.background]?.power ?? 1;
+  p *= 1 + sig(d, 'attack') / 100;
+  p += sig(d, 'beastBond');
+  if (d.weapon) p += ITEMS[d.weapon]?.power ?? 0;
+  void s;
+  return p;
+}
+
+/** A party's strength; in an elemental realm each member gains or loses by their root. */
+export function partyPower(s: GameState, members: Disciple[], element?: Element): number {
+  const sum = members.reduce((n, d) => {
+    const bane = element && d.signature?.element === element ? sig(d, 'realmBane') / 100 : 0;
+    return n + power(s, d) * (1 + (affinity(d, element) - 1) * 0.5) * (1 + bane);
+  }, 0);
+  return members.some((d) => d.traits.includes('kind')) ? sum * 1.1 : sum;
+}
+
+export function defence(s: GameState): number {
+  let total = s.buildings.wall * WALL_DEFENCE + s.buildings.array * ARRAY_DEFENCE;
+  for (const d of s.disciples) {
+    if (!isAvailable(d)) continue;
+    const p = power(s, d) * (1 + sig(d, 'bulwark') / 100);
+    total += d.post === 'guardian' ? p * 1.5 : d.post === 'gate' ? p : d.post === 'formation' ? p * 0.8 : p * 0.3;
+  }
+  return total;
+}
+
+export function buildCost(s: GameState, b: BuildingId): number {
+  return BUILDINGS[b].cost * 2 ** s.buildings[b];
+}
+export function buildDays(s: GameState, b: BuildingId): number {
+  return BUILD_DAYS * (s.buildings[b] + 1);
+}
+
+export function stoneValue(st: Stones): number {
+  return st.low * GRADE_VALUE.low + st.mid * GRADE_VALUE.mid + st.high * GRADE_VALUE.high;
+}
+
+export function lifespanDays(d: Disciple): number {
+  return REALMS[d.realm].lifespan * 360;
+}
+
+export function ageYears(d: Disciple): number {
+  return Math.floor(d.ageDays / 360);
+}
+
+export function dateLabel(day: number): string {
+  const year = Math.floor(day / 360) + 1;
+  const month = Math.floor((day % 360) / 30) + 1;
+  const dom = (day % 30) + 1;
+  return `Year ${year}, Month ${month}, Day ${dom}`;
+}
+
+export function itemCount(s: GameState, id: string): number {
+  return s.items[id] ?? 0;
+}
+
+/** How far the map reaches: 0 region, 1 continent, 2 other continents, 3 the whole planet. */
+export function mapTier(s: GameState): number {
+  let tier = 0;
+  const hasCore = s.disciples.some((d) => d.realm === 'core');
+  MAP_TIERS.forEach((t, i) => {
+    if (s.buildings.hall >= t.hall && s.renown >= t.renown && (!t.core || hasCore)) tier = i;
+  });
+  return tier;
+}

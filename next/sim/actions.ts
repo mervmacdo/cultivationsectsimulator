@@ -1,0 +1,255 @@
+// The patriarch's decisions. Each returns a new state or a reason it can't happen.
+import { BUILDINGS, ERRAND_DAYS, HUNT_GROUNDS, ITEMS, NEXT_REALM, POSTS, RECRUIT_COST, SECRET_REALMS, SELL_RATE, TRIBULATION, TRIBULATION_PILL } from './data';
+import { strike } from './tribulation';
+import { chooseEventIn } from './events';
+import { buildCost, buildDays, capacity, isAvailable, realmIndex } from './rules';
+import { gain, pay } from './stones';
+import { log, newId, takeItem } from './state';
+import { makeSignature, signatureOptions } from './persona';
+import type { BuildingId, GameState, Policies, PostId, SignatureKind, Tribulation } from './types';
+
+export type ActionResult = { ok: true; state: GameState } | { ok: false; error: string };
+
+function act(state: GameState, fn: (s: GameState) => string | void | null): ActionResult {
+  const s = structuredClone(state);
+  const error = fn(s);
+  return error ? { ok: false, error } : { ok: true, state: s };
+}
+
+const find = (s: GameState, id: string) => s.disciples.find((d) => d.id === id);
+
+export function recruit(state: GameState, id: string): ActionResult {
+  return act(state, (s) => {
+    const c = s.candidates.find((x) => x.id === id);
+    if (!c) return 'They have gone.';
+    if (s.disciples.length >= capacity(s)) return 'No room. Build more dormitories.';
+    if (!pay(s, RECRUIT_COST)) return `Recruiting costs ${RECRUIT_COST} stones.`;
+    s.candidates = s.candidates.filter((x) => x !== c);
+    s.disciples.push(c);
+    log(s, `${c.name} joins the sect as an outer disciple.`, 'good');
+  });
+}
+
+export function dismiss(state: GameState, id: string): ActionResult {
+  return act(state, (s) => {
+    const d = find(s, id);
+    if (!d) return 'No such disciple.';
+    if (d.partyId) return `${d.name} is away.`;
+    s.disciples = s.disciples.filter((x) => x !== d);
+    for (const o of s.disciples) o.mood = Math.max(0, o.mood - 3);
+    log(s, `${d.name} is sent down the mountain.`, 'info');
+  });
+}
+
+export function setPost(state: GameState, id: string, post: PostId): ActionResult {
+  return act(state, (s) => {
+    const d = find(s, id);
+    if (!d) return 'No such disciple.';
+    const info = POSTS[post];
+    if (info.minRealm && realmIndex(d.realm) < realmIndex(info.minRealm)) return `${info.label} needs Foundation Establishment or higher.`;
+    if (d.post !== post) d.craft = 0;
+    d.post = post;
+  });
+}
+
+export function build(state: GameState, b: BuildingId): ActionResult {
+  return act(state, (s) => {
+    if (s.construction) return `Already building the ${BUILDINGS[s.construction.building].label}.`;
+    if (s.buildings[b] >= BUILDINGS[b].max) return 'Already at its highest level.';
+    if (b !== 'hall' && s.buildings[b] >= s.buildings.hall + 1) return 'Upgrade the Main Hall first.';
+    const cost = buildCost(s, b);
+    if (!pay(s, cost)) return `Needs ${cost} stones.`;
+    const days = buildDays(s, b);
+    s.construction = { building: b, daysLeft: days, total: days };
+    log(s, `Construction begins: ${BUILDINGS[b].label} level ${s.buildings[b] + 1}.`, 'info');
+  });
+}
+
+export function setPolicies(state: GameState, patch: Partial<Policies>): ActionResult {
+  return act(state, (s) => {
+    s.policies = { ...s.policies, ...patch };
+  });
+}
+
+function checkParty(s: GameState, ids: string[], max: number): string | null {
+  if (!ids.length || ids.length > max) return `A party needs 1 to ${max} disciples.`;
+  for (const id of ids) {
+    const d = find(s, id);
+    if (!d) return 'No such disciple.';
+    if (!isAvailable(d)) return `${d.name} isn't available.`;
+    if (POSTS[d.post].staysHome) return `${d.name} is a ${POSTS[d.post].label.toLowerCase()} and stays home. Change their post first.`;
+  }
+  return null;
+}
+
+export function sendToRealm(state: GameState, entryId: string, ids: string[]): ActionResult {
+  return act(state, (s) => {
+    const c = s.calendar.find((x) => x.id === entryId && x.kind === 'realm');
+    if (!c) return 'That realm is not open.';
+    if (s.day < c.announce) return 'Nobody knows of it yet.';
+    if (s.day >= c.opens) return 'The entrance has already sealed.';
+    if (s.parties.some((p) => p.target === c.ref)) return 'A party is already on its way.';
+    const r = SECRET_REALMS[c.ref];
+    const err = checkParty(s, ids, r.party);
+    if (err) return err;
+    const tooStrong = ids.map((id) => find(s, id)!).find((d) => realmIndex(d.realm) > realmIndex(r.maxRealm));
+    if (tooStrong) return `${tooStrong.name} is too strong: the barrier only admits ${r.maxRealm === 'qi' ? 'Qi Condensation' : 'Foundation'} cultivators and below.`;
+    const days = c.opens - s.day + r.days;
+    const p = { id: newId(s, 'p'), target: c.ref, kind: 'realm' as const, memberIds: ids, daysLeft: days, totalDays: days };
+    s.parties.push(p);
+    for (const id of ids) find(s, id)!.partyId = p.id;
+    log(s, `${ids.map((id) => find(s, id)!.name).join(', ')} set out for the ${r.label}.`, 'info');
+  });
+}
+
+export function sendToJob(state: GameState, jobId: string, ids: string[]): ActionResult {
+  return act(state, (s) => {
+    const j = s.jobs.find((x) => x.id === jobId);
+    if (!j) return 'That job is gone.';
+    const err = checkParty(s, ids, 4);
+    if (err) return err;
+    s.jobs = s.jobs.filter((x) => x !== j);
+    const p = {
+      id: newId(s, 'p'), target: j.id, kind: 'job' as const, memberIds: ids, daysLeft: j.days, totalDays: j.days,
+      title: j.title, danger: j.danger, reward: j.reward.low, extra: j.extra,
+    };
+    s.parties.push(p);
+    for (const id of ids) find(s, id)!.partyId = p.id;
+    log(s, `${ids.map((id) => find(s, id)!.name).join(', ')} take the job: ${j.title}.`, 'info');
+  });
+}
+
+export function sendErrand(state: GameState, shopping: { item: string; qty: number }[]): ActionResult {
+  return act(state, (s) => {
+    const steward = s.disciples.find((d) => d.post === 'steward' && isAvailable(d));
+    if (!steward) return 'Appoint a steward first.';
+    const list = shopping.filter((l) => l.qty > 0);
+    if (!list.length) return 'The shopping list is empty.';
+    const p = { id: newId(s, 'p'), target: 'market', kind: 'errand' as const, memberIds: [steward.id], daysLeft: ERRAND_DAYS, totalDays: ERRAND_DAYS, shopping: list };
+    s.parties.push(p);
+    steward.partyId = p.id;
+    log(s, `${steward.name} sets off for the Jade Lake market with your list.`, 'info');
+  });
+}
+
+export function sell(state: GameState, item: string, qty: number): ActionResult {
+  return act(state, (s) => {
+    if (!takeItem(s, item, qty)) return 'Not enough in stock.';
+    const v = Math.floor(ITEMS[item].value * SELL_RATE * qty);
+    gain(s, 'low', v);
+    log(s, `Sold ${qty} ${ITEMS[item].label} for ${v} stones.`, 'info');
+  });
+}
+
+export function setBid(state: GameState, index: number, bid: number): ActionResult {
+  return act(state, (s) => {
+    const lot = s.auction[index];
+    if (!lot) return 'No such lot.';
+    lot.bid = Math.max(0, Math.round(bid));
+  });
+}
+
+export function setTribulation(state: GameState, patch: Partial<Tribulation>): ActionResult {
+  return act(state, (s) => {
+    if (s.tribulation?.live) return 'The lightning is already falling.';
+    if (!s.tribulation) return 'No tribulation is being prepared.';
+    const d = find(s, s.tribulation.discipleId);
+    if (patch.usePill && d && (s.items[TRIBULATION_PILL[d.realm]] ?? 0) < 1) return `You have no ${ITEMS[TRIBULATION_PILL[d.realm]].label}.`;
+    if (patch.protectorId) {
+      const p = find(s, patch.protectorId);
+      if (!p || realmIndex(p.realm) < 1) return 'A protector must be at least Foundation Establishment.';
+    }
+    s.tribulation = { ...s.tribulation, ...patch };
+  });
+}
+
+export function chooseEvent(state: GameState, id: string, choice: number): ActionResult {
+  return act(state, (s) => chooseEventIn(s, id, choice));
+}
+
+export function renameSect(state: GameState, name: string): ActionResult {
+  return act(state, (s) => {
+    const n = name.trim();
+    if (!n) return 'The sect needs a name.';
+    s.sectName = n.slice(0, 40);
+  });
+}
+
+/** Forms a disciple's own signature skill. Needs Foundation or above; one per disciple. */
+export function formSignature(state: GameState, id: string, kind: SignatureKind, name: string): ActionResult {
+  return act(state, (s) => {
+    const d = s.disciples.find((x) => x.id === id);
+    if (!d) return 'No such disciple.';
+    if (realmIndex(d.realm) < 1) return 'A signature skill can only be formed at Foundation Establishment or above.';
+    // Skills formed before unique paths existed may be chosen again, once.
+    if (d.signature && d.signature.value !== undefined) return `${d.name} already has a signature skill.`;
+    if (!signatureOptions(d).some((o) => o.kind === kind)) return 'That path does not suit them.';
+    d.signature = makeSignature(d, kind, name, s.day);
+    d.mood = Math.min(100, d.mood + 15);
+    d.thought = `I have found my own way: the ${d.signature.name}.`;
+    log(s, `${d.name} forms a signature skill: the ${d.signature.name}.`, 'good');
+  });
+}
+
+export type TribulationAid = 'heal' | 'talisman' | 'stones' | 'patriarch';
+
+/** The next lightning strike of a live tribulation. */
+export function tribulationStrike(state: GameState): ActionResult {
+  return act(state, (s) => (strike(s) ? undefined : 'No tribulation is under way.'));
+}
+
+/** Step in between strikes. */
+export function aidTribulation(state: GameState, aid: TribulationAid): ActionResult {
+  return act(state, (s) => {
+    const t = s.tribulation;
+    const L = t?.live;
+    if (!t || !L || L.done) return 'No tribulation is under way.';
+    const d = s.disciples.find((x) => x.id === t.discipleId);
+    const next = d && NEXT_REALM[d.realm];
+    if (!d || !next) return 'No tribulation is under way.';
+    switch (aid) {
+      case 'heal':
+        if (!takeItem(s, 'healPill')) return 'No healing pills left.';
+        L.hp = Math.min(L.maxHp, L.hp + TRIBULATION.healPill);
+        log(s, `A healing pill is thrown to ${d.name} between strikes.`, 'info');
+        return;
+      case 'talisman':
+        if (L.block >= 0.8) return 'Talismans already cover the next strike.';
+        if (!takeItem(s, 'talismanCharge')) return 'No protective talismans left.';
+        L.block = Math.min(0.8, L.block + TRIBULATION.talismanBlock);
+        return;
+      case 'stones': {
+        if (L.boost > 0) return 'The array is already blazing for this strike.';
+        if (!pay(s, TRIBULATION.stonesCost[next])) return 'Not enough spirit stones.';
+        L.boost = TRIBULATION.stonesBoost;
+        return;
+      }
+      case 'patriarch':
+        if (L.patriarchUsed) return 'You have already stepped in once.';
+        L.patriarchUsed = true;
+        L.block = 1;
+        s.renown = Math.max(0, s.renown - TRIBULATION.patriarchRenown);
+        log(s, `The patriarch rises into the storm to take the next strike for ${d.name}.`, 'big');
+        return;
+    }
+  });
+}
+
+/** Leave the tribulation scene once it is over. */
+export function closeTribulation(state: GameState): ActionResult {
+  return act(state, (s) => {
+    if (!s.tribulation?.live?.done) return 'The tribulation is not over yet.';
+    s.tribulation = null;
+  });
+}
+
+/** Send the sect's demon hunters to another ground. */
+export function setHuntGround(state: GameState, id: string): ActionResult {
+  return act(state, (s) => {
+    const g = HUNT_GROUNDS[id];
+    if (!g) return 'No such place.';
+    if (s.renown < g.renown) return `Your hunters need ${g.renown} renown before they dare go to the ${g.label}.`;
+    s.policies.huntGround = id;
+    log(s, `Demon hunters will now hunt in the ${g.label}.`, 'info');
+  });
+}

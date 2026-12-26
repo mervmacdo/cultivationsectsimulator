@@ -1,0 +1,178 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { GAME_TITLE, dateLabel, renameSect, type GameState, type Speed } from '../sim';
+import { boot, useGame, type Boot } from './useGame';
+import { WorldView } from './art/World';
+import { SelectedPanel } from './panels/Selected';
+import { Dashboard } from './panels/Dashboard';
+import { MapView } from './art/RegionMap';
+import { Toasts, useAlerts, type Alert } from './Alerts';
+import { DisciplesPanel } from './panels/Disciples';
+import { CalendarPanel } from './panels/Calendar';
+import { StoresPanel } from './panels/Stores';
+import { BuildPanel } from './panels/Build';
+import { WorldPanel } from './panels/World';
+import { Events, TribulationCard } from './Moments';
+import { TribulationScene } from './TribulationScene';
+import { Chronicle } from './Chronicle';
+import { OfflineModal } from './OfflineModal';
+
+const TABS = [
+  { id: 'disciple', label: '👤 Disciple' },
+  { id: 'disciples', label: '🧘 Orders' },
+  { id: 'calendar', label: '📅 Calendar' },
+  { id: 'stores', label: '📦 Stores' },
+  { id: 'build', label: '🔨 Build' },
+  { id: 'world', label: '🗺️ World' },
+] as const;
+type TabId = (typeof TABS)[number]['id'];
+const SPEEDS: { value: Speed; label: string }[] = [
+  { value: 0, label: 'Pause' }, { value: 1, label: '1x' }, { value: 2, label: '2x' }, { value: 5, label: '5x' },
+];
+
+export function App() {
+  const [initial, setInitial] = useState<Boot | null>(null);
+  useEffect(() => { boot().then(setInitial); }, []);
+  if (!initial) return <div className="loading">Opening the sect gates…</div>;
+  return <Game initial={initial} />;
+}
+
+function Game({ initial }: { initial: Boot }) {
+  const game = useGame(initial);
+  const { state, speed, setSpeed, run } = game;
+  const [tab, setTab] = useState<TabId>('disciple');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [view, setView] = useState<'sect' | 'map' | 'dash'>('sect');
+  const [fit, setFit] = useState(false);
+  const [autoPause, setAutoPause] = useState(() => localStorage.getItem('sect-next-autopause') !== 'off');
+  const [flash, setFlash] = useState(0);
+  const autoRef = useRef(autoPause);
+  autoRef.current = autoPause;
+  const onUrgent = useCallback(() => { if (autoRef.current) setSpeed(0); }, [setSpeed]);
+  const { alerts, dismiss } = useAlerts(state, onUrgent);
+  const openAlert = (a: Alert) => (a.target === 'calendar' ? setTab('calendar') : a.target === 'disciple' ? select(a.ref ?? null) : setFlash((n) => n + 1));
+  const select = (id: string | null) => {
+    setSelected(id);
+    if (!id) return;
+    setTab('disciple');
+    // On a phone the side panel sits below the view: bring it up so the orders are in reach.
+    if (window.matchMedia('(max-width: 820px)').matches) setTimeout(() => document.querySelector('.side')?.scrollIntoView({ behavior: 'smooth' }), 50);
+  };
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [confirmNew, setConfirmNew] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const st = state.stones;
+  const upcoming = state.calendar.filter((c) => c.kind === 'realm' && state.day >= c.announce && state.day < c.opens).length;
+
+  return (
+    <div className="app desktop">
+      <header className="top">
+        <div className="title">
+          <span className="seal">宗</span>
+          <div>
+            <h1>{state.sectName}</h1>
+            <div className="sub">{GAME_TITLE} · {dateLabel(state.day)}</div>
+            <div className="dayBar"><div style={{ width: `${game.dayProgress * 100}%` }} /></div>
+          </div>
+        </div>
+        <div className="resources">
+          <span title="Low-grade spirit stones">💠 {st.low}</span>
+          {st.mid > 0 && <span title="Mid-grade spirit stones">🔷 {st.mid}</span>}
+          {st.high > 0 && <span title="High-grade spirit stones">💎 {st.high}</span>}
+          <span title="Renown">📜 {state.renown}</span>
+          <span title="Disciples">🧘 {state.disciples.length}</span>
+        </div>
+        <div className="controls">
+          <div className="speeds">
+            {SPEEDS.map((s) => (
+              <button key={s.value} className={speed === s.value ? 'on' : ''} onClick={() => setSpeed(s.value)}>{s.label}</button>
+            ))}
+          </div>
+          <label className="small autoPause" title="Pause the game when a raid, tribulation or realm needs you">
+            <input type="checkbox" checked={autoPause} onChange={(e) => { setAutoPause(e.target.checked); localStorage.setItem('sect-next-autopause', e.target.checked ? 'on' : 'off'); }} /> Pause on alerts
+          </label>
+          <details className="menu">
+            <summary>☰ Save</summary>
+            <div className="menuBody">
+              <button onClick={game.exportSave}>Export save file</button>
+              <button onClick={() => fileRef.current?.click()}>Import save file</button>
+              {renaming === null ? (
+                <button onClick={() => setRenaming(state.sectName)}>Rename sect</button>
+              ) : (
+                <form className="rename" onSubmit={(e) => { e.preventDefault(); if (run((s) => renameSect(s, renaming))) setRenaming(null); }}>
+                  <input value={renaming} maxLength={40} autoFocus onChange={(e) => setRenaming(e.target.value)} />
+                  <button className="primary">Save</button>
+                </form>
+              )}
+              <button className="danger" onClick={() => { if (!confirmNew) return setConfirmNew(true); setConfirmNew(false); game.restart(); }} onBlur={() => setConfirmNew(false)}>
+                {confirmNew ? 'Tap again: erase this playthrough' : 'New game'}
+              </button>
+              <p className="hint">Autosaves to {game.storeLabel} every 30 seconds and when you leave.</p>
+            </div>
+            <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) game.importSave(f); e.target.value = ''; }} />
+          </details>
+        </div>
+      </header>
+
+      {game.notice && <div className="notice" onClick={game.dismissNotice}>{game.notice} <span className="x">✕</span></div>}
+
+      <div className="desk">
+        <div className="stage">
+          <div className={`moments overlay ${flash ? 'flash' : ''}`} key={flash}>
+            <TribulationCard state={state} run={run} />
+            <Events state={state} run={run} />
+          </div>
+          <div className="viewTabs">
+            <button className={view === 'sect' ? 'on' : ''} onClick={() => setView('sect')}>🏯 Sect view</button>
+            <button className={view === 'map' ? 'on' : ''} onClick={() => setView('map')}>🗺️ Map</button>
+            <button className={view === 'dash' ? 'on' : ''} onClick={() => setView('dash')}>📊 Dashboard</button>
+          </div>
+          <div className={`viewWrap ${fit ? 'fit' : ''}`}>
+            {view === 'sect' ? (
+              <WorldView state={state} progress={game.dayProgress} selected={selected} onSelect={(id) => { select(id); }} />
+            ) : view === 'map' ? (
+              <div className="dashScroll"><MapView state={state} run={run} onCalendar={() => setTab('calendar')} /></div>
+            ) : (
+              <div className="dashScroll"><Dashboard state={state} /></div>
+            )}
+            {view === 'sect' && <button className="zoomBtn mobileOnly" onClick={() => setFit(!fit)}>{fit ? '🔍 Zoom in' : '🗺️ Whole map'}</button>}
+            {speed === 0 && <div className="pausedTag">⏸ Paused</div>}
+          </div>
+          <Feed state={state} />
+        </div>
+        <aside className="side">
+          <nav className="tabs">
+            {TABS.map((t) => (
+              <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>
+                {t.label}{t.id === 'calendar' && upcoming ? ` (${upcoming})` : ''}
+              </button>
+            ))}
+          </nav>
+          <section className="panel">
+            {tab === 'disciple' && <SelectedPanel state={state} run={run} id={selected} onSelect={select} />}
+            {tab === 'disciples' && <DisciplesPanel state={state} run={run} onSelect={select} />}
+            {tab === 'calendar' && <CalendarPanel state={state} run={run} />}
+            {tab === 'stores' && <StoresPanel state={state} run={run} />}
+            {tab === 'build' && <BuildPanel state={state} run={run} />}
+            {tab === 'world' && <><WorldPanel state={state} /><Chronicle log={state.log} /></>}
+          </section>
+        </aside>
+      </div>
+      <TribulationScene state={state} run={run} />
+      <Toasts alerts={alerts} onOpen={openAlert} onDismiss={dismiss} />
+      {game.report && <OfflineModal report={game.report} onClose={game.dismissReport} />}
+    </div>
+  );
+}
+
+function Feed({ state }: { state: GameState }) {
+  const lines = state.log.slice(-5).reverse();
+  return (
+    <ul className="feed">
+      {lines.map((e, i) => (
+        <li key={`${e.day}-${state.log.length - i}`} className={`log-${e.tone}`}>
+          <span className="muted small">{dateLabel(e.day)}</span> {e.text}
+        </li>
+      ))}
+    </ul>
+  );
+}

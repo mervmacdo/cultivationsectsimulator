@@ -1,0 +1,243 @@
+// The whole game state is plain data, so it saves as JSON and replays from its seed.
+
+export type RealmId = 'qi' | 'foundation' | 'core';
+export type Root = 'mortal' | 'common' | 'good' | 'heavenly';
+export type Trait = 'diligent' | 'lazy' | 'greedy' | 'brave' | 'timid' | 'loyal' | 'ambitious' | 'kind' | 'calm' | 'curious' | 'proud';
+export type Element = 'metal' | 'wood' | 'water' | 'fire' | 'earth' | 'lightning' | 'ice';
+export type BackgroundId = 'swordClan' | 'herbalist' | 'forge' | 'hunters' | 'temple' | 'noble' | 'fisher' | 'orphan' | 'scholar' | 'beastValley' | 'miner';
+export type SignatureKind =
+  | 'attack' | 'realmBane' | 'huntBounty' | 'craft' | 'doubleCraft' | 'herbWhisper' | 'insight' | 'sectAura'
+  | 'guard' | 'bulwark' | 'fortune' | 'mentor' | 'charisma' | 'evasion' | 'thunderBody' | 'beastBond';
+export interface Signature {
+  kind: SignatureKind;
+  name: string;
+  element: Element;
+  day: number;
+  /** Strength, set when formed. Skills from before unique paths have none and may be chosen again once. */
+  value?: number;
+}
+export type Talent = 'sword' | 'alchemy' | 'formation' | 'beast' | 'body' | 'talisman';
+export type Rank = 'outer' | 'inner' | 'core' | 'elder';
+export type PostId =
+  | 'none'
+  | 'gate'
+  | 'guardian'
+  | 'gardener'
+  | 'alchemist'
+  | 'smith'
+  | 'formation'
+  | 'talisman'
+  | 'scripture'
+  | 'hunter'
+  | 'scout'
+  | 'steward'
+  | 'instructor'
+  | 'mission';
+export type BuildingId =
+  | 'hall'
+  | 'dorms'
+  | 'array'
+  | 'garden'
+  | 'alchemy'
+  | 'forge'
+  | 'library'
+  | 'talismanRoom'
+  | 'wall';
+export type Grade = 'low' | 'mid' | 'high';
+export type ItemKind = 'pill' | 'artifact' | 'method' | 'skill' | 'recipe' | 'plan' | 'material';
+export type Activity = 'cultivating' | 'working' | 'resting' | 'away' | 'tribulation' | 'idle';
+
+export interface Stones {
+  low: number;
+  mid: number;
+  high: number;
+}
+
+export interface Ambition {
+  kind: 'item' | 'realm' | 'glory' | 'method';
+  /** Item id for 'item' and 'method'. */
+  target?: string;
+  progress: number;
+  goal: number;
+}
+
+export interface Disciple {
+  id: string;
+  name: string;
+  ageDays: number;
+  root: Root;
+  comprehension: number; // 1-10: learning and breakthrough
+  constitution: number; // 1-10: health and tribulation endurance
+  luck: number; // 1-10
+  traits: Trait[];
+  talent: Talent;
+  /** Spiritual root elements; fewer means purer and faster. */
+  elements: Element[];
+  background: BackgroundId;
+  /** Their own skill, formed at Foundation or above. */
+  signature: Signature | null;
+  realm: RealmId;
+  layer: number; // 1-9
+  qi: number;
+  post: PostId;
+  activity: Activity;
+  /** What they are thinking about today, shown in the sect view. */
+  thought: string;
+  method: string; // cultivation method item id
+  skills: string[]; // up to 3 skill item ids
+  weapon: string | null; // artifact item id
+  learning: { item: string; days: number } | null;
+  purse: number; // own low-grade stones
+  contribution: number;
+  loyalty: number; // 0-100
+  mood: number; // 0-100
+  injuryDays: number;
+  pillDays: number;
+  mastery: number; // 0-50 from practice
+  craft: number; // post progress
+  ambition: Ambition | null;
+  partyId: string | null;
+  /** Day they last asked for a breakthrough. */
+  askedDay: number;
+  /** What they achieved today, shown floating over them in the sect view. */
+  fx?: string[];
+  /** They fought a demon today (hunters). */
+  fought?: boolean;
+}
+
+export interface Party {
+  id: string;
+  /** A secret realm id or a job id. */
+  target: string;
+  kind: 'realm' | 'job' | 'errand' | 'tournament';
+  memberIds: string[];
+  daysLeft: number;
+  totalDays: number;
+  /** Steward errands: what to buy. */
+  shopping?: { item: string; qty: number }[];
+  /** Jobs: copied when the party leaves, since the board changes. */
+  title?: string;
+  danger?: number;
+  reward?: number;
+  extra?: { item: string; qty: number };
+}
+
+export interface Job {
+  id: string;
+  title: string;
+  danger: number;
+  days: number;
+  reward: Stones;
+  extra?: { item: string; qty: number };
+  expires: number;
+}
+
+export interface Rival {
+  id: string;
+  name: string;
+  color: string;
+  strength: number;
+  growth: number;
+  relation: number; // -100..100
+}
+
+export interface CalendarEntry {
+  id: string;
+  kind: 'realm' | 'auction' | 'tournament' | 'tide';
+  /** Definition id (realm id etc.). */
+  ref: string;
+  announce: number; // day it appears
+  opens: number; // day the party must leave / the auction runs
+  closes: number;
+  /** 0-2: how much the scouts have learned. */
+  intel: number;
+}
+
+export interface AuctionLot {
+  item: string;
+  reserve: number; // low stones
+  bid: number; // your max bid, 0 = none
+}
+
+export interface Tribulation {
+  discipleId: string;
+  day: number; // day it strikes
+  usePill: boolean;
+  protectorId: string | null;
+  talismans: number;
+  /** Set while you watch it happen and can step in between strikes. */
+  live?: TribulationLive;
+}
+
+export interface TribulationLive {
+  struck: number; // strikes so far
+  waves: number;
+  hp: number;
+  maxHp: number;
+  shield: number; // from preparations, for every strike
+  boost: number; // extra shield for the next strike only (stones poured into the array)
+  block: number; // share of the next strike stopped (talismans, the patriarch)
+  patriarchUsed: boolean;
+  last: { dmg: number; blocked: boolean } | null;
+  done: 'ascended' | 'fallen' | 'died' | null;
+}
+
+export interface PendingEvent {
+  id: string;
+  kind: string;
+  day: number;
+  expires: number;
+  a?: string;
+  b?: string;
+  ref?: string;
+}
+
+export type LogTone = 'good' | 'bad' | 'info' | 'big';
+export interface LogEntry {
+  day: number;
+  text: string;
+  tone: LogTone;
+}
+
+export interface Policies {
+  /** Monthly stipend in low stones by rank (elders in mid stones). */
+  stipend: Record<Rank, number>;
+  /** Contribution Hall: price in points for each item id on offer. */
+  hall: Record<string, number>;
+  /** Keep this many of each pill in stock; alchemists brew toward it. */
+  pillTargets: Record<string, number>;
+  /** Forge toward this many of each artifact. */
+  forgeTargets: Record<string, number>;
+  /** Library: contribution to learn a manual. */
+  libraryFee: number;
+  /** Where demon hunters go. */
+  huntGround?: string;
+}
+
+export interface GameState {
+  version: number;
+  day: number;
+  rng: number;
+  nextId: number;
+  sectName: string;
+  stones: Stones;
+  /** Sect inventory: item id -> count. Manuals, recipes and plans count once owned. */
+  items: Record<string, number>;
+  renown: number;
+  buildings: Record<BuildingId, number>;
+  construction: { building: BuildingId; daysLeft: number; total: number } | null;
+  disciples: Disciple[];
+  candidates: Disciple[];
+  parties: Party[];
+  jobs: Job[];
+  calendar: CalendarEntry[];
+  auction: AuctionLot[];
+  market: { item: string; price: number }[];
+  rivals: Rival[];
+  tribulation: Tribulation | null;
+  events: PendingEvent[];
+  policies: Policies;
+  /** Secret realms already done once (one-off realms don't come back). */
+  doneRealms: string[];
+  log: LogEntry[];
+}

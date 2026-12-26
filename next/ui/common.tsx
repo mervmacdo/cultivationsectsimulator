@@ -1,0 +1,88 @@
+import type { ActionResult, Disciple, GameState } from '../sim';
+import { BACKGROUNDS, ELEMENTS, ITEMS, POSTS, RANK_LABEL, REALMS, TALENTS, TRAITS, ageYears, ambitionText, qiFor, rankOf, realmLabel, rootName } from '../sim';
+import { Portrait } from './art/Portrait';
+
+export interface PanelProps {
+  state: GameState;
+  run: (fn: (s: GameState) => ActionResult) => boolean;
+}
+
+export function Bar({ value, max, className = '' }: { value: number; max: number; className?: string }) {
+  const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
+  return (
+    <div className={`bar ${className}`}>
+      <div style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
+export function activityText(d: Disciple): string {
+  switch (d.activity) {
+    case 'away': return '🗺️ Away';
+    case 'resting': return `🤕 Recovering (${d.injuryDays}d)`;
+    case 'tribulation': return '⚡ Awaiting tribulation';
+    case 'idle': return '💤 Idle';
+    case 'working': return `${POSTS[d.post].icon} ${POSTS[d.post].label}`;
+    default: return '🧘 Cultivating';
+  }
+}
+
+export function Mood({ d }: { d: Disciple }) {
+  const m = d.mood;
+  const face = m >= 75 ? '😊' : m >= 50 ? '🙂' : m >= 30 ? '😐' : '😠';
+  return <span title={`Mood ${Math.round(m)}, loyalty ${Math.round(d.loyalty)}`}>{face} {Math.round(d.loyalty)}</span>;
+}
+
+export function DiscipleHead({ d, size = 64 }: { d: Disciple; size?: number }) {
+  return (
+    <div className="dsum">
+      <div className="portrait"><Portrait d={d} size={size} /></div>
+      <div className="dinfo">
+        <div className="dname">
+          <strong>{d.name}</strong> <span className={`root root-${d.root}`} title={rootName(d)}>{d.elements.map((e) => ELEMENTS[e].icon).join('')} {rootName(d).replace(/ root$/, '')}</span>
+        </div>
+        <div className="pathline">
+          <span className="path" style={{ background: TALENTS[d.talent].color }}>{TALENTS[d.talent].label}</span>
+          <span className="muted small">{RANK_LABEL[rankOf(d)]} · age {ageYears(d)}</span>
+        </div>
+        <div className="small bgline">{BACKGROUNDS[d.background]?.label}</div>
+        <div className="muted small">
+          {realmLabel(d)} · 🧠{d.comprehension} 💪{d.constitution} 🍀{d.luck}
+        </div>
+        <div className="traits">
+          {d.traits.map((t) => (
+            <span key={t} className="trait" title={TRAITS[t]}>{t}</span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function QiBar({ d }: { d: Disciple }) {
+  return (
+    <div className="qi">
+      <Bar value={d.qi} max={qiFor(d)} className="qibar" />
+      <span className="small muted">{REALMS[d.realm].label} {d.layer}/9</span>
+    </div>
+  );
+}
+
+export function Thought({ d }: { d: Disciple }) {
+  return <div className="thought">“{d.thought}”</div>;
+}
+
+export function Kit({ d }: { d: Disciple }) {
+  return (
+    <div className="small kit">
+      <span title="Cultivation method">{ITEMS[d.method].icon} {ITEMS[d.method].label}</span>
+      {d.weapon && <span>{ITEMS[d.weapon].icon} {ITEMS[d.weapon].label}</span>}
+      {d.skills.map((k) => <span key={k}>{ITEMS[k].icon} {ITEMS[k].label}</span>)}
+      {d.signature && <span className="sig">✴️ {d.signature.name}</span>}
+      {d.learning && <span>📖 learning {ITEMS[d.learning.item].label} ({Math.ceil(d.learning.days)}d)</span>}
+      {d.ambition && <span>🎯 wants to {ambitionText(d)}</span>}
+    </div>
+  );
+}
+
+export const fmt = (n: number) => Math.round(n).toLocaleString();

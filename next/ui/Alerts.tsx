@@ -1,0 +1,89 @@
+// Pop-up alerts in the top-right corner, visible whatever panel is open. They fire once per thing:
+// a new event to decide, a tribulation to prepare, a realm/auction/tournament announced or about to open.
+import { useEffect, useRef, useState } from 'react';
+import { SECRET_REALMS, eventView, type GameState } from '../sim';
+
+export type AlertTarget = 'event' | 'calendar' | 'disciple';
+export interface Alert { key: string; icon: string; text: string; target: AlertTarget; ref?: string; urgent: boolean; at: number }
+
+const SOON = 6;
+const LIFE_MS = 14_000;
+
+function calLabel(ref: string, kind: string): string {
+  if (kind === 'realm') return SECRET_REALMS[ref]?.label ?? 'A secret realm';
+  if (kind === 'auction') return 'The Jade Lake auction';
+  if (kind === 'tournament') return 'The regional tournament';
+  return 'A spirit tide';
+}
+
+/** Everything that deserves an alert right now, keyed so each fires only once. */
+function candidates(s: GameState): Omit<Alert, 'at'>[] {
+  const out: Omit<Alert, 'at'>[] = [];
+  for (const e of s.events) {
+    const urgent = e.kind === 'raid' || e.kind === 'tribulation';
+    out.push({ key: `ev-${e.id}`, icon: e.kind === 'raid' ? '⚔️' : e.kind === 'tribulation' ? '⚡' : '❗', text: eventView(s, e).title, target: 'event', urgent });
+  }
+  if (s.tribulation && !s.tribulation.live) {
+    const d = s.disciples.find((x) => x.id === s.tribulation!.discipleId);
+    if (d) out.push({ key: `trib-${d.id}-${s.tribulation.day}`, icon: '⚡', text: `${d.name}'s tribulation strikes in ${s.tribulation.day - s.day} days. Prepare support.`, target: 'event', urgent: true });
+  }
+  for (const c of s.calendar) {
+    if (s.day < c.announce || s.day >= c.opens) continue;
+    const name = calLabel(c.ref, c.kind);
+    const sent = s.parties.some((p) => p.kind === 'realm' && p.target === c.ref);
+    out.push({ key: `cal-a-${c.id}`, icon: '📅', text: `${name} opens in ${c.opens - s.day} days.`, target: 'calendar', urgent: false });
+    if (c.opens - s.day <= SOON && !sent) {
+      const tail = c.kind === 'realm' ? ' No party chosen yet.' : c.kind === 'auction' ? ' Set your bids.' : '';
+      out.push({ key: `cal-s-${c.id}`, icon: '⏳', text: `${name} opens in ${c.opens - s.day} days.${tail}`, target: 'calendar', urgent: c.kind === 'realm' });
+    }
+  }
+  for (const d of s.disciples) {
+    if (d.realm !== 'qi' && d.signature && d.signature.value === undefined) out.push({ key: `resig-${d.id}`, icon: '✴️', text: `${d.name} can choose their signature path again, from paths of their own.`, target: 'disciple', ref: d.id, urgent: false });
+    if (d.realm !== 'qi' && !d.signature) out.push({ key: `sig-${d.id}`, icon: '✴️', text: `${d.name} can now form a signature skill.`, target: 'disciple', ref: d.id, urgent: false });
+  }
+  return out;
+}
+
+export function useAlerts(state: GameState, onUrgent: () => void) {
+  const seen = useRef<Set<string> | null>(null);
+  const [alerts, setAlerts] = useState<Alert[]>([]);
+  if (seen.current === null) {
+    // Calendar notices already past at load time are not news; pending events and tribulations are.
+    seen.current = new Set(candidates(state).filter((a) => a.target === 'calendar').map((a) => a.key));
+  }
+  useEffect(() => {
+    const all = candidates(state);
+    const live = new Set(all.map((a) => a.key));
+    // Drop alerts for things already dealt with (an event answered, a tribulation over).
+    setAlerts((prev) => {
+      const kept = prev.filter((a) => a.target === 'calendar' || live.has(a.key));
+      return kept.length === prev.length ? prev : kept;
+    });
+    const fresh = all.filter((a) => !seen.current!.has(a.key));
+    if (!fresh.length) return;
+    fresh.forEach((a) => seen.current!.add(a.key));
+    const now = Date.now();
+    setAlerts((prev) => [...fresh.map((a) => ({ ...a, at: now })), ...prev].slice(0, 5));
+    if (fresh.some((a) => a.urgent)) onUrgent();
+  }, [state, onUrgent]);
+  useEffect(() => {
+    const id = setInterval(() => setAlerts((prev) => prev.filter((a) => a.urgent || Date.now() - a.at < LIFE_MS)), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return { alerts, dismiss: (key: string) => setAlerts((p) => p.filter((a) => a.key !== key)) };
+}
+
+export function Toasts({ alerts, onOpen, onDismiss }: { alerts: Alert[]; onOpen: (a: Alert) => void; onDismiss: (key: string) => void }) {
+  return (
+    <div className="toasts" aria-live="polite">
+      {alerts.map((a) => (
+        <div key={a.key} className={`toast ${a.urgent ? 'urgent' : ''}`}>
+          <span className="ticon">{a.icon}</span>
+          <span className="ttext">{a.text}</span>
+          <button className="primary small" onClick={() => { onOpen(a); onDismiss(a.key); }}>{a.target === 'calendar' ? 'Open calendar' : a.target === 'disciple' ? 'See them' : 'Decide'}</button>
+          <button className="link" aria-label="Dismiss" onClick={() => onDismiss(a.key)}>✕</button>
+        </div>
+      ))}
+    </div>
+  );
+}
