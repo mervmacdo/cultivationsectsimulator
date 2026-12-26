@@ -12,6 +12,10 @@ export function SelectedPanel({ state, run, id, onSelect }: PanelProps & { id: s
     return (
       <div>
         <p className="muted">Click a disciple in the sect to see them and give orders.</p>
+        <p className="small legend">
+          <strong>Reading the sect:</strong> robe colour and item show the specialty (🗡️ sword on the back, gourd for alchemy, disc for formations, fox for beast taming, red headband for body refining, yellow talisman).
+          The sash shows rank: white outer, blue inner, red core, gold elder. The badge shows realm and level; Foundation disciples glow gold and Core disciples orange. ✦ marks a heavenly root.
+        </p>
         <div className="pickList">
           {state.disciples.map((x) => (
             <button key={x.id} onClick={() => onSelect(x.id)}>{POSTS[x.post].icon} {x.name}</button>

@@ -2,7 +2,7 @@
 // to their post, work you can see, a walk home, evening cultivation. Hunters go out to the
 // Demon Woods and fight; what they gain floats up over their heads.
 import type { BuildingId, Disciple, GameState } from '../../sim';
-import { BUILDINGS, SECRET_REALMS, TALENTS } from '../../sim';
+import { BUILDINGS, SECRET_REALMS, TALENTS, rankOf } from '../../sim';
 
 export const T = 16;
 export const W = 64;
@@ -28,7 +28,7 @@ export function layout(s: GameState) {
     alchemy: { x: mid + 6, y: c.y + 1.5, w: 6, h: 4 },
     talismanRoom: { x: c.x + cw - 6, y: c.y + 1, w: 5, h: 4 },
     dorms: { x: c.x + 1, y: c.y + 1, w: 5, h: ch * 0.5 },
-    array: { x: mid - 4, y: c.y + 14, w: 8, h: 8 },
+    array: { x: mid - 4, y: c.y + 18, w: 8, h: 7 },
     garden: { x: c.x + 1.5, y: c.y + ch - 8, w: 9, h: 6 },
     forge: { x: c.x + cw - 8, y: c.y + ch - 7, w: 6.5, h: 4.5 },
     wall: c,
@@ -47,7 +47,7 @@ export type Layout = ReturnType<typeof layout>;
 /** Meditation mats: a grid in front of the hall, one per disciple. */
 function mat(L: Layout, i: number): Pt {
   const cols = 6;
-  return { x: L.mid - 6 + (i % cols) * 2.4, y: L.c.y + 8 + Math.floor(i / cols) * 2.2 };
+  return { x: L.mid - 7 + (i % cols) * 2.8, y: L.c.y + 8 + Math.floor(i / cols) * 3.6 };
 }
 
 function workSpot(s: GameState, d: Disciple, L: Layout, i: number, f: number): Pt {
@@ -157,12 +157,15 @@ const ROOF: Record<BuildingId, string> = {
 
 function Figure({ x, d, pose, fight, showFx, day, selected, facing }: Placed & { x: Pt; day: number; selected: boolean }) {
   const col = TALENTS[d.talent].color;
-  const glow = d.realm === 'core' ? '#ffd86b' : d.realm === 'foundation' ? '#f1d27a' : '#9fe3cf';
+  const glow = REALM_GLOW[d.realm];
+  const sash = SASH[rankOf(d)];
   return (
     <g className={`fig pose-${pose}`} style={{ transform: `translate(${x.x * T}px, ${x.y * T}px)` }}>
       <g transform="scale(1.45)">
       <circle r="16" fill="transparent" />
       {selected && <circle r="15" fill="none" stroke="#b23a2e" strokeWidth="2" strokeDasharray="4 3" className="spin" />}
+      {d.realm !== 'qi' && <circle r={d.realm === 'core' ? 15 : 13} fill={glow} opacity="0.28" className="aura" />}
+      {d.realm === 'core' && <circle r="17" fill="none" stroke={glow} strokeWidth="1.2" strokeDasharray="2 3" className="spin" />}
       {pose === 'sit' && <circle r="13" fill="none" stroke={glow} strokeWidth="2" className="qiRing" />}
       <g transform={`scale(${facing} 1)`}><g className="body">
         {pose === 'lie' ? (
@@ -174,7 +177,9 @@ function Figure({ x, d, pose, fight, showFx, day, selected, facing }: Placed & {
           <g>
             <ellipse cx="0" cy="7" rx="9" ry="4" fill={col} stroke="#1f2522" />
             <ellipse cx="0" cy="1" rx="5.5" ry="6.5" fill={col} stroke="#1f2522" />
+            <path d="M-4.5 -3 L4.5 5" stroke={sash} strokeWidth="2.2" />
             <circle cx="0" cy="-7" r="4.4" fill="#e9c9a5" stroke="#1f2522" />
+            <Emblem t={d.talent} sitting />
           </g>
         ) : (
           <g>
@@ -183,7 +188,9 @@ function Figure({ x, d, pose, fight, showFx, day, selected, facing }: Placed & {
               <line x1="2.5" y1="8" x2="3" y2="13" stroke="#1f2522" strokeWidth="2" />
             </g>
             <ellipse cx="0" cy="2" rx="6" ry="7.5" fill={col} stroke="#1f2522" />
+            <path d="M-5 -3 L5 6" stroke={sash} strokeWidth="2.2" />
             <circle cx="0" cy="-8" r="4.4" fill="#e9c9a5" stroke="#1f2522" />
+            <Emblem t={d.talent} />
             {(d.post === 'gate' || d.post === 'guardian') && <line x1="7" y1="-14" x2="7" y2="12" stroke="#5b4a2c" strokeWidth="2" />}
             {pose === 'work' && <Tool post={d.post} />}
           </g>
@@ -203,9 +210,38 @@ function Figure({ x, d, pose, fight, showFx, day, selected, facing }: Placed & {
         <text key={`${day}`} y="-20" textAnchor="middle" className="fx">{d.fx.join('  ')}</text>
       )}
       </g>
-      <text y="36" textAnchor="middle" className="name">{d.name.split(' ')[1]}</text>
+      <text y="34" textAnchor="middle" className="name">{d.root === 'heavenly' ? '✦' : ''}{d.name.split(' ')[1]}</text>
+      <g transform="translate(0 46)">
+        <rect x="-19" y="-7" width="38" height="14" rx="7" fill={REALM_BADGE[d.realm]} stroke="#1f2522" strokeWidth="0.8" />
+        <text y="3.5" textAnchor="middle" className="lvl">{REALM_SHORT[d.realm]} {d.layer}</text>
+      </g>
     </g>
   );
+}
+
+const REALM_GLOW: Record<Disciple['realm'], string> = { qi: '#9fe3cf', foundation: '#f5c842', core: '#ff9f2e' };
+const REALM_BADGE: Record<Disciple['realm'], string> = { qi: '#e6f2ec', foundation: '#f6dc85', core: '#f7a94b' };
+const REALM_SHORT: Record<Disciple['realm'], string> = { qi: 'Qi', foundation: 'Fdn', core: 'Core' };
+/** Sash colour shows rank: outer, inner, core disciple, elder. */
+const SASH: Record<ReturnType<typeof rankOf>, string> = { outer: '#efe8d6', inner: '#4f86d9', core: '#d23b2c', elder: '#f0c040' };
+
+/** What each specialty always carries, so you can tell them apart at a glance. Drawn on the left. */
+function Emblem({ t, sitting = false }: { t: Disciple['talent']; sitting?: boolean }) {
+  const y = sitting ? 2 : 0;
+  switch (t) {
+    case 'sword': // sword on the back, hilt over the shoulder
+      return <g><line x1="-7" y1={-13 + y} x2="3" y2={9 + y} stroke="#d9e2ea" strokeWidth="2.2" /><line x1="-9" y1={-9 + y} x2="-4" y2={-11 + y} stroke="#6b4b2a" strokeWidth="2" /></g>;
+    case 'alchemy': // gourd at the hip
+      return <g><circle cx="-8" cy={5 + y} r="3" fill="#c98a2c" stroke="#1f2522" strokeWidth="0.8" /><circle cx="-8" cy={1 + y} r="2" fill="#c98a2c" stroke="#1f2522" strokeWidth="0.8" /></g>;
+    case 'formation': // array disc
+      return <g><circle cx="-10" cy={y} r="4" fill="#e8f3ef" stroke="#2f6f62" strokeWidth="1.2" /><path d={`M-10 ${y - 4} V${y + 4} M-14 ${y} H-6`} stroke="#2f6f62" strokeWidth="0.8" /></g>;
+    case 'beast': // fox companion at the feet
+      return <g><ellipse cx="-11" cy={11} rx="4" ry="2.6" fill="#d9822b" stroke="#1f2522" strokeWidth="0.7" /><path d="M-15 9 l1 -3 l1.5 2.4 M-14 9 l2 -2.4" fill="#d9822b" stroke="#1f2522" strokeWidth="0.7" /></g>;
+    case 'body': // red headband and wrapped fists
+      return <g><path d={`M-4.4 ${-9 + y} H4.4`} stroke="#d23b2c" strokeWidth="1.8" /><circle cx="-7" cy={4 + y} r="2.2" fill="#e9c9a5" stroke="#d23b2c" strokeWidth="1.2" /></g>;
+    case 'talisman': // yellow talisman in hand
+      return <g><rect x="-12" y={-4 + y} width="4.5" height="8" fill="#f5dc5a" stroke="#b23a2e" strokeWidth="0.8" /><path d={`M-11 ${-2 + y} h2.5 M-11 ${0 + y} h2.5`} stroke="#b23a2e" strokeWidth="0.7" /></g>;
+  }
 }
 
 function Tool({ post }: { post: Disciple['post'] }) {
