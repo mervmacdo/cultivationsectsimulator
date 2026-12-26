@@ -8,6 +8,7 @@ import {
 import { pushEvent } from './events';
 import { chance, pick, rand, randInt } from './rng';
 import { isAvailable, onPost, partyPower, power, rankOf } from './rules';
+import { sig } from './persona';
 import { gain, pay } from './stones';
 import { addItem, log, makeDisciple, newId } from './state';
 import type { GameState } from './types';
@@ -68,6 +69,9 @@ export function worldDay(s: GameState, offline: boolean): void {
 }
 
 function payStipends(s: GameState): void {
+  // Silver-tongued disciples keep the neighbours friendly.
+  const charm = s.disciples.reduce((n, d) => n + sig(d, 'charisma'), 0);
+  if (charm) for (const r of s.rivals) r.relation = Math.min(100, r.relation + charm);
   let short = 0;
   for (const d of s.disciples) {
     const r = rankOf(d);

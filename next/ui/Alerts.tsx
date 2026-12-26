@@ -38,6 +38,7 @@ function candidates(s: GameState): Omit<Alert, 'at'>[] {
     }
   }
   for (const d of s.disciples) {
+    if (d.realm !== 'qi' && d.signature && d.signature.value === undefined) out.push({ key: `resig-${d.id}`, icon: '✴️', text: `${d.name} can choose their signature path again, from paths of their own.`, target: 'disciple', ref: d.id, urgent: false });
     if (d.realm !== 'qi' && !d.signature) out.push({ key: `sig-${d.id}`, icon: '✴️', text: `${d.name} can now form a signature skill.`, target: 'disciple', ref: d.id, urgent: false });
   }
   return out;

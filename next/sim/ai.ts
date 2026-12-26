@@ -8,7 +8,7 @@ import { chance, pick, randInt } from './rng';
 import {
   atPeak, dailyQi, power, nextRealmAllowed, onPost, postSpeed, qiFor, realmIndex,
 } from './rules';
-import { affinity, learnSpeed } from './persona';
+import { affinity, learnSpeed, sig } from './persona';
 import { gain } from './stones';
 import { addItem, injure, log, takeItem } from './state';
 import type { HuntGround } from './data';
@@ -29,7 +29,7 @@ export function discipleDay(s: GameState, d: Disciple, offline: boolean): void {
     return;
   }
   if (d.injuryDays > 0) {
-    d.injuryDays = Math.max(0, d.injuryDays - (d.signature?.kind === 'guard' ? 2 : 1));
+    d.injuryDays = Math.max(0, d.injuryDays - (sig(d, 'guard') ? 2 : 1));
     d.activity = 'resting';
     d.thought = d.injuryDays > 0 ? `Recovering: ${d.injuryDays} more days.` : 'Back on my feet.';
     buyFromHall(s, d, 'healPill', () => d.injuryDays >= 4, () => (d.injuryDays = Math.ceil(d.injuryDays / 2)));
@@ -56,7 +56,8 @@ export function discipleDay(s: GameState, d: Disciple, offline: boolean): void {
 
 function learn(s: GameState, d: Disciple): void {
   if (!d.learning) return;
-  d.learning.days -= (onPost(s, 'scripture').length ? 2 : 1) * learnSpeed(d);
+  const mentor = Math.max(0, ...s.disciples.filter((o) => o !== d && !o.partyId).map((o) => sig(o, 'mentor')));
+  d.learning.days -= (onPost(s, 'scripture').length ? 2 : 1) * learnSpeed(d) * (1 + mentor / 100);
   if (d.learning.days > 0) return;
   const item = ITEMS[d.learning.item];
   if (item.kind === 'method') d.method = d.learning.item;
@@ -114,12 +115,12 @@ function work(s: GameState, d: Disciple): void {
       d.mastery = Math.min(50, d.mastery + 0.05);
       return;
     case 'gardener': {
-      d.craft += speed * (1 + 0.5 * (s.buildings.garden - 1));
+      d.craft += speed * (1 + 0.5 * (s.buildings.garden - 1)) * (1 + sig(d, 'herbWhisper') / 100);
       const herbs = Math.floor(d.craft);
       d.craft -= herbs;
       addItem(s, 'herb', herbs);
       if (herbs) d.fx!.push(`+${herbs} 🌿`);
-      if (chance(s, 0.015 * s.buildings.garden * speed)) {
+      if (chance(s, 0.015 * s.buildings.garden * speed * (sig(d, 'herbWhisper') ? 2 : 1))) {
         addItem(s, 'rareHerb');
         d.fx!.push('+1 🍀');
         log(s, `${d.name} coaxes a rare spirit grass from the garden.`, 'good');
@@ -154,16 +155,18 @@ function work(s: GameState, d: Disciple): void {
     case 'hunter': {
       const ground = HUNT_GROUNDS[s.policies.huntGround ?? DEFAULT_HUNT] ?? HUNT_GROUNDS[DEFAULT_HUNT];
       d.thought = `Tracking demon spoor in the ${ground.label}.`;
-      if (!chance(s, HUNT.chance * speed * (1 + (affinity(d, ground.element) - 1) * 0.5))) return;
+      const bane = d.signature?.element === ground.element ? sig(d, 'realmBane') / 100 : 0;
+      if (!chance(s, HUNT.chance * speed * (1 + (affinity(d, ground.element) - 1) * 0.5) * (1 + bane))) return;
       if (huntClash(s, d, ground)) return;
       const big = realmIndex(d.realm) >= 1;
-      const low = Math.round(randInt(s, HUNT.stones[0], HUNT.stones[1]) * (1 + d.layer / 5) * ground.reward);
+      const bounty = 1 + sig(d, 'huntBounty') / 100;
+      const low = Math.round(randInt(s, HUNT.stones[0], HUNT.stones[1]) * (1 + d.layer / 5) * ground.reward * bounty);
       if ((big || ground.reward >= 4) && chance(s, 0.3 * ground.reward / 2)) gain(s, 'mid', 1);
       gain(s, 'low', d.traits.includes('greedy') ? Math.round(low * 0.8) : low);
       d.contribution += 2;
       d.fought = true;
       d.fx!.push(`+${low} 💠`);
-      const core = chance(s, Math.min(0.8, HUNT.core * ground.reward));
+      const core = chance(s, Math.min(0.8, HUNT.core * ground.reward * bounty));
       if (core) {
         addItem(s, 'demonCore');
         d.fx!.push('+1 🔮');
@@ -209,8 +212,9 @@ function craftToward(s: GameState, d: Disciple, kind: 'recipe' | 'plan', targets
   if (d.craft < r.days!) return;
   d.craft = 0;
   for (const [m, q] of Object.entries(r.inputs ?? {})) takeItem(s, m, q);
-  addItem(s, r.makes!);
-  d.fx!.push(`+1 ${ITEMS[r.makes!].icon}`);
+  const twin = chance(s, sig(d, 'doubleCraft') / 100);
+  addItem(s, r.makes!, twin ? 2 : 1);
+  d.fx!.push(`+${twin ? 2 : 1} ${ITEMS[r.makes!].icon}`);
   const big = ITEMS[r.makes!].value >= 300;
   log(s, `${d.name} ${kind === 'recipe' ? 'brews' : 'forges'} a ${ITEMS[r.makes!].label}.`, big ? 'good' : 'info');
 }

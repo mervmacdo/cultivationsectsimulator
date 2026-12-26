@@ -1,7 +1,7 @@
 // Major breakthroughs: the heavens test the disciple with waves of lightning. The sect's
 // preparation (pill, protector, array, formation master, talismans) weakens each wave.
-import { ITEMS, NEXT_REALM, PERMADEATH, SIGNATURE, TRIBULATION, TRIBULATION_PILL } from './data';
-import { affinity } from './persona';
+import { ITEMS, NEXT_REALM, PERMADEATH, TRIBULATION, TRIBULATION_PILL } from './data';
+import { affinity, sig } from './persona';
 import { rand } from './rng';
 import { isAvailable, onPost, realmIndex } from './rules';
 import { injure, log, takeItem } from './state';
@@ -19,12 +19,13 @@ export function tribulationShield(s: GameState, t: Tribulation): number {
   shield += Math.min(0.3, s.buildings.array * TRIBULATION.arrayPerLevel);
   if (onPost(s, 'formation').length) shield += TRIBULATION.formationMaster;
   shield += Math.min(4, t.talismans, s.items.talismanCharge ?? 0) * TRIBULATION.talisman;
+  shield += sig(d, 'thunderBody') / 100;
   return Math.min(0.85, shield);
 }
 
 export function endurance(d: Disciple): number {
   return 60 + d.constitution * 6 + (d.skills.includes('goldenBell') ? 25 : 0) + (d.traits.includes('brave') ? 5 : 0)
-    + (d.traits.includes('calm') ? 15 : 0) + (d.signature?.kind === 'guard' ? SIGNATURE.guardEndurance : 0);
+    + (d.traits.includes('calm') ? 15 : 0) + sig(d, 'guard');
 }
 
 /** Rough odds for the preparation screen: the share of 400 simulated tribulations survived. */

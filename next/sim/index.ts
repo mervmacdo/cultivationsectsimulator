@@ -10,5 +10,5 @@ export { eventView } from './events';
 export type { EventOption } from './events';
 export { ambitionText } from './ai';
 export { survivalOdds, tribulationShield, endurance } from './tribulation';
-export { affinity, affinityText, aptitude, learnSpeed, rootName, rootPurity, signatureOptions } from './persona';
+export { affinity, affinityText, aptitude, learnSpeed, rootName, rootPurity, sig, signatureOptions, signatureText } from './persona';
 export type { SignatureOption } from './persona';

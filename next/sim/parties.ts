@@ -4,6 +4,7 @@ import { chance, pick, rand, randInt } from './rng';
 import { partyPower } from './rules';
 import { gain, pay } from './stones';
 import { addItem, injure, log, takeItem } from './state';
+import { sig } from './persona';
 import { progressAmbition } from './ai';
 import type { Disciple, GameState, Party } from './types';
 
@@ -54,7 +55,8 @@ function fight(s: GameState, p: Party, members: Disciple[], offline: boolean): v
     const st = Math.round(randInt(s, realm.loot.stones[0], realm.loot.stones[1]) * o.loot);
     gain(s, realm.loot.grade, st);
     if (st) found.push(`${st} ${realm.loot.grade}-grade stones`);
-    const picks = Math.round(realm.loot.picks * o.loot);
+    const lucky = members.some((d) => sig(d, 'fortune') && chance(s, sig(d, 'fortune') / 100));
+    const picks = Math.round(realm.loot.picks * o.loot) + (lucky && o.loot > 0 ? 1 : 0);
     for (let i = 0; i < picks; i++) {
       const item = pick(s, realm.loot.items);
       addItem(s, item);
@@ -76,7 +78,7 @@ function fight(s: GameState, p: Party, members: Disciple[], offline: boolean): v
   for (const d of members) {
     d.contribution += realm ? 20 : 5;
     if (o.loot >= 1) progressAmbition(s, d, 'glory');
-    const deathChance = o.death * (d.skills.includes('cloudStep') ? 0 : 1) * (1.2 - d.constitution * 0.04);
+    const deathChance = o.death * (d.skills.includes('cloudStep') || sig(d, 'evasion') ? 0 : 1) * (1.2 - d.constitution * 0.04);
     if (deathChance > 0 && chance(s, deathChance)) {
       if (PERMADEATH && !offline) {
         s.disciples = s.disciples.filter((x) => x !== d);
@@ -90,7 +92,7 @@ function fight(s: GameState, p: Party, members: Disciple[], offline: boolean): v
     }
     const inj = o.injury * (talismans ? 0.6 : 1) * (d.skills.includes('goldenBell') ? 0.5 : 1) * (d.traits.includes('timid') ? 0.6 : 1);
     if (chance(s, inj)) {
-      injure(d, randInt(s, 6, 20));
+      injure(d, Math.max(1, Math.round(randInt(s, 6, 20) * (1 - sig(d, 'evasion') / 100))));
       log(s, `${d.name} was injured.`, 'bad');
     }
   }

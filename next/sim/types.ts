@@ -5,8 +5,17 @@ export type Root = 'mortal' | 'common' | 'good' | 'heavenly';
 export type Trait = 'diligent' | 'lazy' | 'greedy' | 'brave' | 'timid' | 'loyal' | 'ambitious' | 'kind' | 'calm' | 'curious' | 'proud';
 export type Element = 'metal' | 'wood' | 'water' | 'fire' | 'earth' | 'lightning' | 'ice';
 export type BackgroundId = 'swordClan' | 'herbalist' | 'forge' | 'hunters' | 'temple' | 'noble' | 'fisher' | 'orphan' | 'scholar' | 'beastValley' | 'miner';
-export type SignatureKind = 'attack' | 'craft' | 'insight' | 'guard';
-export interface Signature { kind: SignatureKind; name: string; element: Element; day: number }
+export type SignatureKind =
+  | 'attack' | 'realmBane' | 'huntBounty' | 'craft' | 'doubleCraft' | 'herbWhisper' | 'insight' | 'sectAura'
+  | 'guard' | 'bulwark' | 'fortune' | 'mentor' | 'charisma' | 'evasion' | 'thunderBody' | 'beastBond';
+export interface Signature {
+  kind: SignatureKind;
+  name: string;
+  element: Element;
+  day: number;
+  /** Strength, set when formed. Skills from before unique paths have none and may be chosen again once. */
+  value?: number;
+}
 export type Talent = 'sword' | 'alchemy' | 'formation' | 'beast' | 'body' | 'talisman';
 export type Rank = 'outer' | 'inner' | 'core' | 'elder';
 export type PostId =

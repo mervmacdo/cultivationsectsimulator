@@ -1,5 +1,5 @@
 // Every tunable and every definition lives here. Numbers are first guesses for playtesting.
-import type { BackgroundId, BuildingId, Element, Grade, ItemKind, PostId, Rank, RealmId, Root, Talent, Trait } from './types';
+import type { BackgroundId, BuildingId, Element, SignatureKind, Grade, ItemKind, PostId, Rank, RealmId, Root, Talent, Trait } from './types';
 
 export const GAME_TITLE = 'Sect Patriarch';
 export const SAVE_VERSION = 2;
@@ -336,15 +336,36 @@ export const BACKGROUNDS: Record<BackgroundId, BackgroundInfo> = {
   beastValley: { label: 'Grew up in a spirit-beast valley', story: '{n} was raised half-wild among spirit foxes, and animals still follow {n} around.', elements: ['wood', 'earth'], talents: ['beast'], posts: { hunter: 1.2, scout: 1.3 }, traits: ['kind'], perk: 'Beasts trust them: hunts and scouts better' },
   miner: { label: 'Spirit-ore miner', story: '{n} dug spirit ore in the deep shafts and came up with lungs full of dust and bones like iron.', elements: ['earth', 'metal'], talents: ['body', 'formation'], posts: { smith: 1.2, guardian: 1.2, formation: 1.1 }, stats: { constitution: 3 }, perk: 'Tough as stone; guards and forges better' },
 };
-export const SIGNATURE = { attackPower: 1.3, craftSpeed: 1.5, insightQi: 1.25, guardEndurance: 40 };
-export const TALENT_NOUN: Record<Talent, { attack: string; craft: string }> = {
-  sword: { attack: 'Sword Intent', craft: 'Sword Heart' },
-  alchemy: { attack: 'Pill Flame Palm', craft: 'Cauldron Heart' },
-  formation: { attack: 'Killing Array', craft: 'Array Heart' },
-  beast: { attack: 'Beast King Roar', craft: 'Beast Bond' },
-  body: { attack: 'Mountain-Splitting Fist', craft: 'Vajra Body' },
-  talisman: { attack: 'Thunder Talisman Strike', craft: 'Talisman Brush' },
+/** Strength of skills formed before unique paths existed. */
+export const LEGACY_SIGNATURE: Partial<Record<SignatureKind, number>> = { attack: 30, craft: 50, insight: 25, guard: 40 };
+
+export interface SigEffectInfo {
+  label: string;
+  /** Typical strength; the disciple's comprehension and root scale it. */
+  base: number;
+  text: (v: number, el: string) => string;
+  nouns: string[];
+}
+/** Every kind of signature skill. Which ones a disciple can form depends on who they are (persona.ts). */
+export const SIG_EFFECTS: Record<SignatureKind, SigEffectInfo> = {
+  attack: { label: 'Killing art', base: 30, text: (v) => `+${v}% power in every fight`, nouns: ['Sword Intent', 'Annihilation Palm', 'Heaven-Splitting Strike', 'Dragon Fang Thrust'] },
+  realmBane: { label: 'Elemental mastery', base: 60, text: (v, el) => `+${v}% power in ${el} secret realms and hunting grounds`, nouns: ['Domain', 'Sovereign Art', 'Mandate'] },
+  huntBounty: { label: "Hunter's instinct", base: 50, text: (v) => `+${v}% demon stones and cores when hunting`, nouns: ['Blood Scent', 'Demon-Tracking Eye', 'Stalking Shadow'] },
+  craft: { label: 'Artisan heart', base: 50, text: (v) => `+${v}% work on posts that suit their talent`, nouns: ['Cauldron Heart', 'Artisan Soul', 'Thousand Hands'] },
+  doubleCraft: { label: 'Twin creation', base: 30, text: (v) => `${v}% chance to make two of whatever they craft`, nouns: ['Twin Lotus Method', 'Mirror Furnace', 'Paired Fate Brush'] },
+  herbWhisper: { label: 'Herb whisperer', base: 60, text: (v) => `+${v}% herbs and twice the rare herbs as a gardener`, nouns: ['Spring Rain Touch', 'Root-Speaking Art', 'Hundred Flower Song'] },
+  insight: { label: 'Enlightened heart', base: 25, text: (v) => `+${v}% cultivation for life`, nouns: ['Heart Sutra', 'Dao Insight', 'Mirror Mind'] },
+  sectAura: { label: 'Sect-wide aura', base: 8, text: (v) => `everyone at home cultivates +${v}% faster while they are home`, nouns: ['Mountain Aura', 'Gathering Presence', 'Sect-Blessing Mantra'] },
+  guard: { label: 'Indestructible body', base: 40, text: (v) => `+${v} tribulation endurance, injuries heal twice as fast`, nouns: ['Iron Skin', 'Vajra Body', 'Undying Flesh'] },
+  bulwark: { label: 'Living wall', base: 60, text: (v) => `+${v}% defence when guarding the sect`, nouns: ['Mountain Gate Stance', 'Thousand-Year Wall', 'Immovable King'] },
+  fortune: { label: 'Heaven-blessed luck', base: 35, text: (v) => `${v}% chance of an extra treasure from every expedition`, nouns: ['Lucky Star', 'Fortune Thread', 'Treasure-Sensing Eye'] },
+  mentor: { label: 'Born teacher', base: 40, text: (v) => `others learn manuals ${v}% faster while they are home`, nouns: ['Lecture of the Way', 'Lamp-Passing Art', 'Guiding Voice'] },
+  charisma: { label: 'Silver tongue', base: 2, text: (v) => `every neighbouring sect warms by ${v} each month`, nouns: ['Spring Breeze Manner', 'Jade Tongue', 'Harmony Sutra'] },
+  evasion: { label: 'Untouchable', base: 50, text: (v) => `never dies on expeditions; injuries there are ${v}% shorter`, nouns: ['Drifting Cloud Step', 'Shadow Escape', 'Ripple Body'] },
+  thunderBody: { label: 'Lightning-born', base: 15, text: (v) => `absorbs ${v}% of their own tribulation lightning`, nouns: ['Thunder Body', 'Lightning-Drinking Art', 'Storm Heart'] },
+  beastBond: { label: 'Spirit beast companion', base: 40, text: (v) => `a spirit beast fights at their side: +${v} power`, nouns: ['Bond of the Fox King', 'Twin Soul Pact', 'Beast Lord Seal'] },
 };
+
 
 // ---- The map: hunting grounds and places, on a 0-100 grid of the local region ----
 export interface HuntGround {

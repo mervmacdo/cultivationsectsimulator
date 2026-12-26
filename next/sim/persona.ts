@@ -2,10 +2,10 @@
 // The same pill, manual, post or secret realm can do much more for one cultivator than another.
 import {
   AFFINITY, BACKGROUNDS, BASE_ELEMENTS, ELEMENT_COUNT, ELEMENTS, GENERATES, OVERCOMES, POSTS, POST_ELEMENT, ROOT_LABEL,
-  ROOT_PURITY, SIGNATURE, SUITED_SPEED, TALENT_NOUN, VARIANT_CHANCE, VARIANT_OF,
+  LEGACY_SIGNATURE, ROOT_PURITY, SIG_EFFECTS, SUITED_SPEED, VARIANT_CHANCE, VARIANT_OF,
 } from './data';
 import { chance, pick, randInt, type HasRng } from './rng';
-import type { BackgroundId, Disciple, Element, PostId, Root, Signature, SignatureKind, Talent } from './types';
+import type { BackgroundId, Disciple, Element, PostId, Trait, Root, Signature, SignatureKind, Talent } from './types';
 
 const base = (e: Element): Element => VARIANT_OF[e] ?? e;
 
@@ -53,7 +53,7 @@ export function postSpeed(d: Disciple): number {
   v *= BACKGROUNDS[d.background]?.posts[d.post] ?? 1;
   const el = POST_ELEMENT[d.post];
   if (el) v *= 1 + (affinity(d, el) - 1) * 0.5;
-  if (d.signature?.kind === 'craft' && POSTS[d.post].suits.includes(d.talent)) v *= SIGNATURE.craftSpeed;
+  if (POSTS[d.post].suits.includes(d.talent)) v *= 1 + sig(d, 'craft') / 100;
   return v;
 }
 
@@ -62,28 +62,82 @@ export function aptitude(d: Disciple, post: PostId): number {
   return postSpeed({ ...d, post });
 }
 
-export interface SignatureOption { kind: SignatureKind; name: string; element: Element; effect: string }
+export interface SignatureOption { kind: SignatureKind; name: string; element: Element; value: number; effect: string; label: string }
 
-/** Three signature skills a disciple could form, shaped by root, talent and background. */
+/** How well each kind of skill suits this disciple. 0 means it is not open to them. */
+function sigWeights(d: Disciple): Partial<Record<SignatureKind, number>> {
+  const t = d.talent, bg = d.background, tr = (x: Trait) => d.traits.includes(x);
+  const has = (e: Element) => d.elements.some((x) => x === e || VARIANT_OF[x] === e);
+  const w: Partial<Record<SignatureKind, number>> = {
+    attack: 1 + (t === 'sword' || t === 'body' ? 2 : 0) + (tr('brave') || tr('proud') ? 2 : 0) + (bg === 'swordClan' ? 3 : 0),
+    realmBane: d.elements.length === 1 ? 4 : d.elements.length === 2 ? 1 : 0,
+    huntBounty: (t === 'beast' ? 3 : 0) + (bg === 'hunters' ? 4 : 0) + (bg === 'beastValley' ? 2 : 0) + (has('metal') ? 1 : 0),
+    craft: (['alchemy', 'talisman', 'formation'].includes(t) ? 3 : 0) + (tr('diligent') ? 2 : 0) + (bg === 'forge' ? 2 : 0),
+    doubleCraft: (t === 'alchemy' || t === 'talisman' ? 2 : 0) + (bg === 'forge' || bg === 'herbalist' ? 3 : 0) + (d.luck >= 7 ? 1 : 0),
+    herbWhisper: (has('wood') ? 3 : 0) + (bg === 'herbalist' ? 4 : 0) + (tr('kind') ? 1 : 0),
+    insight: 1 + (tr('calm') ? 3 : 0) + (bg === 'temple' || bg === 'scholar' ? 3 : 0) + (d.comprehension >= 8 ? 2 : 0),
+    sectAura: (t === 'formation' ? 3 : 0) + (bg === 'temple' ? 3 : 0) + (tr('kind') ? 2 : 0) + (has('earth') ? 1 : 0),
+    guard: (t === 'body' ? 3 : 0) + (bg === 'miner' || bg === 'forge' ? 2 : 0) + (d.constitution >= 7 ? 2 : 0),
+    bulwark: (has('earth') ? 3 : 0) + (bg === 'miner' || bg === 'swordClan' ? 2 : 0) + (tr('loyal') ? 2 : 0),
+    fortune: (d.luck >= 7 ? 3 : 0) + (bg === 'fisher' ? 4 : 0) + (tr('greedy') ? 1 : 0),
+    mentor: (bg === 'scholar' ? 4 : 0) + (tr('curious') ? 2 : 0) + (d.comprehension >= 7 ? 2 : 0),
+    charisma: (bg === 'noble' || bg === 'orphan' ? 3 : 0) + (tr('kind') ? 2 : 0) + (tr('ambitious') ? 1 : 0),
+    evasion: (has('water') ? 3 : 0) + (tr('timid') ? 2 : 0) + (bg === 'orphan' ? 2 : 0) + (has('ice') ? 1 : 0),
+    thunderBody: (d.elements.includes('lightning') ? 6 : 0) + (has('fire') ? 1 : 0) + (tr('brave') ? 1 : 0),
+    beastBond: (t === 'beast' ? 4 : 0) + (bg === 'beastValley' ? 4 : 0) + (bg === 'hunters' ? 1 : 0),
+  };
+  return w;
+}
+
+function seeded(str: string): number {
+  let h = 2166136261;
+  for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  return (h % 1000) / 1000;
+}
+
+/** Strength of a skill for this disciple: sharper minds and purer roots make stronger arts. */
+export function sigStrength(d: Disciple, kind: SignatureKind): number {
+  const base = SIG_EFFECTS[kind].base;
+  const v = base * (0.75 + d.comprehension / 20) * rootPurity(d) * (0.9 + seeded(d.id + kind) * 0.2);
+  return Math.max(1, Math.round(v));
+}
+
+/** The three paths open to a disciple, drawn from who they are. Different disciples get different paths. */
 export function signatureOptions(d: Disciple): SignatureOption[] {
   const el = d.elements[0] ?? 'earth';
-  const adj = ELEMENTS[el].adj;
-  const noun = TALENT_NOUN[d.talent];
-  const bg = BACKGROUNDS[d.background];
-  const opts: SignatureOption[] = [
-    { kind: 'attack', name: `${adj[0]} ${noun.attack}`, element: el, effect: `+${Math.round((SIGNATURE.attackPower - 1) * 100)}% power in every fight` },
-    { kind: 'craft', name: `${adj[1]} ${noun.craft}`, element: el, effect: `+${Math.round((SIGNATURE.craftSpeed - 1) * 100)}% work on posts that suit their talent` },
-  ];
-  const calm = d.traits.includes('calm') || d.background === 'temple' || d.background === 'scholar';
-  opts.push(calm || d.elements.length === 1
-    ? { kind: 'insight', name: `${adj[2]} Heart Sutra`, element: el, effect: `+${Math.round((SIGNATURE.insightQi - 1) * 100)}% cultivation for life` }
-    : { kind: 'guard', name: `${adj[2]} ${bg.label.includes('miner') || d.talent === 'body' ? 'Iron Skin' : 'Spirit Armour'}`, element: el, effect: `+${SIGNATURE.guardEndurance} tribulation endurance, injuries heal twice as fast` });
-  return opts;
+  const w = sigWeights(d);
+  const ranked = (Object.keys(w) as SignatureKind[])
+    .filter((k) => (w[k] ?? 0) > 0)
+    .map((k) => ({ k, score: (w[k] ?? 0) + seeded(d.id + k) * 2.5 }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3);
+  const given = d.name.split(' ')[0];
+  return ranked.map(({ k }, i) => {
+    const info = SIG_EFFECTS[k];
+    const adj = ELEMENTS[el].adj[Math.floor(seeded(d.id + k + 'a') * ELEMENTS[el].adj.length)];
+    const noun = info.nouns[Math.floor(seeded(d.id + k + 'n') * info.nouns.length)];
+    const flavour = d.background === 'swordClan' && i === 0 ? `${given} Family ` : d.background === 'temple' && k === 'insight' ? 'Bodhi ' : '';
+    const value = sigStrength(d, k);
+    return { kind: k, label: info.label, element: el, value, name: `${flavour}${adj} ${noun}`, effect: info.text(value, ELEMENTS[el].label.toLowerCase()) };
+  });
 }
 
 export function makeSignature(d: Disciple, kind: SignatureKind, name: string, day: number): Signature {
   const o = signatureOptions(d).find((x) => x.kind === kind)!;
-  return { kind, name: name.trim().slice(0, 40) || o.name, element: o.element, day };
+  return { kind, name: name.trim().slice(0, 40) || o.name, element: o.element, day, value: o.value };
+}
+
+/** Strength of this disciple's signature if it is of the given kind, else 0. */
+export function sig(d: Pick<Disciple, 'signature'>, kind: SignatureKind): number {
+  if (d.signature?.kind !== kind) return 0;
+  return d.signature.value ?? LEGACY_SIGNATURE[kind] ?? 0;
+}
+
+/** Describes an existing signature. */
+export function signatureText(d: Disciple): string {
+  if (!d.signature) return '';
+  const info = SIG_EFFECTS[d.signature.kind];
+  return `${info.label}: ${info.text(sig(d, d.signature.kind), ELEMENTS[d.signature.element].label.toLowerCase())}`;
 }
 
 /** What helps and hinders this disciple, in words. */

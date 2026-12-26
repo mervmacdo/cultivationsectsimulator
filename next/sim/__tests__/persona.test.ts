@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { affinity, aptitude, dailyQi, formSignature, newGame, parseSave, power, type GameState } from '..';
+import { advanceDays, affinity, aptitude, dailyQi, formSignature, newGame, parseSave, power, signatureOptions, type GameState } from '..';
 
 function ok(r: { ok: boolean; state?: GameState; error?: string }): GameState {
   if (!r.ok) throw new Error(r.error);
@@ -39,14 +39,52 @@ describe('every disciple is their own cultivator', () => {
 
   it('a signature skill needs Foundation and then changes them', () => {
     let s = newGame(8);
-    const id = s.disciples[0].id;
+    const d0 = { ...s.disciples[0], talent: 'sword' as const, background: 'swordClan' as const, traits: ['brave' as const] };
+    s.disciples[0] = d0;
+    const id = d0.id;
     expect(formSignature(s, id, 'attack', 'Test Blade').ok).toBe(false);
     s.disciples[0].realm = 'foundation';
+    expect(signatureOptions(s.disciples[0]).map((o) => o.kind)).toContain('attack');
     const before = power(s, s.disciples[0]);
     s = ok(formSignature(s, id, 'attack', 'Test Blade'));
     expect(s.disciples[0].signature?.name).toBe('Test Blade');
     expect(power(s, s.disciples[0])).toBeGreaterThan(before);
-    expect(formSignature(s, id, 'craft', 'Again').ok).toBe(false);
+    expect(formSignature(s, id, signatureOptions(s.disciples[0])[1].kind, 'Again').ok).toBe(false);
+  });
+
+  // Why: Merv saw every disciple offered the same three skills. Paths must come from who they are.
+  it('different disciples are offered different paths', () => {
+    const base = newGame(10).disciples[0];
+    const herbalist = { ...base, talent: 'alchemy' as const, background: 'herbalist' as const, elements: ['wood' as const], traits: ['kind' as const] };
+    const thunder = { ...base, talent: 'sword' as const, background: 'swordClan' as const, elements: ['lightning' as const], traits: ['brave' as const] };
+    const a = signatureOptions(herbalist).map((o) => o.kind);
+    const b = signatureOptions(thunder).map((o) => o.kind);
+    expect(a).toContain('herbWhisper');
+    expect(b).toContain('thunderBody');
+    expect(a).not.toEqual(b);
+  });
+
+  it('a herb whisperer grows more herbs than a plain gardener', () => {
+    const grow = (withSig: boolean) => {
+      const s = newGame(11);
+      const d = s.disciples[0];
+      d.post = 'gardener';
+      d.signature = withSig ? { kind: 'herbWhisper', name: 'x', element: 'wood', day: 0, value: 60 } : null;
+      const before = s.items.herb ?? 0;
+      return (advanceDays(s, 60).items.herb ?? 0) - before;
+    };
+    expect(grow(true)).toBeGreaterThan(grow(false));
+  });
+
+  it('a skill from before unique paths can be chosen again, once', () => {
+    let s = newGame(12);
+    const d = s.disciples[0];
+    d.realm = 'foundation';
+    d.signature = { kind: 'attack', name: 'Old', element: 'fire', day: 0 };
+    const k = signatureOptions(d)[0].kind;
+    s = ok(formSignature(s, d.id, k, ''));
+    expect(s.disciples[0].signature?.value).toBeGreaterThan(0);
+    expect(formSignature(s, d.id, k, '').ok).toBe(false);
   });
 
   it('old saves gain roots and backgrounds, the same way each load', () => {

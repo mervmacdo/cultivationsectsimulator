@@ -181,7 +181,8 @@ export function formSignature(state: GameState, id: string, kind: SignatureKind,
     const d = s.disciples.find((x) => x.id === id);
     if (!d) return 'No such disciple.';
     if (realmIndex(d.realm) < 1) return 'A signature skill can only be formed at Foundation Establishment or above.';
-    if (d.signature) return `${d.name} already has a signature skill.`;
+    // Skills formed before unique paths existed may be chosen again, once.
+    if (d.signature && d.signature.value !== undefined) return `${d.name} already has a signature skill.`;
     if (!signatureOptions(d).some((o) => o.kind === kind)) return 'That path does not suit them.';
     d.signature = makeSignature(d, kind, name, s.day);
     d.mood = Math.min(100, d.mood + 15);

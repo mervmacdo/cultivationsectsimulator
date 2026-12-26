@@ -2,7 +2,7 @@
 // An order is a standing order: they repeat it every day until you change it.
 import { useState } from 'react';
 import {
-  BACKGROUNDS, ELEMENTS, POSTS, TALENTS, TRAITS, realmLabel, affinityText, aptitude, dismiss, formSignature, power, realmIndex, setPost, signatureOptions,
+  BACKGROUNDS, ELEMENTS, POSTS, TALENTS, TRAITS, realmLabel, signatureText, affinityText, aptitude, dismiss, formSignature, power, realmIndex, setPost, signatureOptions,
   type Disciple, type PostId, type SignatureKind,
 } from '../../sim';
 import { ROBE } from '../art/World';
@@ -125,12 +125,12 @@ function Story({ d }: { d: Disciple }) {
 
 function SignatureBox({ d, run }: PanelProps & { d: Disciple }) {
   const [names, setNames] = useState<Record<string, string>>({});
-  if (d.signature) {
-    const o = signatureOptions(d).find((x) => x.kind === d.signature!.kind);
+  const legacy = d.signature && d.signature.value === undefined;
+  if (d.signature && !legacy) {
     return (
       <div className="sigBox">
         <h3>✴️ {d.signature.name}</h3>
-        <p className="small">{ELEMENTS[d.signature.element].icon} Their own signature skill. {o?.effect}.</p>
+        <p className="small">{ELEMENTS[d.signature.element].icon} {signatureText(d)}.</p>
       </div>
     );
   }
@@ -139,10 +139,15 @@ function SignatureBox({ d, run }: PanelProps & { d: Disciple }) {
   }
   return (
     <div className="sigBox ready">
-      <h3>✴️ Form a signature skill</h3>
-      <p className="small">Guide {d.name} toward one path. You can rename it. This cannot be changed later.</p>
+      <h3>✴️ {legacy ? 'Choose their path again' : 'Form a signature skill'}</h3>
+      <p className="small">
+        {legacy
+          ? `${d.name} formed the ${d.signature!.name} before every disciple had paths of their own. You can choose again once, from paths that fit them. Their current skill keeps working until you do.`
+          : `These paths come from ${d.name.split(' ')[1]}'s root, talent, upbringing and personality; other disciples will see different ones. You can rename it. This cannot be changed later.`}
+      </p>
       {signatureOptions(d).map((o) => (
         <div key={o.kind} className="sigOpt">
+          <div className="small"><strong>{o.label}</strong></div>
           <input value={names[o.kind] ?? o.name} maxLength={40} aria-label="Skill name" onChange={(e) => setNames({ ...names, [o.kind]: e.target.value })} />
           <div className="small muted">{o.effect}</div>
           <button className="primary small" onClick={() => run((s) => formSignature(s, d.id, o.kind as SignatureKind, names[o.kind] ?? o.name))}>Choose this path</button>
