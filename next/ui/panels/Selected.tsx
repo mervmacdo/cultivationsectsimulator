@@ -1,7 +1,10 @@
 // The selected disciple: who they are, what they're doing right now, and the order buttons.
 // An order is a standing order: they repeat it every day until you change it.
 import { useState } from 'react';
-import { POSTS, dismiss, power, realmIndex, setPost, type Disciple, type PostId } from '../../sim';
+import {
+  BACKGROUNDS, ELEMENTS, POSTS, TRAITS, affinityText, aptitude, dismiss, formSignature, power, realmIndex, setPost, signatureOptions,
+  type Disciple, type PostId, type SignatureKind,
+} from '../../sim';
 import { DiscipleHead, Kit, Mood, QiBar, Thought, activityText, type PanelProps } from '../common';
 
 const ORDERS = Object.keys(POSTS) as PostId[];
@@ -44,9 +47,11 @@ function Detail({ d, state, run }: PanelProps & { d: Disciple }) {
       <Thought d={d} />
       {d.fx && d.fx.length > 0 && <div className="small good">Today: {d.fx.join(', ')}</div>}
       <Kit d={d} />
+      <Story d={d} />
+      <SignatureBox d={d} state={state} run={run} />
       <h3>Standing order</h3>
       <p className="muted small">
-        {away ? 'Away from the sect. Orders can change once they return.' : 'They repeat this every day until you change it, and cultivate morning and night. ★ suits their talent (+50%).'}
+        {away ? 'Away from the sect. Orders can change once they return.' : 'They repeat this every day until you change it, and cultivate morning and night. The % is how much better than average they work there, from talent, upbringing and root.'}
       </p>
       <div className="orders">
         {ORDERS.map((p) => {
@@ -62,7 +67,8 @@ function Detail({ d, state, run }: PanelProps & { d: Disciple }) {
               onClick={() => run((s) => setPost(s, d.id, p))}
             >
               <span className="oicon">{info.icon}</span>
-              <span>{info.label}{info.suits.includes(d.talent) ? ' ★' : ''}</span>
+              <span>{info.label}</span>
+              <Apt v={aptitude(d, p)} />
               {nob && <span className="why">needs building</span>}
               {low && <span className="why">Foundation+</span>}
             </button>
@@ -73,6 +79,65 @@ function Detail({ d, state, run }: PanelProps & { d: Disciple }) {
       <button className="danger small" onClick={() => (confirm ? run((s) => dismiss(s, d.id)) : setConfirm(true))} onBlur={() => setConfirm(false)}>
         {confirm ? 'Click again to dismiss' : 'Dismiss from the sect'}
       </button>
+    </div>
+  );
+}
+
+function Apt({ v }: { v: number }) {
+  const pct = Math.round((v - 1) * 100);
+  if (Math.abs(pct) < 5) return null;
+  return <span className={`apt ${pct > 0 ? 'good' : 'bad'}`}>{pct > 0 ? '+' : ''}{pct}%</span>;
+}
+
+function Story({ d }: { d: Disciple }) {
+  const bg = BACKGROUNDS[d.background];
+  const given = d.name.split(' ')[1];
+  const { thrives, struggles } = affinityText(d);
+  return (
+    <div className="story">
+      <h3>{bg.label}</h3>
+      <p className="small">{bg.story.replaceAll('{n}', given)}</p>
+      <p className="small"><strong>Upbringing:</strong> {bg.perk}.</p>
+      <p className="small">
+        <strong>Root:</strong>{' '}
+        {d.elements.map((e) => <span key={e} className="el" style={{ background: ELEMENTS[e].color }}>{ELEMENTS[e].icon} {ELEMENTS[e].label}</span>)}{' '}
+        {d.elements.length === 1 ? 'A pure single root: cultivates fast, and things of its element work wonders.' : d.elements.length >= 3 ? 'A mixed root: slower, but few things clash with it.' : ''}
+      </p>
+      <p className="small">
+        <strong>Thrives with</strong> {thrives.map((e) => ELEMENTS[e].icon + ' ' + ELEMENTS[e].label).join(', ') || 'nothing in particular'}
+        {struggles.length > 0 && <> · <strong>struggles with</strong> {struggles.map((e) => ELEMENTS[e].icon + ' ' + ELEMENTS[e].label).join(', ')}</>}.{' '}
+        <span className="muted">Pills, manuals, posts and secret realms carry elements: a match can give up to +60%, a clash −30%.</span>
+      </p>
+      <p className="small"><strong>Personality:</strong> {d.traits.map((t) => `${t} (${TRAITS[t]})`).join('; ')}</p>
+    </div>
+  );
+}
+
+function SignatureBox({ d, run }: PanelProps & { d: Disciple }) {
+  const [names, setNames] = useState<Record<string, string>>({});
+  if (d.signature) {
+    const o = signatureOptions(d).find((x) => x.kind === d.signature!.kind);
+    return (
+      <div className="sigBox">
+        <h3>✴️ {d.signature.name}</h3>
+        <p className="small">{ELEMENTS[d.signature.element].icon} Their own signature skill. {o?.effect}.</p>
+      </div>
+    );
+  }
+  if (realmIndex(d.realm) < 1) {
+    return <p className="small muted">✴️ At Foundation Establishment {d.name.split(' ')[1]} can form a signature skill of their own, shaped by root, talent and upbringing.</p>;
+  }
+  return (
+    <div className="sigBox ready">
+      <h3>✴️ Form a signature skill</h3>
+      <p className="small">Guide {d.name} toward one path. You can rename it. This cannot be changed later.</p>
+      {signatureOptions(d).map((o) => (
+        <div key={o.kind} className="sigOpt">
+          <input value={names[o.kind] ?? o.name} maxLength={40} aria-label="Skill name" onChange={(e) => setNames({ ...names, [o.kind]: e.target.value })} />
+          <div className="small muted">{o.effect}</div>
+          <button className="primary small" onClick={() => run((s) => formSignature(s, d.id, o.kind as SignatureKind, names[o.kind] ?? o.name))}>Choose this path</button>
+        </div>
+      ))}
     </div>
   );
 }

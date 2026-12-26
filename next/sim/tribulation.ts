@@ -1,6 +1,7 @@
 // Major breakthroughs: the heavens test the disciple with waves of lightning. The sect's
 // preparation (pill, protector, array, formation master, talismans) weakens each wave.
-import { NEXT_REALM, PERMADEATH, TRIBULATION, TRIBULATION_PILL } from './data';
+import { ITEMS, NEXT_REALM, PERMADEATH, SIGNATURE, TRIBULATION, TRIBULATION_PILL } from './data';
+import { affinity } from './persona';
 import { rand } from './rng';
 import { isAvailable, onPost, realmIndex } from './rules';
 import { injure, log, takeItem } from './state';
@@ -11,7 +12,8 @@ export function tribulationShield(s: GameState, t: Tribulation): number {
   const d = s.disciples.find((x) => x.id === t.discipleId);
   if (!d) return 0;
   let shield = 0;
-  if (t.usePill && (s.items[TRIBULATION_PILL[d.realm]] ?? 0) > 0) shield += TRIBULATION.pill;
+  const pill = TRIBULATION_PILL[d.realm];
+  if (t.usePill && (s.items[pill] ?? 0) > 0) shield += TRIBULATION.pill * affinity(d, ITEMS[pill].element);
   const prot = t.protectorId ? s.disciples.find((x) => x.id === t.protectorId) : undefined;
   if (prot && isAvailable(prot) && realmIndex(prot.realm) >= 1) shield += TRIBULATION.protector;
   shield += Math.min(0.3, s.buildings.array * TRIBULATION.arrayPerLevel);
@@ -21,7 +23,8 @@ export function tribulationShield(s: GameState, t: Tribulation): number {
 }
 
 export function endurance(d: Disciple): number {
-  return 60 + d.constitution * 6 + (d.skills.includes('goldenBell') ? 25 : 0) + (d.traits.includes('brave') ? 5 : 0);
+  return 60 + d.constitution * 6 + (d.skills.includes('goldenBell') ? 25 : 0) + (d.traits.includes('brave') ? 5 : 0)
+    + (d.traits.includes('calm') ? 15 : 0) + (d.signature?.kind === 'guard' ? SIGNATURE.guardEndurance : 0);
 }
 
 /** Rough odds for the preparation screen: the share of 400 simulated tribulations survived. */

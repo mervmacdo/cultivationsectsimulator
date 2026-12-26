@@ -2,7 +2,11 @@
 
 export type RealmId = 'qi' | 'foundation' | 'core';
 export type Root = 'mortal' | 'common' | 'good' | 'heavenly';
-export type Trait = 'diligent' | 'lazy' | 'greedy' | 'brave' | 'timid' | 'loyal' | 'ambitious' | 'kind';
+export type Trait = 'diligent' | 'lazy' | 'greedy' | 'brave' | 'timid' | 'loyal' | 'ambitious' | 'kind' | 'calm' | 'curious' | 'proud';
+export type Element = 'metal' | 'wood' | 'water' | 'fire' | 'earth' | 'lightning' | 'ice';
+export type BackgroundId = 'swordClan' | 'herbalist' | 'forge' | 'hunters' | 'temple' | 'noble' | 'fisher' | 'orphan' | 'scholar' | 'beastValley' | 'miner';
+export type SignatureKind = 'attack' | 'craft' | 'insight' | 'guard';
+export interface Signature { kind: SignatureKind; name: string; element: Element; day: number }
 export type Talent = 'sword' | 'alchemy' | 'formation' | 'beast' | 'body' | 'talisman';
 export type Rank = 'outer' | 'inner' | 'core' | 'elder';
 export type PostId =
@@ -58,6 +62,11 @@ export interface Disciple {
   luck: number; // 1-10
   traits: Trait[];
   talent: Talent;
+  /** Spiritual root elements; fewer means purer and faster. */
+  elements: Element[];
+  background: BackgroundId;
+  /** Their own skill, formed at Foundation or above. */
+  signature: Signature | null;
   realm: RealmId;
   layer: number; // 1-9
   qi: number;

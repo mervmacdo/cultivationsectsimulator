@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  POSTS, RANK_LABEL, RECRUIT_COST, ROOT_LABEL, STIPEND_EXPECTED, STIPEND_OPTIONS, TALENTS, TRAITS, capacity, dismiss,
+  BACKGROUNDS, POSTS, RANK_LABEL, RECRUIT_COST, STIPEND_EXPECTED, STIPEND_OPTIONS, TALENTS, TRAITS, capacity, dismiss,
   power, rankOf, recruit, realmIndex, setPolicies, setPost, type PostId, type Rank,
 } from '../../sim';
 import { DiscipleHead, Kit, Mood, QiBar, Thought, activityText, type PanelProps } from '../common';
@@ -71,7 +71,7 @@ export function DisciplesPanel({ state, run, onSelect }: PanelProps & { onSelect
             <div key={c.id} className="card">
               <DiscipleHead d={c} size={56} />
               <div className="small muted">
-                {ROOT_LABEL[c.root]} root · {TALENTS[c.talent].label} talent · {c.traits.map((t) => `${t}: ${TRAITS[t]}`).join('; ')}
+                {BACKGROUNDS[c.background].perk}. {TALENTS[c.talent].label} talent · {c.traits.map((t) => `${t}: ${TRAITS[t]}`).join('; ')}
               </div>
               <button className="primary" onClick={() => run((s) => recruit(s, c.id))} disabled={state.disciples.length >= capacity(state)}>
                 Recruit · {RECRUIT_COST} 💠

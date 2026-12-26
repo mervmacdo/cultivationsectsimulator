@@ -8,6 +8,7 @@ import { chance, pick, randInt } from './rng';
 import {
   atPeak, dailyQi, nextRealmAllowed, onPost, postSpeed, qiFor, realmIndex,
 } from './rules';
+import { affinity, learnSpeed } from './persona';
 import { gain } from './stones';
 import { addItem, injure, log, takeItem } from './state';
 import type { Disciple, GameState } from './types';
@@ -27,7 +28,7 @@ export function discipleDay(s: GameState, d: Disciple, offline: boolean): void {
     return;
   }
   if (d.injuryDays > 0) {
-    d.injuryDays--;
+    d.injuryDays = Math.max(0, d.injuryDays - (d.signature?.kind === 'guard' ? 2 : 1));
     d.activity = 'resting';
     d.thought = d.injuryDays > 0 ? `Recovering: ${d.injuryDays} more days.` : 'Back on my feet.';
     buyFromHall(s, d, 'healPill', () => d.injuryDays >= 4, () => (d.injuryDays = Math.ceil(d.injuryDays / 2)));
@@ -54,7 +55,7 @@ export function discipleDay(s: GameState, d: Disciple, offline: boolean): void {
 
 function learn(s: GameState, d: Disciple): void {
   if (!d.learning) return;
-  d.learning.days -= onPost(s, 'scripture').length ? 2 : 1;
+  d.learning.days -= (onPost(s, 'scripture').length ? 2 : 1) * learnSpeed(d);
   if (d.learning.days > 0) return;
   const item = ITEMS[d.learning.item];
   if (item.kind === 'method') d.method = d.learning.item;
@@ -234,7 +235,8 @@ function decide(s: GameState, d: Disciple, offline: boolean): void {
   }
 
   // Contribution Hall: pills, then a weapon.
-  buyFromHall(s, d, 'qiPill', () => d.pillDays === 0, () => (d.pillDays += 10));
+  // A wood-element pill lasts longer for a wood root and fades fast for an earth root.
+  buyFromHall(s, d, 'qiPill', () => d.pillDays === 0, () => (d.pillDays += Math.round(10 * affinity(d, ITEMS.qiPill.element))));
   for (const w of ['demonBlade', 'jadeSword', 'ironSword']) {
     const better = (ITEMS[w].power ?? 0) > (d.weapon ? ITEMS[d.weapon].power ?? 0 : 0);
     if (buyFromHall(s, d, w, () => better, () => (d.weapon = w))) {
@@ -270,6 +272,7 @@ function decide(s: GameState, d: Disciple, offline: boolean): void {
 
   // Mood drifts toward calm; loyalty slowly follows mood.
   d.mood += (55 - d.mood) * 0.01;
+  if (d.traits.includes('calm')) d.mood = Math.max(40, d.mood);
   const target = d.traits.includes('loyal') ? Math.max(70, d.mood) : d.mood;
   d.loyalty += (target - d.loyalty) * 0.01;
 }

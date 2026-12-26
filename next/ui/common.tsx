@@ -1,5 +1,5 @@
 import type { ActionResult, Disciple, GameState } from '../sim';
-import { ITEMS, POSTS, RANK_LABEL, REALMS, ROOT_LABEL, TALENTS, TRAITS, ageYears, ambitionText, qiFor, rankOf, realmLabel } from '../sim';
+import { BACKGROUNDS, ELEMENTS, ITEMS, POSTS, RANK_LABEL, REALMS, TALENTS, TRAITS, ageYears, ambitionText, qiFor, rankOf, realmLabel, rootName } from '../sim';
 import { Portrait } from './art/Portrait';
 
 export interface PanelProps {
@@ -39,12 +39,13 @@ export function DiscipleHead({ d, size = 64 }: { d: Disciple; size?: number }) {
       <div className="portrait"><Portrait d={d} size={size} /></div>
       <div className="dinfo">
         <div className="dname">
-          <strong>{d.name}</strong> <span className={`root root-${d.root}`}>{ROOT_LABEL[d.root]} root</span>
+          <strong>{d.name}</strong> <span className={`root root-${d.root}`} title={rootName(d)}>{d.elements.map((e) => ELEMENTS[e].icon).join('')} {rootName(d).replace(/ root$/, '')}</span>
         </div>
         <div className="pathline">
           <span className="path" style={{ background: TALENTS[d.talent].color }}>{TALENTS[d.talent].label}</span>
           <span className="muted small">{RANK_LABEL[rankOf(d)]} · age {ageYears(d)}</span>
         </div>
+        <div className="small bgline">{BACKGROUNDS[d.background]?.label}</div>
         <div className="muted small">
           {realmLabel(d)} · 🧠{d.comprehension} 💪{d.constitution} 🍀{d.luck}
         </div>
@@ -77,7 +78,8 @@ export function Kit({ d }: { d: Disciple }) {
       <span title="Cultivation method">{ITEMS[d.method].icon} {ITEMS[d.method].label}</span>
       {d.weapon && <span>{ITEMS[d.weapon].icon} {ITEMS[d.weapon].label}</span>}
       {d.skills.map((k) => <span key={k}>{ITEMS[k].icon} {ITEMS[k].label}</span>)}
-      {d.learning && <span>📖 learning {ITEMS[d.learning.item].label} ({d.learning.days}d)</span>}
+      {d.signature && <span className="sig">✴️ {d.signature.name}</span>}
+      {d.learning && <span>📖 learning {ITEMS[d.learning.item].label} ({Math.ceil(d.learning.days)}d)</span>}
       {d.ambition && <span>🎯 wants to {ambitionText(d)}</span>}
     </div>
   );

@@ -37,6 +37,9 @@ function candidates(s: GameState): Omit<Alert, 'at'>[] {
       out.push({ key: `cal-s-${c.id}`, icon: '⏳', text: `${name} opens in ${c.opens - s.day} days.${tail}`, target: 'calendar', urgent: c.kind === 'realm' });
     }
   }
+  for (const d of s.disciples) {
+    if (d.realm !== 'qi' && !d.signature) out.push({ key: `sig-${d.id}`, icon: '✴️', text: `${d.name} can now form a signature skill.`, target: 'disciple', ref: d.id, urgent: false });
+  }
   return out;
 }
 
@@ -76,7 +79,7 @@ export function Toasts({ alerts, onOpen, onDismiss }: { alerts: Alert[]; onOpen:
         <div key={a.key} className={`toast ${a.urgent ? 'urgent' : ''}`}>
           <span className="ticon">{a.icon}</span>
           <span className="ttext">{a.text}</span>
-          <button className="primary small" onClick={() => { onOpen(a); onDismiss(a.key); }}>{a.target === 'calendar' ? 'Open calendar' : 'Decide'}</button>
+          <button className="primary small" onClick={() => { onOpen(a); onDismiss(a.key); }}>{a.target === 'calendar' ? 'Open calendar' : a.target === 'disciple' ? 'See them' : 'Decide'}</button>
           <button className="link" aria-label="Dismiss" onClick={() => onDismiss(a.key)}>✕</button>
         </div>
       ))}

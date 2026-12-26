@@ -76,7 +76,8 @@ function payStipends(s: GameState): void {
     else if (amount > 0) short++;
     const paid = amount > 0 && !short ? amount : 0;
     const expected = STIPEND_EXPECTED[r];
-    d.mood = Math.max(0, Math.min(100, d.mood + (paid >= expected ? 8 : paid > 0 ? 0 : -12)));
+    const proud = d.traits.includes('proud');
+    d.mood = Math.max(0, Math.min(100, d.mood + (paid >= expected ? 8 : paid > 0 ? (proud ? -4 : 0) : proud ? -18 : -12)));
   }
   if (short) log(s, `The treasury could not pay ${short} stipend${short > 1 ? 's' : ''}. Mood falls.`, 'bad');
 }

@@ -399,3 +399,16 @@ button.link { background: none; border: none; padding: 0 0 0 2px; color: var(--s
 .world .shimmer { stroke-dasharray: 18 26; animation: shimmer 4s linear infinite; }
 @keyframes shimmer { to { stroke-dashoffset: -88; } }
 .world .mist { animation: qiPulse 6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.bgline { color: var(--ink-soft); font-style: italic; }
+.story { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin-top: 8px; }
+.story h3 { margin-top: 0; }
+.story p { margin: 4px 0; }
+.el { display: inline-block; color: #fff; border-radius: 10px; padding: 0 7px; margin-right: 3px; font-size: 0.75rem; }
+.sigBox { border: 1px solid var(--gold); background: #fbf3e2; border-radius: 6px; padding: 8px 10px; margin-top: 8px; }
+.sigBox.ready { box-shadow: 0 0 0 2px #f1dfb0; }
+.sigBox h3 { margin-top: 0; }
+.sigOpt { display: grid; gap: 4px; padding: 6px 0; border-top: 1px dashed var(--line); }
+.sigOpt input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; }
+.sig { color: #8a5a12; font-weight: 600; }
+.apt { font-size: 0.72rem; font-weight: 600; margin-left: auto; }
+.order.on .apt { color: #fff; }

@@ -1,8 +1,9 @@
 // New games, new disciples, and small helpers every module shares.
 import {
-  GIVEN, LOG_LIMIT, RIVALS, ROOT_WEIGHTS, SAVE_VERSION, STARTING_ITEMS, SURNAMES, TALENTS, TRAITS,
+  BACKGROUNDS, GIVEN, LOG_LIMIT, RIVALS, ROOT_WEIGHTS, SAVE_VERSION, STARTING_ITEMS, SURNAMES, TALENTS, TRAITS,
 } from './data';
 import { chance, pick, randInt, weighted } from './rng';
+import { rollPersona } from './persona';
 import type { Disciple, GameState, LogTone, Talent, Trait } from './types';
 
 export function log(s: GameState, text: string, tone: LogTone = 'info'): void {
@@ -26,16 +27,27 @@ export function makeDisciple(s: GameState): Disciple {
     if (!traits.includes(t) && !traits.includes(OPPOSITE[t] as Trait)) traits.push(t);
   }
   const layer = randInt(s, 1, 3);
+  const root = weighted(s, ROOT_WEIGHTS);
+  const talent = pick(s, ALL_TALENTS);
+  const { elements, background } = rollPersona(s, root, talent);
+  const bg = BACKGROUNDS[background];
+  // Upbringing shapes temperament: maybe one trait from their background.
+  const bt = bg.traits?.length && chance(s, 0.6) ? pick(s, bg.traits) : null;
+  if (bt && !traits.includes(bt) && !traits.includes(OPPOSITE[bt] as Trait)) traits.push(bt);
+  const stat = (v: number, k: 'comprehension' | 'constitution' | 'luck') => Math.min(10, v + (bg.stats?.[k] ?? 0));
   return {
     id: newId(s, 'd'),
     name: `${pick(s, SURNAMES)} ${pick(s, GIVEN)}`,
     ageDays: randInt(s, 14, 22) * 360,
-    root: weighted(s, ROOT_WEIGHTS),
-    comprehension: randInt(s, 1, 10),
-    constitution: randInt(s, 1, 10),
-    luck: randInt(s, 1, 10),
+    root,
+    comprehension: stat(randInt(s, 1, 10), 'comprehension'),
+    constitution: stat(randInt(s, 1, 10), 'constitution'),
+    luck: stat(randInt(s, 1, 10), 'luck'),
     traits,
-    talent: pick(s, ALL_TALENTS),
+    talent,
+    elements,
+    background,
+    signature: null,
     realm: 'qi',
     layer,
     qi: 0,
@@ -48,7 +60,7 @@ export function makeDisciple(s: GameState): Disciple {
     learning: null,
     purse: 0,
     contribution: 0,
-    loyalty: traits.includes('loyal') ? 80 : 60,
+    loyalty: Math.min(100, (traits.includes('loyal') ? 80 : 60) + (bg.loyalty ?? 0)),
     mood: 60,
     injuryDays: 0,
     pillDays: 0,

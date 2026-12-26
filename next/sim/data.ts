@@ -1,8 +1,8 @@
 // Every tunable and every definition lives here. Numbers are first guesses for playtesting.
-import type { BuildingId, Grade, ItemKind, PostId, Rank, RealmId, Root, Talent, Trait } from './types';
+import type { BackgroundId, BuildingId, Element, Grade, ItemKind, PostId, Rank, RealmId, Root, Talent, Trait } from './types';
 
 export const GAME_TITLE = 'Sect Patriarch';
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 export const STORAGE_KEY = 'sect-patriarch-next';
 export const DAYS_PER_MONTH = 30;
 export const DAYS_PER_YEAR = 360;
@@ -60,6 +60,9 @@ export const TRAITS: Record<Trait, string> = {
   loyal: 'Loyalty stays high',
   ambitious: 'Wants more, works harder for it',
   kind: 'Lifts the mood of those around them',
+  calm: 'Steady heart: mood never sinks low, +15 tribulation endurance',
+  curious: 'Learns manuals 40% faster',
+  proud: '+10% power, sulks more when underpaid',
 };
 export const TALENTS: Record<Talent, { label: string; color: string }> = {
   sword: { label: 'Sword', color: '#3b5f8a' },
@@ -134,15 +137,17 @@ export interface ItemInfo {
   makes?: string;
   inputs?: Record<string, number>;
   days?: number; // craft days
+  /** Pills and methods: works best on a matching root. */
+  element?: Element;
   /** Methods: highest realm it can carry you to. */
   maxRealm?: RealmId;
 }
 export const ITEMS: Record<string, ItemInfo> = {
   // Pills
-  qiPill: { label: 'Qi Gathering Pill', kind: 'pill', icon: '💊', value: 15, text: '+50% cultivation for 10 days.' },
-  healPill: { label: 'Healing Pill', kind: 'pill', icon: '🩹', value: 12, text: 'Halves recovery time.' },
-  foundationPill: { label: 'Foundation Pill', kind: 'pill', icon: '🌕', value: 400, text: 'Absorbs 30% of Foundation tribulation lightning.' },
-  corePill: { label: 'Golden Core Pill', kind: 'pill', icon: '🌟', value: 6000, text: 'Absorbs 30% of Core tribulation lightning.' },
+  qiPill: { label: 'Qi Gathering Pill', kind: 'pill', icon: '💊', value: 15, element: 'wood', text: '+50% cultivation for 10 days.' },
+  healPill: { label: 'Healing Pill', kind: 'pill', icon: '🩹', value: 12, element: 'water', text: 'Halves recovery time.' },
+  foundationPill: { label: 'Foundation Pill', kind: 'pill', icon: '🌕', value: 400, element: 'earth', text: 'Absorbs 30% of Foundation tribulation lightning.' },
+  corePill: { label: 'Golden Core Pill', kind: 'pill', icon: '🌟', value: 6000, element: 'fire', text: 'Absorbs 30% of Core tribulation lightning.' },
   // Materials
   herb: { label: 'Spirit herb', kind: 'material', icon: '🌿', value: 2, text: 'Common alchemy ingredient.' },
   rareHerb: { label: 'Rare spirit grass', kind: 'material', icon: '🍀', value: 40, text: 'Needed for higher pills.' },
@@ -155,8 +160,8 @@ export const ITEMS: Record<string, ItemInfo> = {
   demonBlade: { label: 'Demon-bone Blade', kind: 'artifact', icon: '🦴', value: 900, power: 90, text: '+90 power.' },
   // Methods
   basicBreath: { label: 'Basic Breathing Method', kind: 'method', icon: '📘', value: 0, qiMult: 1, maxRealm: 'foundation', text: 'Everyone starts with it. Carries you to Foundation.' },
-  azureCloud: { label: 'Azure Cloud Scripture', kind: 'method', icon: '📗', value: 500, qiMult: 1.3, maxRealm: 'core', text: '1.3x cultivation. Reaches Core Formation.' },
-  nineSuns: { label: 'Nine Suns Art', kind: 'method', icon: '📕', value: 2500, qiMult: 1.7, maxRealm: 'core', text: '1.7x cultivation. Reaches Core Formation.' },
+  azureCloud: { label: 'Azure Cloud Scripture', kind: 'method', icon: '📗', value: 500, element: 'water', qiMult: 1.3, maxRealm: 'core', text: '1.3x cultivation. Reaches Core Formation.' },
+  nineSuns: { label: 'Nine Suns Art', kind: 'method', icon: '📕', value: 2500, element: 'fire', qiMult: 1.7, maxRealm: 'core', text: '1.7x cultivation. Reaches Core Formation.' },
   // Skills
   flyingSword: { label: 'Flying Sword Art', kind: 'skill', icon: '🗡️', value: 250, power: 20, text: 'Attack skill: +20% power.' },
   goldenBell: { label: 'Golden Bell Shield', kind: 'skill', icon: '🔔', value: 250, text: 'Defence skill: half as many injuries, more tribulation endurance.' },
@@ -191,28 +196,28 @@ export interface RealmDef {
   party: number;
   days: number;
   danger: [number, number];
-  element: string;
+  element: Element;
   text: string;
   loot: { stones: [number, number]; grade: Grade; items: string[]; picks: number };
 }
 export const SECRET_REALMS: Record<string, RealmDef> = {
   mistyRemnant: {
-    label: 'Misty Valley Remnant', every: 360, firstDay: 60, maxRealm: 'qi', party: 5, days: 10, danger: [40, 90], element: 'Water',
+    label: 'Misty Valley Remnant', every: 360, firstDay: 60, maxRealm: 'qi', party: 5, days: 10, danger: [40, 90], element: 'water',
     text: 'A small pocket world that surfaces in the valley mist each spring. Only Qi Condensation cultivators can pass its barrier.',
     loot: { stones: [80, 200], grade: 'low', items: ['qiPill', 'healPill', 'rareHerb', 'ironSword', 'ore', 'flyingSword'], picks: 3 },
   },
   swordTomb: {
-    label: 'Fallen Sword Tomb', every: null, firstDay: 300, maxRealm: 'qi', party: 4, days: 14, danger: [120, 220], element: 'Metal',
+    label: 'Fallen Sword Tomb', every: null, firstDay: 300, maxRealm: 'qi', party: 4, days: 14, danger: [120, 220], element: 'metal',
     text: 'The tomb of a sword immortal, opened once by an earthquake. It will seal itself forever after.',
     loot: { stones: [200, 500], grade: 'low', items: ['jadeSword', 'flyingSword', 'azureCloud', 'jadeSwordPlan', 'foundationRecipe'], picks: 2 },
   },
   crimsonPalace: {
-    label: 'Crimson Flame Palace', every: 1080, firstDay: 720, maxRealm: 'foundation', party: 3, days: 20, danger: [400, 800], element: 'Fire',
+    label: 'Crimson Flame Palace', every: 1080, firstDay: 720, maxRealm: 'foundation', party: 3, days: 20, danger: [400, 800], element: 'fire',
     text: 'A palace of a fire sect wiped out ten thousand years ago. Opens every three years. Foundation cultivators and below.',
     loot: { stones: [5, 15], grade: 'mid', items: ['nineSuns', 'corePill', 'coreRecipe', 'demonBlade', 'goldenBell', 'cloudStep'], picks: 2 },
   },
   lotusRealm: {
-    label: 'Sunken Lotus Realm', every: null, firstDay: 540, maxRealm: 'foundation', party: 5, days: 16, danger: [250, 500], element: 'Wood',
+    label: 'Sunken Lotus Realm', every: null, firstDay: 540, maxRealm: 'foundation', party: 5, days: 16, danger: [250, 500], element: 'wood',
     text: 'A drowned garden realm rich in herbs, found once in a generation.',
     loot: { stones: [300, 800], grade: 'low', items: ['rareHerb', 'rareHerb', 'foundationPill', 'foundationRecipe', 'goldenBell'], picks: 3 },
   },
@@ -268,3 +273,69 @@ export const OUTCOMES = [
 
 export const OFFLINE_CAP_HOURS = 8;
 export const OFFLINE_SPEED = 0.25;
+
+// ---- Who each disciple is: elemental roots and backgrounds ----
+export const ELEMENTS: Record<Element, { label: string; icon: string; color: string; adj: string[] }> = {
+  metal: { label: 'Metal', icon: '⚔️', color: '#9aa4ad', adj: ['Gleaming', 'Iron-Willed', 'Sharp Gold'] },
+  wood: { label: 'Wood', icon: '🌳', color: '#4f8a3c', adj: ['Verdant', 'Thousand-Leaf', 'Evergreen'] },
+  water: { label: 'Water', icon: '💧', color: '#3d7fb5', adj: ['Flowing', 'Azure Tide', 'Still Lake'] },
+  fire: { label: 'Fire', icon: '🔥', color: '#d0502a', adj: ['Blazing', 'Crimson', 'Vermilion'] },
+  earth: { label: 'Earth', icon: '⛰️', color: '#a07a3c', adj: ['Mountain', 'Heavy Earth', 'Yellow Loess'] },
+  lightning: { label: 'Lightning', icon: '⚡', color: '#7b5fd0', adj: ['Thunder', 'Purple Lightning', 'Storm'] },
+  ice: { label: 'Ice', icon: '❄️', color: '#7ec3d8', adj: ['Frost', 'Glacial', 'Winter Moon'] },
+};
+export const BASE_ELEMENTS: Element[] = ['metal', 'wood', 'water', 'fire', 'earth'];
+/** Mutant roots behave like their parent element for the cycles, but are purer. */
+export const VARIANT_OF: Partial<Record<Element, Element>> = { lightning: 'fire', ice: 'water' };
+/** Generating cycle: wood feeds fire, fire makes earth, earth bears metal, metal gathers water, water nourishes wood. */
+export const GENERATES: Record<string, Element> = { wood: 'fire', fire: 'earth', earth: 'metal', metal: 'water', water: 'wood' };
+/** Overcoming cycle: wood parts earth, earth dams water, water quenches fire, fire melts metal, metal cuts wood. */
+export const OVERCOMES: Record<string, Element> = { wood: 'earth', earth: 'water', water: 'fire', fire: 'metal', metal: 'wood' };
+export const AFFINITY = { pure: 1.6, match: 1.35, fed: 1.15, clash: 0.7 };
+/** Purer roots cultivate faster: one element, two, three, four. */
+export const ROOT_PURITY = [1, 1.2, 1.05, 1, 0.92];
+export const ELEMENT_COUNT: Record<Root, [number, number]> = { heavenly: [1, 1], good: [1, 2], common: [2, 3], mortal: [3, 4] };
+export const VARIANT_CHANCE: Record<Root, number> = { heavenly: 0.35, good: 0.1, common: 0.02, mortal: 0 };
+/** The element each post draws on. A disciple whose root matches works faster. */
+export const POST_ELEMENT: Partial<Record<PostId, Element>> = {
+  gardener: 'wood', alchemist: 'fire', smith: 'metal', formation: 'earth', talisman: 'water', guardian: 'earth', hunter: 'metal',
+};
+
+export interface BackgroundInfo {
+  label: string;
+  /** Short story; {n} is the disciple's given name. */
+  story: string;
+  elements: Element[];
+  talents: Talent[];
+  /** Work speed on these posts. */
+  posts: Partial<Record<PostId, number>>;
+  stats?: { comprehension?: number; constitution?: number; luck?: number };
+  traits?: Trait[];
+  qi?: number;
+  power?: number;
+  learn?: number;
+  loyalty?: number;
+  perk: string;
+}
+export const BACKGROUNDS: Record<BackgroundId, BackgroundInfo> = {
+  swordClan: { label: 'Heir of a fallen sword clan', story: "{n}'s clan was wiped out by a rival sect. Only {n} and an old family sword survived the night.", elements: ['metal'], talents: ['sword'], posts: { hunter: 1.2, guardian: 1.2 }, power: 1.12, traits: ['proud', 'brave'], perk: '+12% power; hunts and guards better' },
+  herbalist: { label: "Mountain herbalist's child", story: '{n} grew up picking herbs on cliffs with a grandmother who could name every leaf.', elements: ['wood'], talents: ['alchemy'], posts: { gardener: 1.4, alchemist: 1.2 }, traits: ['kind', 'calm'], perk: 'Gardens 40% and brews 20% faster' },
+  forge: { label: 'Village forge apprentice', story: '{n} worked the bellows of a village forge from the age of six and still hums to the ring of hammers.', elements: ['fire', 'metal'], talents: ['body', 'sword'], posts: { smith: 1.4 }, stats: { constitution: 2 }, traits: ['diligent'], perk: 'Forges 40% faster; sturdier body' },
+  hunters: { label: 'Born to demon hunters', story: "{n}'s parents tracked demons in the northern woods. {n} can read spoor before reading characters.", elements: ['metal', 'wood'], talents: ['beast', 'sword'], posts: { hunter: 1.4, scout: 1.2 }, traits: ['brave'], perk: 'Hunts 40% better, scouts 20% better' },
+  temple: { label: 'Raised in a mountain temple', story: "Left as a baby at a temple's gate, {n} learned to sit still before learning to walk.", elements: ['earth'], talents: ['formation', 'talisman'], posts: { formation: 1.2, scripture: 1.2 }, qi: 1.1, traits: ['calm'], perk: '+10% cultivation; steady through tribulations' },
+  noble: { label: 'Disgraced noble scion', story: "{n}'s family fell from court favour. {n} came with fine manners, a few stones, and something to prove.", elements: ['fire', 'water'], talents: ['talisman', 'formation'], posts: { steward: 1.4 }, stats: { comprehension: 2 }, learn: 1.25, traits: ['proud', 'ambitious'], perk: 'Learns manuals 25% faster; a natural steward' },
+  fisher: { label: 'River delta fisherfolk', story: '{n} fished the delta in typhoon season and swears the river spirits owe a favour.', elements: ['water'], talents: ['beast', 'body'], posts: { gardener: 1.1, scout: 1.2 }, stats: { luck: 3 }, perk: 'Lucky; does well in water realms' },
+  orphan: { label: 'Street orphan of Jade Lake', story: '{n} survived the Jade Lake alleys by wit alone. The sect is the first roof {n} has trusted.', elements: ['water', 'wood'], talents: ['talisman', 'beast'], posts: { steward: 1.2, scout: 1.3, gate: 1.2 }, loyalty: 20, traits: ['loyal'], perk: 'Very loyal; good scout and gate guard' },
+  scholar: { label: 'Failed imperial scholar', story: '{n} failed the imperial exams three times, then read a cultivation manual by accident and never looked back.', elements: ['wood', 'water'], talents: ['talisman', 'formation'], posts: { scripture: 1.4, talisman: 1.3 }, stats: { comprehension: 2 }, learn: 1.3, traits: ['curious'], perk: 'Copies scriptures 40% faster; learns 30% faster' },
+  beastValley: { label: 'Grew up in a spirit-beast valley', story: '{n} was raised half-wild among spirit foxes, and animals still follow {n} around.', elements: ['wood', 'earth'], talents: ['beast'], posts: { hunter: 1.2, scout: 1.3 }, traits: ['kind'], perk: 'Beasts trust them: hunts and scouts better' },
+  miner: { label: 'Spirit-ore miner', story: '{n} dug spirit ore in the deep shafts and came up with lungs full of dust and bones like iron.', elements: ['earth', 'metal'], talents: ['body', 'formation'], posts: { smith: 1.2, guardian: 1.2, formation: 1.1 }, stats: { constitution: 3 }, perk: 'Tough as stone; guards and forges better' },
+};
+export const SIGNATURE = { attackPower: 1.3, craftSpeed: 1.5, insightQi: 1.25, guardEndurance: 40 };
+export const TALENT_NOUN: Record<Talent, { attack: string; craft: string }> = {
+  sword: { attack: 'Sword Intent', craft: 'Sword Heart' },
+  alchemy: { attack: 'Pill Flame Palm', craft: 'Cauldron Heart' },
+  formation: { attack: 'Killing Array', craft: 'Array Heart' },
+  beast: { attack: 'Beast King Roar', craft: 'Beast Bond' },
+  body: { attack: 'Mountain-Splitting Fist', craft: 'Vajra Body' },
+  talisman: { attack: 'Thunder Talisman Strike', craft: 'Talisman Brush' },
+};

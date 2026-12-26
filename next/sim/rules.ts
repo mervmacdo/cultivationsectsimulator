@@ -1,9 +1,13 @@
 // Derived values. Pure functions of state; nothing here changes anything.
 import {
   ARRAY_DEFENCE, ARRAY_QI, BASE_CAPACITY, BASE_QI, BUILD_DAYS, BUILDINGS, DORM_CAPACITY, FORMATION_QI, GRADE_VALUE,
-  INSTRUCTOR_QI, ITEMS, NEXT_REALM, PILL_QI, POST_QI, POSTS, PURSE_BURN, PURSE_QI, REALMS, ROOT_MULT, SECLUSION_QI,
-  SUITED_SPEED, WALL_DEFENCE,
+  INSTRUCTOR_QI, ITEMS, NEXT_REALM, PILL_QI, POST_QI, PURSE_BURN, PURSE_QI, REALMS, ROOT_MULT, SECLUSION_QI,
+  WALL_DEFENCE, BACKGROUNDS, SIGNATURE,
 } from './data';
+import { affinity, postSpeed, rootPurity } from './persona';
+import type { Element } from './types';
+
+export { postSpeed };
 import type { BuildingId, Disciple, GameState, Rank, RealmId, Stones } from './types';
 
 export const REALM_ORDER: RealmId[] = ['qi', 'foundation', 'core'];
@@ -50,12 +54,14 @@ export function onPost(s: GameState, post: Disciple['post']): Disciple[] {
   return s.disciples.filter((d) => d.post === post && isAvailable(d));
 }
 
-export function postSpeed(d: Disciple): number {
-  return POSTS[d.post].suits.includes(d.talent) ? SUITED_SPEED : 1;
-}
 
 export function dailyQi(s: GameState, d: Disciple): number {
-  let qi = BASE_QI * ROOT_MULT[d.root] * REALMS[d.realm].qiMult * (ITEMS[d.method]?.qiMult ?? 1);
+  const m = ITEMS[d.method];
+  // A manual of their own element works far better for them; a clashing one drags.
+  const methodMult = 1 + ((m?.qiMult ?? 1) - 1 + 0.15) * affinity(d, m?.element) - 0.15;
+  let qi = BASE_QI * ROOT_MULT[d.root] * rootPurity(d) * REALMS[d.realm].qiMult * Math.max(0.7, methodMult);
+  qi *= BACKGROUNDS[d.background]?.qi ?? 1;
+  if (d.signature?.kind === 'insight') qi *= SIGNATURE.insightQi;
   qi *= 1 + ARRAY_QI * s.buildings.array;
   qi *= 1 + FORMATION_QI * Math.min(3, onPost(s, 'formation').length);
   qi *= d.post === 'none' ? SECLUSION_QI : POST_QI;
@@ -74,13 +80,17 @@ export function power(s: GameState, d: Disciple): number {
   if (d.skills.includes('flyingSword')) p *= 1 + (ITEMS.flyingSword.power ?? 0) / 100;
   if (d.traits.includes('brave')) p *= 1.1;
   if (d.traits.includes('timid')) p *= 0.9;
+  if (d.traits.includes('proud')) p *= 1.1;
+  p *= BACKGROUNDS[d.background]?.power ?? 1;
+  if (d.signature?.kind === 'attack') p *= SIGNATURE.attackPower;
   if (d.weapon) p += ITEMS[d.weapon]?.power ?? 0;
   void s;
   return p;
 }
 
-export function partyPower(s: GameState, members: Disciple[]): number {
-  const sum = members.reduce((n, d) => n + power(s, d), 0);
+/** A party's strength; in an elemental realm each member gains or loses by their root. */
+export function partyPower(s: GameState, members: Disciple[], element?: Element): number {
+  const sum = members.reduce((n, d) => n + power(s, d) * (1 + (affinity(d, element) - 1) * 0.5), 0);
   return members.some((d) => d.traits.includes('kind')) ? sum * 1.1 : sum;
 }
 

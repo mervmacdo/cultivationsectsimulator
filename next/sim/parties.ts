@@ -43,7 +43,7 @@ function fight(s: GameState, p: Party, members: Disciple[], offline: boolean): v
   const realm = p.kind === 'realm' ? SECRET_REALMS[p.target] : null;
   const danger = realm ? randInt(s, realm.danger[0], realm.danger[1]) : (p.danger ?? 50);
   const label = realm ? realm.label : (p.title ?? 'the job');
-  const ratio = (partyPower(s, members) * (0.8 + rand(s) * 0.4)) / danger;
+  const ratio = (partyPower(s, members, realm?.element) * (0.8 + rand(s) * 0.4)) / danger;
   const o = OUTCOMES.find((x) => ratio >= x.min)!;
   const talismans = Math.min(members.length, s.items.talismanCharge ?? 0);
   takeItem(s, 'talismanCharge', talismans);

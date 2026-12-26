@@ -1,7 +1,7 @@
 // The sect at a glance: treasury, everything in the storehouse and in disciples' hands,
 // the roster, buildings, production and rivals. Read-only; actions live in the side panel.
 import {
-  BUILDINGS, ITEMS, POSTS, RANK_LABEL, REALMS, capacity, defence, power, rankOf, realmLabel, stonesValue,
+  BACKGROUNDS, BUILDINGS, ELEMENTS, ITEMS, POSTS, rootName, RANK_LABEL, REALMS, capacity, defence, power, rankOf, realmLabel, stonesValue,
   type BuildingId, type GameState, type ItemKind,
 } from '../../sim';
 import { Mood } from '../common';
@@ -79,11 +79,13 @@ export function Dashboard({ state }: { state: GameState }) {
 
       <h3>Disciples</h3>
       <div className="tableScroll"><table className="dtable small wide">
-        <thead><tr><th>Name</th><th>Rank</th><th>Realm</th><th>Order</th><th>⚔️ Power</th><th>Mood · loyalty</th><th>🏅 Contribution</th><th>👛 Purse</th><th>Weapon</th><th>Doing</th></tr></thead>
+        <thead><tr><th>Name</th><th>Root</th><th>Upbringing</th><th>Rank</th><th>Realm</th><th>Order</th><th>⚔️ Power</th><th>Mood · loyalty</th><th>🏅 Contribution</th><th>👛 Purse</th><th>Weapon</th><th>Doing</th></tr></thead>
         <tbody>
           {[...s.disciples].sort((a, b) => power(s, b) - power(s, a)).map((d) => (
             <tr key={d.id}>
-              <td><strong>{d.name}</strong></td>
+              <td><strong>{d.name}</strong>{d.signature ? <div className="muted">✴️ {d.signature.name}</div> : null}</td>
+              <td title={rootName(d)}>{d.elements.map((e) => ELEMENTS[e].icon).join('')} {d.root}</td>
+              <td>{BACKGROUNDS[d.background].label}</td>
               <td>{RANK_LABEL[rankOf(d)]}</td>
               <td>{realmLabel(d)}</td>
               <td>{POSTS[d.post].icon} {POSTS[d.post].label}</td>

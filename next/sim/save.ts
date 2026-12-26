@@ -1,6 +1,7 @@
 // Saves: versioned JSON with migrations, plus offline catch-up.
 import { MS_PER_DAY, OFFLINE_CAP_HOURS, OFFLINE_SPEED, SAVE_VERSION } from './data';
 import { advanceDays } from './tick';
+import { backfillPersona } from './persona';
 import type { GameState, LogEntry } from './types';
 
 export type Speed = 0 | 1 | 2 | 5;
@@ -12,7 +13,13 @@ export interface SaveFile {
 }
 type Migration = (save: SaveFile) => SaveFile;
 /** MIGRATIONS[n] upgrades a version-n save to n+1. */
-export const MIGRATIONS: Record<number, Migration> = {};
+export const MIGRATIONS: Record<number, Migration> = {
+  // v2: every disciple gains elemental roots, a background and a signature slot.
+  1: (save) => {
+    for (const d of [...save.state.disciples, ...save.state.candidates]) backfillPersona(d);
+    return { ...save, version: 2 };
+  },
+};
 
 export function serialize(state: GameState, speed: Speed): string {
   const save: SaveFile = { version: SAVE_VERSION, savedAt: Date.now(), speed, state };

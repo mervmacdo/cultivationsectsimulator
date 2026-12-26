@@ -4,7 +4,8 @@ import { chooseEventIn } from './events';
 import { buildCost, buildDays, capacity, isAvailable, realmIndex } from './rules';
 import { gain, pay } from './stones';
 import { log, newId, takeItem } from './state';
-import type { BuildingId, GameState, Policies, PostId, Tribulation } from './types';
+import { makeSignature, signatureOptions } from './persona';
+import type { BuildingId, GameState, Policies, PostId, SignatureKind, Tribulation } from './types';
 
 export type ActionResult = { ok: true; state: GameState } | { ok: false; error: string };
 
@@ -169,5 +170,20 @@ export function renameSect(state: GameState, name: string): ActionResult {
     const n = name.trim();
     if (!n) return 'The sect needs a name.';
     s.sectName = n.slice(0, 40);
+  });
+}
+
+/** Forms a disciple's own signature skill. Needs Foundation or above; one per disciple. */
+export function formSignature(state: GameState, id: string, kind: SignatureKind, name: string): ActionResult {
+  return act(state, (s) => {
+    const d = s.disciples.find((x) => x.id === id);
+    if (!d) return 'No such disciple.';
+    if (realmIndex(d.realm) < 1) return 'A signature skill can only be formed at Foundation Establishment or above.';
+    if (d.signature) return `${d.name} already has a signature skill.`;
+    if (!signatureOptions(d).some((o) => o.kind === kind)) return 'That path does not suit them.';
+    d.signature = makeSignature(d, kind, name, s.day);
+    d.mood = Math.min(100, d.mood + 15);
+    d.thought = `I have found my own way: the ${d.signature.name}.`;
+    log(s, `${d.name} forms a signature skill: the ${d.signature.name}.`, 'good');
   });
 }
