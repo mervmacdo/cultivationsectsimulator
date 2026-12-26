@@ -2,7 +2,7 @@
 // to their post, work you can see, a walk home, evening cultivation. Hunters go out to the
 // Demon Woods and fight; what they gain floats up over their heads.
 import type { BuildingId, Disciple, GameState } from '../../sim';
-import { BUILDINGS, SECRET_REALMS, TALENTS, rankOf } from '../../sim';
+import { BUILDINGS, SECRET_REALMS, TALENTS } from '../../sim';
 
 export const T = 16;
 export const W = 64;
@@ -198,9 +198,10 @@ const ROOF: Record<BuildingId, string> = {
 };
 
 function Figure({ x, d, pose, fight, showFx, day, selected, facing }: Placed & { x: Pt; day: number; selected: boolean }) {
-  const col = TALENTS[d.talent].color;
+  // Robe colour shows cultivation realm; the belt and the carried item show the specialty.
+  const col = ROBE[d.realm];
+  const belt = TALENTS[d.talent].color;
   const glow = REALM_GLOW[d.realm];
-  const sash = SASH[rankOf(d)];
   return (
     <g className={`fig pose-${pose}`} style={{ transform: `translate(${x.x * T}px, ${x.y * T}px)` }}>
       <g transform="scale(1.45)">
@@ -219,7 +220,7 @@ function Figure({ x, d, pose, fight, showFx, day, selected, facing }: Placed & {
           <g>
             <ellipse cx="0" cy="7" rx="9" ry="4" fill={col} stroke="#1f2522" />
             <ellipse cx="0" cy="1" rx="5.5" ry="6.5" fill={col} stroke="#1f2522" />
-            <path d="M-4.5 -3 L4.5 5" stroke={sash} strokeWidth="2.2" />
+            <path d="M-5.2 2 H5.2" stroke={belt} strokeWidth="2.4" /><path d="M-2 -5 L0 -2 L2 -5" stroke={belt} strokeWidth="1.4" fill="none" />
             <circle cx="0" cy="-7" r="4.4" fill="#e9c9a5" stroke="#1f2522" />
             <Emblem t={d.talent} sitting />
           </g>
@@ -230,7 +231,7 @@ function Figure({ x, d, pose, fight, showFx, day, selected, facing }: Placed & {
               <line x1="2.5" y1="8" x2="3" y2="13" stroke="#1f2522" strokeWidth="2" />
             </g>
             <ellipse cx="0" cy="2" rx="6" ry="7.5" fill={col} stroke="#1f2522" />
-            <path d="M-5 -3 L5 6" stroke={sash} strokeWidth="2.2" />
+            <path d="M-5.8 3 H5.8" stroke={belt} strokeWidth="2.4" /><path d="M-2 -4.5 L0 -1.5 L2 -4.5" stroke={belt} strokeWidth="1.4" fill="none" />
             <circle cx="0" cy="-8" r="4.4" fill="#e9c9a5" stroke="#1f2522" />
             <Emblem t={d.talent} />
             {(d.post === 'gate' || d.post === 'guardian') && <line x1="7" y1="-14" x2="7" y2="12" stroke="#5b4a2c" strokeWidth="2" />}
@@ -264,8 +265,8 @@ function Figure({ x, d, pose, fight, showFx, day, selected, facing }: Placed & {
 const REALM_GLOW: Record<Disciple['realm'], string> = { qi: '#9fe3cf', foundation: '#f5c842', core: '#ff9f2e' };
 const REALM_BADGE: Record<Disciple['realm'], string> = { qi: '#e6f2ec', foundation: '#f6dc85', core: '#f7a94b' };
 const REALM_SHORT: Record<Disciple['realm'], string> = { qi: 'Qi', foundation: 'Fdn', core: 'Core' };
-/** Sash colour shows rank: outer, inner, core disciple, elder. */
-const SASH: Record<ReturnType<typeof rankOf>, string> = { outer: '#efe8d6', inner: '#4f86d9', core: '#d23b2c', elder: '#f0c040' };
+/** Robe colour shows cultivation realm. */
+export const ROBE: Record<Disciple['realm'], string> = { qi: '#ece5d3', foundation: '#4f7fc4', core: '#c9962a' };
 
 /** What each specialty always carries, so you can tell them apart at a glance. Drawn on the left. */
 function Emblem({ t, sitting = false }: { t: Disciple['talent']; sitting?: boolean }) {
