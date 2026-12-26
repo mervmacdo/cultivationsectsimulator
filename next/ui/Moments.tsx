@@ -36,7 +36,7 @@ export function Events({ state, run }: PanelProps) {
 
 export function TribulationCard({ state, run }: PanelProps) {
   const t = state.tribulation;
-  if (!t) return null;
+  if (!t || t.live) return null;
   const d = state.disciples.find((x) => x.id === t.discipleId);
   if (!d) return null;
   const next = NEXT_REALM[d.realm]!;

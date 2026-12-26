@@ -23,7 +23,7 @@ function candidates(s: GameState): Omit<Alert, 'at'>[] {
     const urgent = e.kind === 'raid' || e.kind === 'tribulation';
     out.push({ key: `ev-${e.id}`, icon: e.kind === 'raid' ? '⚔️' : e.kind === 'tribulation' ? '⚡' : '❗', text: eventView(s, e).title, target: 'event', urgent });
   }
-  if (s.tribulation) {
+  if (s.tribulation && !s.tribulation.live) {
     const d = s.disciples.find((x) => x.id === s.tribulation!.discipleId);
     if (d) out.push({ key: `trib-${d.id}-${s.tribulation.day}`, icon: '⚡', text: `${d.name}'s tribulation strikes in ${s.tribulation.day - s.day} days. Prepare support.`, target: 'event', urgent: true });
   }

@@ -416,3 +416,37 @@ button.link { background: none; border: none; padding: 0 0 0 2px; color: var(--s
 .pickList .pickRow { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; min-height: 44px; flex-wrap: wrap; }
 .pickRow .muted { margin-left: auto; }
 .robeDot { width: 14px; height: 18px; border-radius: 4px 4px 7px 7px; border: 3px solid; flex: none; }
+
+/* ---------- Live tribulation ---------- */
+.tribScene { position: fixed; inset: 0; z-index: 60; background: rgba(8, 8, 18, 0.82); display: grid; place-items: center; padding: 10px; overflow-y: auto; }
+.tribCard { width: min(480px, 100%); background: #171624; color: #f1ecdf; border: 1px solid #4b4470; border-radius: 10px; padding: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.6); }
+.tribHead { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.tribSvg { width: 100%; height: auto; display: block; border-radius: 6px; }
+.tribCard button { background: #24223a; color: #f1ecdf; border-color: #4b4470; min-height: 42px; }
+.tribCard button.primary { background: #c9962a; border-color: #c9962a; color: #1a1406; }
+.tribCard button.danger { color: #ffb3a8; }
+.thp { margin: 8px 0 4px; }
+.tbar { height: 10px; background: #2c2a40; border-radius: 5px; overflow: hidden; margin-bottom: 4px; }
+.tbar div { height: 100%; transition: width 0.6s; }
+.tnext { margin: 4px 0; }
+.taids { display: grid; gap: 6px; margin: 6px 0; }
+.taids button { text-align: left; font-size: 0.82rem; }
+.tribCard .row { justify-content: space-between; }
+.tribCard .bad { color: #ff8a7a; }
+.tclouds { animation: tdrift 8s ease-in-out infinite alternate; }
+@keyframes tdrift { to { transform: translateX(-14px); } }
+.tvortex { transform-box: fill-box; transform-origin: center; animation: tvort 3s ease-in-out infinite; }
+@keyframes tvort { 50% { transform: scale(1.15); opacity: 0.9; } }
+.tstrike > path { animation: tbolt 0.9s ease-out forwards; }
+@keyframes tbolt { 0% { opacity: 0; } 10%, 40% { opacity: 1; } 100% { opacity: 0; } }
+.tflash { animation: tflash 0.6s ease-out forwards; }
+@keyframes tflash { 0% { opacity: 0.85; } 100% { opacity: 0; } }
+.tdmg { font: 700 22px Georgia, serif; fill: #ff8a7a; animation: fxUp 1.8s ease-out forwards; }
+.tresult { font: 700 30px Georgia, serif; letter-spacing: 3px; animation: feedIn 1s ease-out; }
+.tresult.ascended { fill: #ffd86b; }
+.tresult.fallen { fill: #ff8a7a; }
+.tresult.died { fill: #aaa; }
+.taura { transform-box: fill-box; transform-origin: center; animation: qiPulse 2s ease-in-out infinite; }
+.tarray.on { stroke: #ffd86b; stroke-width: 3; }
+.tspin { transform-box: fill-box; transform-origin: center; animation: spin 4s linear infinite; }
+.tgone { opacity: 0.15; transition: opacity 2s; }

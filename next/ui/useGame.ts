@@ -69,7 +69,7 @@ export function useGame(initial: Boot) {
       const now = Date.now();
       const delta = now - lastTickRef.current;
       lastTickRef.current = now;
-      if (speedRef.current === 0) return;
+      if (speedRef.current === 0 || stateRef.current.tribulation?.live) return;
       if (delta > AWAY_GAP_MS) {
         const { state: next, report: r } = applyOffline(stateRef.current, delta);
         stateRef.current = next;
@@ -81,7 +81,7 @@ export function useGame(initial: Boot) {
       const days = Math.floor(accRef.current / MS_PER_DAY);
       if (days > 0) {
         accRef.current -= days * MS_PER_DAY;
-        const next = advanceDays(stateRef.current, days);
+        const next = advanceDays(stateRef.current, days, { interactive: true });
         stateRef.current = next;
         setState(next);
       }

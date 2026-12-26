@@ -4,7 +4,7 @@ import { tickEvents } from './events';
 import { partiesDay } from './parties';
 import { lifespanDays } from './rules';
 import { log } from './state';
-import { resolveTribulation } from './tribulation';
+import { resolveTribulation, startTribulation } from './tribulation';
 import { worldDay } from './world';
 import { PERMADEATH } from './data';
 import type { GameState } from './types';
@@ -12,15 +12,20 @@ import type { GameState } from './types';
 export interface TickOptions {
   /** Catching up time away: no deaths, desertions or poaching; events take their cautious option. */
   offline?: boolean;
+  /** A player is watching: tribulations play out live instead of resolving at once. */
+  interactive?: boolean;
 }
 
 export function advanceDays(state: GameState, days: number, opts: TickOptions = {}): GameState {
   const s = structuredClone(state);
-  for (let i = 0; i < days; i++) step(s, !!opts.offline);
+  for (let i = 0; i < days; i++) {
+    if (s.tribulation?.live) break; // the world waits while the heavens strike
+    step(s, !!opts.offline, !!opts.interactive);
+  }
   return s;
 }
 
-function step(s: GameState, offline: boolean): void {
+function step(s: GameState, offline: boolean, interactive: boolean): void {
   s.day++;
   worldDay(s, offline);
   for (const d of [...s.disciples]) {
@@ -31,6 +36,9 @@ function step(s: GameState, offline: boolean): void {
     }
   }
   partiesDay(s, offline);
-  if (s.tribulation && s.day >= s.tribulation.day) resolveTribulation(s, offline);
+  if (s.tribulation && s.day >= s.tribulation.day) {
+    if (interactive && !offline) startTribulation(s);
+    else resolveTribulation(s, offline);
+  }
   tickEvents(s, offline);
 }

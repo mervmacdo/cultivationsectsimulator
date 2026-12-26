@@ -11,6 +11,7 @@ import { StoresPanel } from './panels/Stores';
 import { BuildPanel } from './panels/Build';
 import { WorldPanel } from './panels/World';
 import { Events, TribulationCard } from './Moments';
+import { TribulationScene } from './TribulationScene';
 import { Chronicle } from './Chronicle';
 import { OfflineModal } from './OfflineModal';
 
@@ -152,6 +153,7 @@ function Game({ initial }: { initial: Boot }) {
           </section>
         </aside>
       </div>
+      <TribulationScene state={state} run={run} />
       <Toasts alerts={alerts} onOpen={openAlert} onDismiss={dismiss} />
       {game.report && <OfflineModal report={game.report} onClose={game.dismissReport} />}
     </div>

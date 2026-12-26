@@ -1,5 +1,6 @@
 // The patriarch's decisions. Each returns a new state or a reason it can't happen.
-import { BUILDINGS, ERRAND_DAYS, ITEMS, POSTS, RECRUIT_COST, SECRET_REALMS, SELL_RATE, TRIBULATION_PILL } from './data';
+import { BUILDINGS, ERRAND_DAYS, ITEMS, NEXT_REALM, POSTS, RECRUIT_COST, SECRET_REALMS, SELL_RATE, TRIBULATION, TRIBULATION_PILL } from './data';
+import { strike } from './tribulation';
 import { chooseEventIn } from './events';
 import { buildCost, buildDays, capacity, isAvailable, realmIndex } from './rules';
 import { gain, pay } from './stones';
@@ -150,6 +151,7 @@ export function setBid(state: GameState, index: number, bid: number): ActionResu
 
 export function setTribulation(state: GameState, patch: Partial<Tribulation>): ActionResult {
   return act(state, (s) => {
+    if (s.tribulation?.live) return 'The lightning is already falling.';
     if (!s.tribulation) return 'No tribulation is being prepared.';
     const d = find(s, s.tribulation.discipleId);
     if (patch.usePill && d && (s.items[TRIBULATION_PILL[d.realm]] ?? 0) < 1) return `You have no ${ITEMS[TRIBULATION_PILL[d.realm]].label}.`;
@@ -185,5 +187,57 @@ export function formSignature(state: GameState, id: string, kind: SignatureKind,
     d.mood = Math.min(100, d.mood + 15);
     d.thought = `I have found my own way: the ${d.signature.name}.`;
     log(s, `${d.name} forms a signature skill: the ${d.signature.name}.`, 'good');
+  });
+}
+
+export type TribulationAid = 'heal' | 'talisman' | 'stones' | 'patriarch';
+
+/** The next lightning strike of a live tribulation. */
+export function tribulationStrike(state: GameState): ActionResult {
+  return act(state, (s) => (strike(s) ? undefined : 'No tribulation is under way.'));
+}
+
+/** Step in between strikes. */
+export function aidTribulation(state: GameState, aid: TribulationAid): ActionResult {
+  return act(state, (s) => {
+    const t = s.tribulation;
+    const L = t?.live;
+    if (!t || !L || L.done) return 'No tribulation is under way.';
+    const d = s.disciples.find((x) => x.id === t.discipleId);
+    const next = d && NEXT_REALM[d.realm];
+    if (!d || !next) return 'No tribulation is under way.';
+    switch (aid) {
+      case 'heal':
+        if (!takeItem(s, 'healPill')) return 'No healing pills left.';
+        L.hp = Math.min(L.maxHp, L.hp + TRIBULATION.healPill);
+        log(s, `A healing pill is thrown to ${d.name} between strikes.`, 'info');
+        return;
+      case 'talisman':
+        if (L.block >= 0.8) return 'Talismans already cover the next strike.';
+        if (!takeItem(s, 'talismanCharge')) return 'No protective talismans left.';
+        L.block = Math.min(0.8, L.block + TRIBULATION.talismanBlock);
+        return;
+      case 'stones': {
+        if (L.boost > 0) return 'The array is already blazing for this strike.';
+        if (!pay(s, TRIBULATION.stonesCost[next])) return 'Not enough spirit stones.';
+        L.boost = TRIBULATION.stonesBoost;
+        return;
+      }
+      case 'patriarch':
+        if (L.patriarchUsed) return 'You have already stepped in once.';
+        L.patriarchUsed = true;
+        L.block = 1;
+        s.renown = Math.max(0, s.renown - TRIBULATION.patriarchRenown);
+        log(s, `The patriarch rises into the storm to take the next strike for ${d.name}.`, 'big');
+        return;
+    }
+  });
+}
+
+/** Leave the tribulation scene once it is over. */
+export function closeTribulation(state: GameState): ActionResult {
+  return act(state, (s) => {
+    if (!s.tribulation?.live?.done) return 'The tribulation is not over yet.';
+    s.tribulation = null;
   });
 }

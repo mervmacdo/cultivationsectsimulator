@@ -41,6 +41,12 @@ export const TRIBULATION = {
   formationMaster: 0.1,
   talisman: 0.05, // each, max 4
   renown: { foundation: 40, core: 150 } as Record<RealmId, number>,
+  // Stepping in during a live tribulation
+  healPill: 25, // hp restored
+  talismanBlock: 0.4, // of the next strike, per talisman, up to 0.8
+  stonesBoost: 0.15, // extra shield for the next strike
+  stonesCost: { foundation: 60, core: 600 } as Record<RealmId, number>,
+  patriarchRenown: 10, // the heavens resent interference
 };
 export const TRIBULATION_PILL: Record<RealmId, string> = { qi: 'foundationPill', foundation: 'corePill', core: 'corePill' };
 

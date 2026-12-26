@@ -6,7 +6,7 @@ import { rand } from './rng';
 import { isAvailable, onPost, realmIndex } from './rules';
 import { injure, log, takeItem } from './state';
 import { progressAmbition } from './ai';
-import type { Disciple, GameState, Tribulation } from './types';
+import type { Disciple, GameState, RealmId, Tribulation } from './types';
 
 export function tribulationShield(s: GameState, t: Tribulation): number {
   const d = s.disciples.find((x) => x.id === t.discipleId);
@@ -47,7 +47,18 @@ export function survivalOdds(s: GameState, t: Tribulation): number {
   return ok / N;
 }
 
-/** Mutates s. Called on the tribulation's day. */
+function prepare(s: GameState, t: Tribulation, d: Disciple): number {
+  const shield = tribulationShield(s, t);
+  if (t.usePill) takeItem(s, TRIBULATION_PILL[d.realm]);
+  takeItem(s, 'talismanCharge', Math.min(4, t.talismans, s.items.talismanCharge ?? 0));
+  return shield;
+}
+
+function strikeDamage(s: GameState, next: RealmId, shield: number): number {
+  return Math.round(TRIBULATION.waveDamage[next] * (0.7 + rand(s) * 0.6) * (1 - Math.min(0.9, shield)));
+}
+
+/** Mutates s. Called on the tribulation's day when nobody is watching: all strikes at once. */
 export function resolveTribulation(s: GameState, offline: boolean): void {
   const t = s.tribulation!;
   s.tribulation = null;
@@ -55,14 +66,12 @@ export function resolveTribulation(s: GameState, offline: boolean): void {
   if (!d) return;
   const next = NEXT_REALM[d.realm];
   if (!next) return;
-  const shield = tribulationShield(s, t);
-  if (t.usePill) takeItem(s, TRIBULATION_PILL[d.realm]);
-  takeItem(s, 'talismanCharge', Math.min(4, t.talismans, s.items.talismanCharge ?? 0));
+  const shield = prepare(s, t, d);
   const waves = TRIBULATION.waves[next];
   let hp = endurance(d);
   log(s, `Storm clouds gather over the sect. ${d.name}'s tribulation begins: ${waves} waves of heavenly lightning.`, 'big');
   for (let w = 1; w <= waves; w++) {
-    const dmg = Math.round(TRIBULATION.waveDamage[next] * (0.7 + rand(s) * 0.6) * (1 - shield));
+    const dmg = strikeDamage(s, next, shield);
     hp -= dmg;
     if (hp <= 0) {
       log(s, `Wave ${w} strikes for ${dmg}. ${d.name} falls.`, 'bad');
@@ -70,6 +79,49 @@ export function resolveTribulation(s: GameState, offline: boolean): void {
     }
     log(s, `Wave ${w} strikes for ${dmg}. ${d.name} endures.`, 'info');
   }
+  finish(s, d, next, hp, offline);
+}
+
+/** Mutates s. Opens a live tribulation the player watches strike by strike. */
+export function startTribulation(s: GameState): void {
+  const t = s.tribulation!;
+  const d = s.disciples.find((x) => x.id === t.discipleId);
+  const next = d ? NEXT_REALM[d.realm] : null;
+  if (!d || !next) { s.tribulation = null; return; }
+  const shield = prepare(s, t, d);
+  const hp = endurance(d);
+  t.live = { struck: 0, waves: TRIBULATION.waves[next], hp, maxHp: hp, shield, boost: 0, block: 0, patriarchUsed: false, last: null, done: null };
+  log(s, `Storm clouds gather over the sect. ${d.name}'s tribulation begins: ${t.live.waves} waves of heavenly lightning.`, 'big');
+}
+
+/** One strike of lightning. Returns false if there is nothing to strike. Mutates s. */
+export function strike(s: GameState): boolean {
+  const t = s.tribulation;
+  const L = t?.live;
+  const d = t && s.disciples.find((x) => x.id === t.discipleId);
+  const next = d ? NEXT_REALM[d.realm] : null;
+  if (!t || !L || L.done || !d || !next) return false;
+  const raw = strikeDamage(s, next, L.shield + L.boost);
+  const dmg = Math.round(raw * (1 - Math.min(1, L.block)));
+  L.hp -= dmg;
+  L.struck++;
+  L.last = { dmg, blocked: L.block > 0 };
+  L.boost = 0;
+  L.block = 0;
+  if (L.hp <= 0) {
+    log(s, `Strike ${L.struck} hits for ${dmg}. ${d.name} falls.`, 'bad');
+    L.done = finish(s, d, next, L.hp, false);
+  } else if (L.struck >= L.waves) {
+    log(s, `Strike ${L.struck} hits for ${dmg}. ${d.name} endures.`, 'info');
+    L.done = finish(s, d, next, L.hp, false);
+  } else {
+    log(s, `Strike ${L.struck} hits for ${dmg}. ${d.name} endures.`, 'info');
+  }
+  return true;
+}
+
+/** Applies the result. Returns what happened. */
+function finish(s: GameState, d: Disciple, next: RealmId, hp: number, offline: boolean): 'ascended' | 'fallen' | 'died' {
   if (hp > 0) {
     d.realm = next;
     d.layer = 1;
@@ -79,16 +131,17 @@ export function resolveTribulation(s: GameState, offline: boolean): void {
     s.renown += TRIBULATION.renown[next];
     progressAmbition(s, d, 'realm');
     log(s, `${d.name} survives the tribulation and reaches ${next === 'foundation' ? 'Foundation Establishment' : 'Core Formation'}! The whole valley saw the lightning. +${TRIBULATION.renown[next]} renown.`, 'big');
-    return;
+    return 'ascended';
   }
   d.qi = Math.floor(d.qi / 2);
   if (hp < -40 && PERMADEATH && !offline) {
     s.disciples = s.disciples.filter((x) => x !== d);
     log(s, `${d.name} is reduced to ash by the heavens. The sect mourns.`, 'bad');
     for (const o of s.disciples) o.mood = Math.max(0, o.mood - 10);
-    return;
+    return 'died';
   }
   injure(d, 60);
   d.mood = Math.max(0, d.mood - 20);
   log(s, `${d.name} survives, badly burned, and loses half their qi. They can try again when healed.`, 'bad');
+  return 'fallen';
 }

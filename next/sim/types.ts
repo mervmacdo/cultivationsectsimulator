@@ -156,6 +156,21 @@ export interface Tribulation {
   usePill: boolean;
   protectorId: string | null;
   talismans: number;
+  /** Set while you watch it happen and can step in between strikes. */
+  live?: TribulationLive;
+}
+
+export interface TribulationLive {
+  struck: number; // strikes so far
+  waves: number;
+  hp: number;
+  maxHp: number;
+  shield: number; // from preparations, for every strike
+  boost: number; // extra shield for the next strike only (stones poured into the array)
+  block: number; // share of the next strike stopped (talismans, the patriarch)
+  patriarchUsed: boolean;
+  last: { dmg: number; blocked: boolean } | null;
+  done: 'ascended' | 'fallen' | 'died' | null;
 }
 
 export interface PendingEvent {
