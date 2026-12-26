@@ -103,6 +103,19 @@ export interface Disciple {
   fx?: string[];
   /** They fought a demon today (hunters). */
   fought?: boolean;
+  /** Spiritual qi in their dantian, spent to cast techniques. Refills daily. */
+  spirit: number;
+  /** Techniques they know ('sig' for their signature, else a skill id): level, casts, days still active. */
+  tech: Record<string, TechState>;
+  /** Treasures they kept from their 40% share and haven't used yet. */
+  bag: string[];
+  /** Their share of finds owed to them, in treasures; at 1 or more they pick the next one. */
+  share: number;
+}
+export interface TechState {
+  lvl: number;
+  uses: number;
+  left: number;
 }
 
 export interface Party {

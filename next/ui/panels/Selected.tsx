@@ -2,11 +2,11 @@
 // An order is a standing order: they repeat it every day until you change it.
 import { useState } from 'react';
 import {
-  BACKGROUNDS, ELEMENTS, POSTS, TALENTS, TRAITS, realmLabel, signatureText, affinityText, aptitude, dismiss, formSignature, power, realmIndex, setPost, signatureOptions,
+  BACKGROUNDS, ELEMENTS, ITEMS, POSTS, TALENTS, TECH_LEVEL, TITHE, TRAITS, castTechnique, isActive, maxSpirit, realmLabel, techCost, techDays, techIds, techInfo, techLevel, techName, signatureText, affinityText, aptitude, dismiss, formSignature, power, realmIndex, setPost, signatureOptions,
   type Disciple, type PostId, type SignatureKind,
 } from '../../sim';
 import { ROBE } from '../art/World';
-import { DiscipleHead, Kit, Mood, QiBar, Thought, activityText, type PanelProps } from '../common';
+import { Bar, DiscipleHead, Kit, Mood, QiBar, Thought, activityText, type PanelProps } from '../common';
 
 const ORDERS = Object.keys(POSTS) as PostId[];
 
@@ -47,6 +47,10 @@ function Detail({ d, state, run }: PanelProps & { d: Disciple }) {
     <div>
       <DiscipleHead d={d} size={72} />
       <QiBar d={d} />
+      <div className="qi" title="Spiritual qi in their dantian, spent to cast techniques. Refills a quarter each day, faster in seclusion.">
+        <Bar value={d.spirit ?? 0} max={maxSpirit(d)} className="spiritbar" />
+        <span className="small muted">💧 {Math.floor(d.spirit ?? 0)}/{maxSpirit(d)} qi</span>
+      </div>
       <div className="row small">
         <span>{activityText(d)}</span>
         <span title="Power">⚔️ {Math.round(power(state, d))}</span>
@@ -59,6 +63,8 @@ function Detail({ d, state, run }: PanelProps & { d: Disciple }) {
       <Kit d={d} />
       <Story d={d} />
       <SignatureBox d={d} state={state} run={run} />
+      <Techniques d={d} state={state} run={run} />
+      <Belongings d={d} />
       <h3>Standing order</h3>
       <p className="muted small">
         {away ? 'Away from the sect. Orders can change once they return.' : 'They repeat this every day until you change it, and cultivate morning and night. The % is how much better than average they work there, from talent, upbringing and root.'}
@@ -130,7 +136,7 @@ function SignatureBox({ d, run }: PanelProps & { d: Disciple }) {
     return (
       <div className="sigBox">
         <h3>✴️ {d.signature.name}</h3>
-        <p className="small">{ELEMENTS[d.signature.element].icon} {signatureText(d)}.</p>
+        <p className="small">{ELEMENTS[d.signature.element].icon} {signatureText(d)} (while cast).</p>
       </div>
     );
   }
@@ -149,10 +155,53 @@ function SignatureBox({ d, run }: PanelProps & { d: Disciple }) {
         <div key={o.kind} className="sigOpt">
           <div className="small"><strong>{o.label}</strong></div>
           <input value={names[o.kind] ?? o.name} maxLength={40} aria-label="Skill name" onChange={(e) => setNames({ ...names, [o.kind]: e.target.value })} />
-          <div className="small muted">{o.effect}</div>
+          <div className="small muted">{o.effect} (while cast).</div>
+          <div className="small muted">💧 {techCost({ ...d, signature: { kind: o.kind as SignatureKind, name: o.name, element: o.element, day: 0, value: o.value } }, 'sig')} qi a cast, lasts {techDays({ ...d, signature: { kind: o.kind as SignatureKind, name: o.name, element: o.element, day: 0, value: o.value } }, 'sig')} day(s) now; longer with practice and higher realms.</div>
           <button className="primary small" onClick={() => run((s) => formSignature(s, d.id, o.kind as SignatureKind, names[o.kind] ?? o.name))}>Choose this path</button>
         </div>
       ))}
     </div>
+  );
+}
+
+const USE_TEXT: Record<string, string> = {
+  fight: 'in fights', raid: 'defending the sect', loot: 'when treasure is shared', work: 'at work', home: 'at home', trib: 'in tribulations', heal: 'when injured',
+};
+
+function Techniques({ d, run }: PanelProps & { d: Disciple }) {
+  const ids = techIds(d);
+  if (!ids.length) return null;
+  return (
+    <div className="techs">
+      <h3>Techniques</h3>
+      <p className="small muted">Cast with their own qi and last a while. They cast them by themselves {[...new Set(ids.flatMap((id) => techInfo(d, id)!.use))].map((u) => USE_TEXT[u]).join(', ')}. You can order a cast now.</p>
+      {ids.map((id) => {
+        const on = isActive(d, id);
+        const cost = techCost(d, id);
+        const lvl = techLevel(d, id);
+        const t = d.tech?.[id];
+        return (
+          <div key={id} className={`tech ${on ? 'on' : ''}`}>
+            <div className="small">
+              <strong>{id === 'sig' ? '✴️' : ITEMS[id].icon} {techName(d, id)}</strong> <span className="muted">Lv {lvl}{lvl < TECH_LEVEL.max && t ? ` (${t.uses}/${lvl * TECH_LEVEL.usesPer})` : ''}</span>
+            </div>
+            <div className="small muted">💧 {cost} qi · lasts {techDays(d, id)} day(s){on ? ` · active, ${t!.left} day(s) left` : ''}</div>
+            <button className="small" disabled={on || (d.spirit ?? 0) < cost || !!d.partyId} onClick={() => run((s) => castTechnique(s, d.id, id))}>
+              {on ? 'Active' : (d.spirit ?? 0) < cost ? 'Not enough qi' : 'Cast now'}
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Belongings({ d }: { d: Disciple }) {
+  const bag = d.bag ?? [];
+  return (
+    <p className="small muted">
+      🎒 Keeps {Math.round((1 - TITHE) * 100)}% of what they find and hands {Math.round(TITHE * 100)}% to the sect; they buy gear and manuals with contribution or their own stones.
+      {bag.length > 0 && <> Carrying: {bag.map((id) => ITEMS[id].label).join(', ')}.</>}
+    </p>
   );
 }

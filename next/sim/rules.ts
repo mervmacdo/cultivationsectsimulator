@@ -82,7 +82,7 @@ export function dailyQi(s: GameState, d: Disciple): number {
 export function power(s: GameState, d: Disciple): number {
   let p = REALMS[d.realm].power(d.layer) * (0.8 + d.constitution / 25);
   p *= 1 + d.mastery / 100;
-  if (d.skills.includes('flyingSword')) p *= 1 + (ITEMS.flyingSword.power ?? 0) / 100;
+  if ((d.tech?.flyingSword?.left ?? 0) > 0) p *= 1 + (ITEMS.flyingSword.power ?? 0) / 100;
   if (d.traits.includes('brave')) p *= 1.1;
   if (d.traits.includes('timid')) p *= 0.9;
   if (d.traits.includes('proud')) p *= 1.1;

@@ -1,6 +1,6 @@
 // New games, new disciples, and small helpers every module shares.
 import {
-  BACKGROUNDS, GIVEN, LOG_LIMIT, RIVALS, ROOT_WEIGHTS, SAVE_VERSION, STARTING_ITEMS, SURNAMES, TALENTS, TRAITS,
+  BACKGROUNDS, GIVEN, LOG_LIMIT, SPIRIT, RIVALS, ROOT_WEIGHTS, SAVE_VERSION, STARTING_ITEMS, SURNAMES, TALENTS, TRAITS,
 } from './data';
 import { chance, pick, randInt, weighted } from './rng';
 import { rollPersona } from './persona';
@@ -69,6 +69,10 @@ export function makeDisciple(s: GameState): Disciple {
     ambition: null,
     partyId: null,
     askedDay: -999,
+    spirit: Math.round(SPIRIT.max.qi * (1 + SPIRIT.perLayer * (layer - 1))),
+    tech: {},
+    bag: [],
+    share: 0,
   };
 }
 

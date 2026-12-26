@@ -2,6 +2,7 @@
 import { MS_PER_DAY, OFFLINE_CAP_HOURS, OFFLINE_SPEED, SAVE_VERSION } from './data';
 import { advanceDays } from './tick';
 import { backfillPersona } from './persona';
+import { maxSpirit } from './techniques';
 import type { GameState, LogEntry } from './types';
 
 export type Speed = 0 | 1 | 2 | 5;
@@ -18,6 +19,16 @@ export const MIGRATIONS: Record<number, Migration> = {
   1: (save) => {
     for (const d of [...save.state.disciples, ...save.state.candidates]) backfillPersona(d);
     return { ...save, version: 2 };
+  },
+  // v3: skills become techniques cast with the disciple's own qi; disciples keep a 40% share of finds.
+  2: (save) => {
+    for (const d of [...save.state.disciples, ...save.state.candidates]) {
+      d.spirit = maxSpirit(d);
+      d.tech = {};
+      d.bag = [];
+      d.share = 0;
+    }
+    return { ...save, version: 3 };
   },
 };
 

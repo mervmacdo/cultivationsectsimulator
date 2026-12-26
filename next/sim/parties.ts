@@ -2,6 +2,8 @@
 import { ITEMS, OUTCOMES, PERMADEATH, SECRET_REALMS } from './data';
 import { chance, pick, rand, randInt } from './rng';
 import { partyPower } from './rules';
+import { foundStones, shareTreasures } from './spoils';
+import { isActive, readyFor } from './techniques';
 import { gain, pay } from './stones';
 import { addItem, injure, log, takeItem } from './state';
 import { sig } from './persona';
@@ -44,6 +46,10 @@ function fight(s: GameState, p: Party, members: Disciple[], offline: boolean): v
   const realm = p.kind === 'realm' ? SECRET_REALMS[p.target] : null;
   const danger = realm ? randInt(s, realm.danger[0], realm.danger[1]) : (p.danger ?? 50);
   const label = realm ? realm.label : (p.title ?? 'the job');
+  for (const d of members) {
+    readyFor(s, d, 'fight');
+    readyFor(s, d, 'loot');
+  }
   const ratio = (partyPower(s, members, realm?.element) * (0.8 + rand(s) * 0.4)) / danger;
   const o = OUTCOMES.find((x) => ratio >= x.min)!;
   const talismans = Math.min(members.length, s.items.talismanCharge ?? 0);
@@ -53,15 +59,15 @@ function fight(s: GameState, p: Party, members: Disciple[], offline: boolean): v
   const found: string[] = [];
   if (realm) {
     const st = Math.round(randInt(s, realm.loot.stones[0], realm.loot.stones[1]) * o.loot);
-    gain(s, realm.loot.grade, st);
-    if (st) found.push(`${st} ${realm.loot.grade}-grade stones`);
+    const sect = foundStones(s, members, realm.loot.grade, st);
+    if (st) found.push(`${st} ${realm.loot.grade}-grade stones (${sect} to the sect)`);
     const lucky = members.some((d) => sig(d, 'fortune') && chance(s, sig(d, 'fortune') / 100));
     const picks = Math.round(realm.loot.picks * o.loot) + (lucky && o.loot > 0 ? 1 : 0);
-    for (let i = 0; i < picks; i++) {
-      const item = pick(s, realm.loot.items);
-      addItem(s, item);
-      found.push(ITEMS[item].label);
-    }
+    const items: string[] = [];
+    for (let i = 0; i < picks; i++) items.push(pick(s, realm.loot.items));
+    found.push(...items.map((id) => ITEMS[id].label));
+    const kept = shareTreasures(s, members, items);
+    if (kept.length) found.push(`kept as their 40%: ${kept.join(', ')}`);
   } else if (p.reward) {
     const greedy = members.some((d) => d.traits.includes('greedy')) ? 0.85 : 1;
     const st = Math.round(p.reward * o.loot * greedy);
@@ -78,7 +84,7 @@ function fight(s: GameState, p: Party, members: Disciple[], offline: boolean): v
   for (const d of members) {
     d.contribution += realm ? 20 : 5;
     if (o.loot >= 1) progressAmbition(s, d, 'glory');
-    const deathChance = o.death * (d.skills.includes('cloudStep') || sig(d, 'evasion') ? 0 : 1) * (1.2 - d.constitution * 0.04);
+    const deathChance = o.death * (isActive(d, 'cloudStep') || sig(d, 'evasion') ? 0 : 1) * (1.2 - d.constitution * 0.04);
     if (deathChance > 0 && chance(s, deathChance)) {
       if (PERMADEATH && !offline) {
         s.disciples = s.disciples.filter((x) => x !== d);
@@ -90,7 +96,7 @@ function fight(s: GameState, p: Party, members: Disciple[], offline: boolean): v
       log(s, `${d.name} barely escaped ${label} alive.`, 'bad');
       continue;
     }
-    const inj = o.injury * (talismans ? 0.6 : 1) * (d.skills.includes('goldenBell') ? 0.5 : 1) * (d.traits.includes('timid') ? 0.6 : 1);
+    const inj = o.injury * (talismans ? 0.6 : 1) * (isActive(d, 'goldenBell') ? 0.5 : 1) * (d.traits.includes('timid') ? 0.6 : 1);
     if (chance(s, inj)) {
       injure(d, Math.max(1, Math.round(randInt(s, 6, 20) * (1 - sig(d, 'evasion') / 100))));
       log(s, `${d.name} was injured.`, 'bad');

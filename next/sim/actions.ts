@@ -6,6 +6,7 @@ import { buildCost, buildDays, capacity, isAvailable, realmIndex } from './rules
 import { gain, pay } from './stones';
 import { log, newId, takeItem } from './state';
 import { makeSignature, signatureOptions } from './persona';
+import { cast, isActive, techCost, techDays, techIds, techName } from './techniques';
 import type { BuildingId, GameState, Policies, PostId, SignatureKind, Tribulation } from './types';
 
 export type ActionResult = { ok: true; state: GameState } | { ok: false; error: string };
@@ -188,6 +189,19 @@ export function formSignature(state: GameState, id: string, kind: SignatureKind,
     d.mood = Math.min(100, d.mood + 15);
     d.thought = `I have found my own way: the ${d.signature.name}.`;
     log(s, `${d.name} forms a signature skill: the ${d.signature.name}.`, 'good');
+  });
+}
+
+/** The patriarch tells a disciple to cast one of their techniques now. */
+export function castTechnique(state: GameState, id: string, tech: string): ActionResult {
+  return act(state, (s) => {
+    const d = s.disciples.find((x) => x.id === id);
+    if (!d) return 'No such disciple.';
+    if (!techIds(d).includes(tech)) return 'They do not know that technique.';
+    if (isActive(d, tech)) return 'It is already active.';
+    if (d.spirit < techCost(d, tech)) return `Not enough qi: needs ${techCost(d, tech)}, has ${Math.floor(d.spirit)}.`;
+    cast(s, d, tech);
+    log(s, `${d.name} casts the ${techName(d, tech)} (${techDays(d, tech)} days).`, 'info');
   });
 }
 

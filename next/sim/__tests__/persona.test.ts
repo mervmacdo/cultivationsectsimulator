@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advanceDays, affinity, aptitude, dailyQi, formSignature, newGame, parseSave, power, signatureOptions, type GameState } from '..';
+import { advanceDays, affinity, aptitude, castTechnique, dailyQi, formSignature, newGame, parseSave, power, signatureOptions, type GameState } from '..';
 
 function ok(r: { ok: boolean; state?: GameState; error?: string }): GameState {
   if (!r.ok) throw new Error(r.error);
@@ -48,6 +48,9 @@ describe('every disciple is their own cultivator', () => {
     const before = power(s, s.disciples[0]);
     s = ok(formSignature(s, id, 'attack', 'Test Blade'));
     expect(s.disciples[0].signature?.name).toBe('Test Blade');
+    expect(power(s, s.disciples[0])).toBe(before); // a technique does nothing until it is cast
+    s.disciples[0].spirit = 1000;
+    s = ok(castTechnique(s, id, 'sig'));
     expect(power(s, s.disciples[0])).toBeGreaterThan(before);
     expect(formSignature(s, id, signatureOptions(s.disciples[0])[1].kind, 'Again').ok).toBe(false);
   });
@@ -70,6 +73,7 @@ describe('every disciple is their own cultivator', () => {
       const d = s.disciples[0];
       d.post = 'gardener';
       d.signature = withSig ? { kind: 'herbWhisper', name: 'x', element: 'wood', day: 0, value: 60 } : null;
+      d.realm = 'foundation'; // enough qi to keep it cast
       const before = s.items.herb ?? 0;
       return (advanceDays(s, 60).items.herb ?? 0) - before;
     };

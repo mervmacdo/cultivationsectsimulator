@@ -2,7 +2,7 @@
 import type { BackgroundId, BuildingId, Element, SignatureKind, Grade, ItemKind, PostId, Rank, RealmId, Root, Talent, Trait } from './types';
 
 export const GAME_TITLE = 'Sect Patriarch';
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const STORAGE_KEY = 'sect-patriarch-next';
 export const DAYS_PER_MONTH = 30;
 export const DAYS_PER_YEAR = 360;
@@ -161,17 +161,17 @@ export const ITEMS: Record<string, ItemInfo> = {
   demonCore: { label: 'Demon core', kind: 'material', icon: '🔮', value: 20, text: 'From slain demons. Sells well, used in strong artifacts.' },
   talismanCharge: { label: 'Talisman', kind: 'material', icon: '📜', value: 10, text: 'Carried by parties (fewer injuries) and used in tribulations.' },
   // Artifacts
-  ironSword: { label: 'Iron Spirit Sword', kind: 'artifact', icon: '🗡️', value: 60, power: 12, text: '+12 power.' },
-  jadeSword: { label: 'Jade Flying Sword', kind: 'artifact', icon: '⚔️', value: 300, power: 40, text: '+40 power.' },
-  demonBlade: { label: 'Demon-bone Blade', kind: 'artifact', icon: '🦴', value: 900, power: 90, text: '+90 power.' },
+  ironSword: { label: 'Iron Spirit Sword', kind: 'artifact', icon: '🗡️', value: 60, power: 12, element: 'metal', text: '+12 power.' },
+  jadeSword: { label: 'Jade Flying Sword', kind: 'artifact', icon: '⚔️', value: 300, power: 40, element: 'water', text: '+40 power.' },
+  demonBlade: { label: 'Demon-bone Blade', kind: 'artifact', icon: '🦴', value: 900, power: 90, element: 'fire', text: '+90 power.' },
   // Methods
   basicBreath: { label: 'Basic Breathing Method', kind: 'method', icon: '📘', value: 0, qiMult: 1, maxRealm: 'foundation', text: 'Everyone starts with it. Carries you to Foundation.' },
   azureCloud: { label: 'Azure Cloud Scripture', kind: 'method', icon: '📗', value: 500, element: 'water', qiMult: 1.3, maxRealm: 'core', text: '1.3x cultivation. Reaches Core Formation.' },
   nineSuns: { label: 'Nine Suns Art', kind: 'method', icon: '📕', value: 2500, element: 'fire', qiMult: 1.7, maxRealm: 'core', text: '1.7x cultivation. Reaches Core Formation.' },
   // Skills
-  flyingSword: { label: 'Flying Sword Art', kind: 'skill', icon: '🗡️', value: 250, power: 20, text: 'Attack skill: +20% power.' },
-  goldenBell: { label: 'Golden Bell Shield', kind: 'skill', icon: '🔔', value: 250, text: 'Defence skill: half as many injuries, more tribulation endurance.' },
-  cloudStep: { label: 'Cloud Step', kind: 'skill', icon: '☁️', value: 250, text: 'Movement skill: escapes death once per trip.' },
+  flyingSword: { label: 'Flying Sword Art', kind: 'skill', icon: '🗡️', value: 250, power: 20, element: 'metal', text: 'Attack technique: +20% power while it lasts.' },
+  goldenBell: { label: 'Golden Bell Shield', kind: 'skill', icon: '🔔', value: 250, element: 'earth', text: 'Defence technique: half as many injuries and +25 tribulation endurance while it lasts.' },
+  cloudStep: { label: 'Cloud Step', kind: 'skill', icon: '☁️', value: 250, element: 'water', text: 'Movement technique: cannot be killed on an expedition while it lasts.' },
   // Recipes and plans
   qiPillRecipe: { label: 'Recipe: Qi Gathering Pill', kind: 'recipe', icon: '📜', value: 60, makes: 'qiPill', inputs: { herb: 3 }, days: 2, text: 'Teaches alchemists the Qi Gathering Pill.' },
   healPillRecipe: { label: 'Recipe: Healing Pill', kind: 'recipe', icon: '📜', value: 60, makes: 'healPill', inputs: { herb: 2 }, days: 2, text: 'Teaches alchemists the Healing Pill.' },
@@ -354,7 +354,7 @@ export const SIG_EFFECTS: Record<SignatureKind, SigEffectInfo> = {
   craft: { label: 'Artisan heart', base: 50, text: (v) => `+${v}% work on posts that suit their talent`, nouns: ['Cauldron Heart', 'Artisan Soul', 'Thousand Hands'] },
   doubleCraft: { label: 'Twin creation', base: 30, text: (v) => `${v}% chance to make two of whatever they craft`, nouns: ['Twin Lotus Method', 'Mirror Furnace', 'Paired Fate Brush'] },
   herbWhisper: { label: 'Herb whisperer', base: 60, text: (v) => `+${v}% herbs and twice the rare herbs as a gardener`, nouns: ['Spring Rain Touch', 'Root-Speaking Art', 'Hundred Flower Song'] },
-  insight: { label: 'Enlightened heart', base: 25, text: (v) => `+${v}% cultivation for life`, nouns: ['Heart Sutra', 'Dao Insight', 'Mirror Mind'] },
+  insight: { label: 'Enlightened heart', base: 25, text: (v) => `+${v}% cultivation`, nouns: ['Heart Sutra', 'Dao Insight', 'Mirror Mind'] },
   sectAura: { label: 'Sect-wide aura', base: 8, text: (v) => `everyone at home cultivates +${v}% faster while they are home`, nouns: ['Mountain Aura', 'Gathering Presence', 'Sect-Blessing Mantra'] },
   guard: { label: 'Indestructible body', base: 40, text: (v) => `+${v} tribulation endurance, injuries heal twice as fast`, nouns: ['Iron Skin', 'Vajra Body', 'Undying Flesh'] },
   bulwark: { label: 'Living wall', base: 60, text: (v) => `+${v}% defence when guarding the sect`, nouns: ['Mountain Gate Stance', 'Thousand-Year Wall', 'Immovable King'] },
@@ -404,3 +404,66 @@ export const MAP_TIERS = [
   { id: 'continents', label: 'The Five Continents', hall: 5, renown: 2000, core: true },
   { id: 'planet', label: 'The whole world', hall: 6, renown: 8000, core: true },
 ] as const;
+
+// ---- Techniques: skills are cast with the disciple's own spiritual qi and last a while ----
+/** When a technique is worth casting: in a fight, while working a post, at home, in a tribulation, while injured, or when loot is shared. */
+export type TechUse = 'fight' | 'raid' | 'loot' | 'work' | 'home' | 'trib' | 'heal';
+export interface TechInfo {
+  use: TechUse[];
+  /** Qi per cast at base strength. Stronger versions cost more. */
+  cost: number;
+  /** Days it lasts at Foundation, level 1. */
+  days: number;
+  /** Work techniques: the posts where they help. Empty means any post. */
+  posts?: PostId[];
+}
+export const SIG_TECH: Record<SignatureKind, TechInfo> = {
+  attack: { use: ['fight', 'raid'], cost: 80, days: 1 },
+  realmBane: { use: ['fight'], cost: 70, days: 1 },
+  huntBounty: { use: ['work'], cost: 50, days: 3, posts: ['hunter'] },
+  craft: { use: ['work'], cost: 50, days: 3 },
+  doubleCraft: { use: ['work'], cost: 70, days: 3, posts: ['alchemist', 'smith', 'talisman'] },
+  herbWhisper: { use: ['work'], cost: 50, days: 3, posts: ['gardener'] },
+  insight: { use: ['home'], cost: 120, days: 4 },
+  sectAura: { use: ['home'], cost: 100, days: 4 },
+  guard: { use: ['trib', 'heal'], cost: 100, days: 2 },
+  bulwark: { use: ['raid'], cost: 90, days: 1 },
+  fortune: { use: ['loot'], cost: 120, days: 1 },
+  mentor: { use: ['home'], cost: 80, days: 4 },
+  charisma: { use: ['home'], cost: 150, days: 10 },
+  evasion: { use: ['fight'], cost: 90, days: 1 },
+  thunderBody: { use: ['trib'], cost: 150, days: 1 },
+  beastBond: { use: ['fight', 'raid'], cost: 60, days: 2 },
+};
+export const SKILL_TECH: Record<string, TechInfo> = {
+  flyingSword: { use: ['fight', 'raid'], cost: 30, days: 1 },
+  goldenBell: { use: ['fight', 'raid', 'trib'], cost: 40, days: 1 },
+  cloudStep: { use: ['fight'], cost: 40, days: 1 },
+};
+export const SPIRIT = {
+  /** Qi pool at layer 1 of each realm; +10% per layer. */
+  max: { qi: 100, foundation: 400, core: 1600 } as Record<RealmId, number>,
+  perLayer: 0.1,
+  /** Share of the pool refilled each day; more in seclusion. */
+  regen: 0.25,
+  seclusion: 1.5,
+  /** Kept back for fights when casting everyday techniques. */
+  reserve: 0.4,
+};
+export const TECH_LEVEL = {
+  usesPer: 6, // casts per level
+  max: 9,
+  durPerLevel: 0.15,
+  costPerLevel: 0.04,
+  /** A weapon of the technique's element. */
+  weaponMatch: 1.25,
+  realmDays: { qi: 0.8, foundation: 1, core: 1.6 } as Record<RealmId, number>,
+};
+
+// ---- Disciples' own share and boons ----
+/** Share of what a disciple finds that goes to the sect. They keep the rest and choose which treasures. */
+export const TITHE = 0.6;
+export const GREEDY_TITHE = 0.5;
+/** Low stones per contribution point when a disciple pays from their own purse. */
+export const STONES_PER_POINT = 1;
+export const BOON = { cost: 200, chance: 1 / 40, guidance: 0.3 };

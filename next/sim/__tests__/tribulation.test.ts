@@ -9,7 +9,7 @@ function ok(r: { ok: boolean; state?: GameState; error?: string }): GameState {
 function liveTribulation(seed: number): GameState {
   let s = newGame(seed);
   const d = s.disciples[2];
-  d.layer = 9; d.qi = 1e9;
+  d.layer = 9; d.qi = 1e9; d.traits = [];
   s = advanceDays(s, 1);
   const ev = s.events.find((e) => e.kind === 'tribulation')!;
   s = ok(chooseEvent(s, ev.id, 0));

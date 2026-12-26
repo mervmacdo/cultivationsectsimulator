@@ -1,10 +1,12 @@
 // Moments that need the patriarch: each has options, and a cautious fallback taken if you
 // don't answer in time or are away.
-import { AUCTION_POOL, EVENT_DAYS, HOME_EVENT_CHANCE, HOSTILE, ITEMS, NEXT_REALM, REALMS, TRIBULATION } from './data';
+import { AUCTION_POOL, BOON, EVENT_DAYS, HOME_EVENT_CHANCE, HOSTILE, ITEMS, NEXT_REALM, REALMS, TRIBULATION } from './data';
 import { chance, pick, rand } from './rng';
-import { defence, isAvailable } from './rules';
+import { defence, isAvailable, qiFor } from './rules';
+import { receive } from './spoils';
 import { canAfford, pay, stonesValue } from './stones';
-import { addItem, injure, log, newId } from './state';
+import { addItem, injure, log, newId, takeItem } from './state';
+import { readyFor } from './techniques';
 import type { GameState, PendingEvent } from './types';
 
 export interface EventOption {
@@ -24,6 +26,48 @@ const rival = (s: GameState, id?: string) => s.rivals.find((r) => r.id === id);
 const tribute = (s: GameState) => Math.max(60, Math.floor(stonesValue(s) * 0.15));
 
 export const EVENTS: Record<string, EventDef> = {
+  boon: {
+    title: (s, e) => `${who(s, e.a)?.name ?? 'A disciple'} asks the patriarch for a boon`,
+    text: (s, e) => {
+      const d = who(s, e.a);
+      if (!d) return 'They are gone.';
+      const wish = e.ref === 'guidance' ? 'an hour of your personal guidance in cultivation' : `the ${ITEMS[e.ref!].label} from the sect vault (${ITEMS[e.ref!].text})`;
+      return `${d.name} has earned ${Math.floor(d.contribution)} contribution and offers ${BOON.cost} of it for ${wish}. Your guidance alone would carry them ${Math.round(BOON.guidance * 100)}% of the way through their current layer.`;
+    },
+    options: (s, e) => {
+      const d = who(s, e.a);
+      const broke = !d || d.contribution < BOON.cost ? 'They no longer have the points' : undefined;
+      const item = e.ref !== 'guidance';
+      return [
+        { label: item ? `Grant the ${ITEMS[e.ref!].label}` : 'Grant your guidance', disabled: broke ?? (item && (s.items[e.ref!] ?? 0) < 1 ? 'No longer in the vault' : undefined) },
+        { label: 'Offer your guidance instead', disabled: broke ?? (item ? undefined : 'That is what they asked for') },
+        { label: 'Refuse' },
+      ];
+    },
+    fallback: 1,
+    resolve(s, e, c) {
+      const d = who(s, e.a);
+      if (!d) return;
+      if (c === 2) {
+        d.mood = Math.max(0, d.mood - 8);
+        d.thought = 'The patriarch turned me away.';
+        log(s, `You refuse ${d.name}'s request. They keep their points, but they are hurt.`, 'info');
+        return;
+      }
+      if (d.contribution < BOON.cost) return;
+      d.contribution -= BOON.cost;
+      d.mood = Math.min(100, d.mood + 8);
+      d.loyalty = Math.min(100, d.loyalty + 4);
+      if (c === 0 && e.ref !== 'guidance' && takeItem(s, e.ref!)) {
+        receive(s, d, e.ref!);
+        log(s, `You grant ${d.name} the ${ITEMS[e.ref!].label} for ${BOON.cost} contribution.`, 'good');
+        return;
+      }
+      d.qi += Math.round(BOON.guidance * qiFor(d));
+      d.thought = "The patriarch's words opened my meridians.";
+      log(s, `You guide ${d.name}'s cultivation in person for ${BOON.cost} contribution. Their qi surges.`, 'good');
+    },
+  },
   tribulation: {
     title: (s, e) => `${who(s, e.a)?.name ?? 'A disciple'} asks to face their tribulation`,
     text: (s, e) => {
@@ -69,6 +113,9 @@ export const EVENTS: Record<string, EventDef> = {
         return;
       }
       const attack = r.strength * 0.5 * (0.8 + rand(s) * 0.4);
+      for (const d of s.disciples.filter(isAvailable)) {
+        readyFor(s, d, 'raid');
+      }
       const def = defence(s) * (0.8 + rand(s) * 0.4);
       if (def >= attack) {
         s.renown += 12;

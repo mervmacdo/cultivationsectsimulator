@@ -127,17 +127,22 @@ export function makeSignature(d: Disciple, kind: SignatureKind, name: string, da
   return { kind, name: name.trim().slice(0, 40) || o.name, element: o.element, day, value: o.value };
 }
 
-/** Strength of this disciple's signature if it is of the given kind, else 0. */
-export function sig(d: Pick<Disciple, 'signature'>, kind: SignatureKind): number {
+/** Strength of this disciple's signature if it is of the given kind, whether or not it is active. */
+export function sigValue(d: Pick<Disciple, 'signature'>, kind: SignatureKind): number {
   if (d.signature?.kind !== kind) return 0;
   return d.signature.value ?? LEGACY_SIGNATURE[kind] ?? 0;
+}
+
+/** Strength of their signature of this kind while it is cast and active, else 0. */
+export function sig(d: Pick<Disciple, 'signature' | 'tech'>, kind: SignatureKind): number {
+  return (d.tech?.sig?.left ?? 0) > 0 ? sigValue(d, kind) : 0;
 }
 
 /** Describes an existing signature. */
 export function signatureText(d: Disciple): string {
   if (!d.signature) return '';
   const info = SIG_EFFECTS[d.signature.kind];
-  return `${info.label}: ${info.text(sig(d, d.signature.kind), ELEMENTS[d.signature.element].label.toLowerCase())}`;
+  return `${info.label}: ${info.text(sigValue(d, d.signature.kind), ELEMENTS[d.signature.element].label.toLowerCase())}`;
 }
 
 /** What helps and hinders this disciple, in words. */

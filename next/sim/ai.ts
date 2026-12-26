@@ -1,7 +1,7 @@
 // Each disciple's own day: rest, learn, cultivate, work their post, and decide what they want.
 // The patriarch sets posts and policies; everything below happens without a click.
 import {
-  DEFAULT_HUNT, HUNT, HUNT_CLASH, HUNT_GROUNDS, HOSTILE, ITEMS, LEARN_DAYS, POST_CONTRIBUTION, POSTS, PURSE_BURN, REALMS,
+  BOON, DEFAULT_HUNT, HUNT, HUNT_CLASH, HUNT_GROUNDS, HOSTILE, ITEMS, LEARN_DAYS, POST_CONTRIBUTION, POSTS, PURSE_BURN, REALMS,
 } from './data';
 import { pushEvent } from './events';
 import { chance, pick, randInt } from './rng';
@@ -10,6 +10,8 @@ import {
 } from './rules';
 import { affinity, learnSpeed, sig } from './persona';
 import { gain } from './stones';
+import { desire, foundStones, payOwn, shareTreasures, studyOwn, useOwn } from './spoils';
+import { isActive, readyFor, techDay } from './techniques';
 import { addItem, injure, log, takeItem } from './state';
 import type { HuntGround } from './data';
 import type { Disciple, GameState } from './types';
@@ -19,6 +21,7 @@ export function discipleDay(s: GameState, d: Disciple, offline: boolean): void {
   d.fx = [];
   d.fought = false;
   if (d.pillDays > 0) d.pillDays--;
+  techDay(s, d, !d.partyId && s.tribulation?.discipleId !== d.id);
   if (d.partyId) {
     d.activity = 'away';
     return;
@@ -32,6 +35,7 @@ export function discipleDay(s: GameState, d: Disciple, offline: boolean): void {
     d.injuryDays = Math.max(0, d.injuryDays - (sig(d, 'guard') ? 2 : 1));
     d.activity = 'resting';
     d.thought = d.injuryDays > 0 ? `Recovering: ${d.injuryDays} more days.` : 'Back on my feet.';
+    if (d.injuryDays >= 4 && useOwn(d, 'healPill')) d.injuryDays = Math.ceil(d.injuryDays / 2);
     buyFromHall(s, d, 'healPill', () => d.injuryDays >= 4, () => (d.injuryDays = Math.ceil(d.injuryDays / 2)));
     d.mood = Math.max(0, d.mood - 0.2);
     return;
@@ -157,23 +161,24 @@ function work(s: GameState, d: Disciple): void {
       d.thought = `Tracking demon spoor in the ${ground.label}.`;
       const bane = d.signature?.element === ground.element ? sig(d, 'realmBane') / 100 : 0;
       if (!chance(s, HUNT.chance * speed * (1 + (affinity(d, ground.element) - 1) * 0.5) * (1 + bane))) return;
+      readyFor(s, d, 'fight');
       if (huntClash(s, d, ground)) return;
       const big = realmIndex(d.realm) >= 1;
       const bounty = 1 + sig(d, 'huntBounty') / 100;
       const low = Math.round(randInt(s, HUNT.stones[0], HUNT.stones[1]) * (1 + d.layer / 5) * ground.reward * bounty);
-      if ((big || ground.reward >= 4) && chance(s, 0.3 * ground.reward / 2)) gain(s, 'mid', 1);
-      gain(s, 'low', d.traits.includes('greedy') ? Math.round(low * 0.8) : low);
+      if ((big || ground.reward >= 4) && chance(s, 0.3 * ground.reward / 2)) foundStones(s, [d], 'mid', 1);
+      foundStones(s, [d], 'low', low);
       d.contribution += 2;
       d.fought = true;
       d.fx!.push(`+${low} 💠`);
       const core = chance(s, Math.min(0.8, HUNT.core * ground.reward * bounty));
       if (core) {
-        addItem(s, 'demonCore');
+        shareTreasures(s, [d], ['demonCore']);
         d.fx!.push('+1 🔮');
       }
       // Stronger cultivators shrug off dangerous grounds.
       const risk = ground.danger / Math.max(1, power(s, d) / 40);
-      const hurt = chance(s, HUNT.injury * Math.max(1, risk) * (d.skills.includes('goldenBell') ? 0.5 : 1) * (d.traits.includes('timid') ? 0.5 : 1));
+      const hurt = chance(s, HUNT.injury * Math.max(1, risk) * (isActive(d, 'goldenBell') ? 0.5 : 1) * (d.traits.includes('timid') ? 0.5 : 1));
       if (hurt) {
         injure(d, 6);
         log(s, `${d.name} slays a demon in the ${ground.label} but is clawed (${low} stones).`, 'bad');
@@ -221,9 +226,8 @@ function craftToward(s: GameState, d: Disciple, kind: 'recipe' | 'plan', targets
 
 function buyFromHall(s: GameState, d: Disciple, item: string, want: () => boolean, apply: () => void): boolean {
   const price = s.policies.hall[item];
-  if (price === undefined || !want() || (s.items[item] ?? 0) < 1 || d.contribution < price) return false;
+  if (price === undefined || !want() || (s.items[item] ?? 0) < 1 || !payOwn(s, d, price)) return false;
   takeItem(s, item);
-  d.contribution -= price;
   apply();
   return true;
 }
@@ -255,18 +259,26 @@ function decide(s: GameState, d: Disciple, offline: boolean): void {
     }
   }
 
-  // Library: learn a better method or a new skill.
-  if (!d.learning && s.buildings.library > 0 && d.contribution >= s.policies.libraryFee) {
+  // Their own manuals first, then the library.
+  studyOwn(d);
+  if (!d.learning && s.buildings.library > 0) {
     const methods = Object.keys(ITEMS).filter(
       (id) => ITEMS[id].kind === 'method' && (s.items[id] ?? 0) > 0 && (ITEMS[id].qiMult ?? 0) > (ITEMS[d.method].qiMult ?? 0),
     );
     const skills = Object.keys(ITEMS).filter((id) => ITEMS[id].kind === 'skill' && (s.items[id] ?? 0) > 0 && !d.skills.includes(id));
     const pickIt = methods[0] ?? (d.skills.length < 3 ? skills[0] : undefined);
-    if (pickIt) {
-      d.contribution -= s.policies.libraryFee;
+    if (pickIt && payOwn(s, d, s.policies.libraryFee)) {
       d.learning = { item: pickIt, days: LEARN_DAYS };
       d.thought = `Studying the ${ITEMS[pickIt].label}.`;
     }
+  }
+
+  // Enough contribution saved up: ask the patriarch for a boon.
+  if (d.contribution >= BOON.cost && !s.events.some((e) => e.kind === 'boon' && e.a === d.id) && chance(s, BOON.chance)) {
+    const wants = Object.keys(s.items).filter((id) => (s.items[id] ?? 0) > 0 && ['artifact', 'skill', 'method', 'pill'].includes(ITEMS[id]?.kind) && desire(d, id) > ITEMS[id].value * 1.5);
+    wants.sort((a, b) => desire(d, b) - desire(d, a));
+    d.thought = 'I have served well. Perhaps the patriarch will grant me a boon.';
+    pushEvent(s, { kind: 'boon', a: d.id, ref: wants[0] ?? 'guidance' }, offline);
   }
 
   // New ambitions.

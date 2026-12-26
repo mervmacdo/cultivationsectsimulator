@@ -5,6 +5,8 @@ import { affinity, sig } from './persona';
 import { rand } from './rng';
 import { isAvailable, onPost, realmIndex } from './rules';
 import { injure, log, takeItem } from './state';
+import { isActive, readyFor } from './techniques';
+import { useOwn } from './spoils';
 import { progressAmbition } from './ai';
 import type { Disciple, GameState, RealmId, Tribulation } from './types';
 
@@ -24,7 +26,7 @@ export function tribulationShield(s: GameState, t: Tribulation): number {
 }
 
 export function endurance(d: Disciple): number {
-  return 60 + d.constitution * 6 + (d.skills.includes('goldenBell') ? 25 : 0) + (d.traits.includes('brave') ? 5 : 0)
+  return 60 + d.constitution * 6 + (isActive(d, 'goldenBell') ? 25 : 0) + (d.traits.includes('brave') ? 5 : 0)
     + (d.traits.includes('calm') ? 15 : 0) + sig(d, 'guard');
 }
 
@@ -49,6 +51,15 @@ export function survivalOdds(s: GameState, t: Tribulation): number {
 }
 
 function prepare(s: GameState, t: Tribulation, d: Disciple): number {
+  const before = d.spirit;
+  readyFor(s, d, 'trib', false);
+  if (d.spirit < before) log(s, `${d.name} pours their qi into their techniques to meet the lightning (${Math.round(before - d.spirit)} qi).`, 'info');
+  const pill = TRIBULATION_PILL[d.realm];
+  if (!(t.usePill && (s.items[pill] ?? 0) > 0) && useOwn(d, pill)) {
+    s.items[pill] = (s.items[pill] ?? 0) + 1;
+    t.usePill = true;
+    log(s, `${d.name} swallows the ${ITEMS[pill].label} they kept from their own share.`, 'good');
+  }
   const shield = tribulationShield(s, t);
   if (t.usePill) takeItem(s, TRIBULATION_PILL[d.realm]);
   takeItem(s, 'talismanCharge', Math.min(4, t.talismans, s.items.talismanCharge ?? 0));
