@@ -2,7 +2,7 @@
 import {
   ARRAY_DEFENCE, ARRAY_QI, BASE_CAPACITY, BASE_QI, BUILD_DAYS, BUILDINGS, DORM_CAPACITY, FORMATION_QI, GRADE_VALUE,
   INSTRUCTOR_QI, ITEMS, NEXT_REALM, PILL_QI, POST_QI, PURSE_BURN, PURSE_QI, REALMS, ROOT_MULT, SECLUSION_QI,
-  WALL_DEFENCE, BACKGROUNDS, SIGNATURE,
+  WALL_DEFENCE, BACKGROUNDS, SIGNATURE, MAP_TIERS,
 } from './data';
 import { affinity, postSpeed, rootPurity } from './persona';
 import type { Element } from './types';
@@ -132,4 +132,14 @@ export function dateLabel(day: number): string {
 
 export function itemCount(s: GameState, id: string): number {
   return s.items[id] ?? 0;
+}
+
+/** How far the map reaches: 0 region, 1 continent, 2 other continents, 3 the whole planet. */
+export function mapTier(s: GameState): number {
+  let tier = 0;
+  const hasCore = s.disciples.some((d) => d.realm === 'core');
+  MAP_TIERS.forEach((t, i) => {
+    if (s.buildings.hall >= t.hall && s.renown >= t.renown && (!t.core || hasCore)) tier = i;
+  });
+  return tier;
 }

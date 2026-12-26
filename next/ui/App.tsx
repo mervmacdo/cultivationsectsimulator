@@ -4,6 +4,7 @@ import { boot, useGame, type Boot } from './useGame';
 import { WorldView } from './art/World';
 import { SelectedPanel } from './panels/Selected';
 import { Dashboard } from './panels/Dashboard';
+import { MapView } from './art/RegionMap';
 import { Toasts, useAlerts, type Alert } from './Alerts';
 import { DisciplesPanel } from './panels/Disciples';
 import { CalendarPanel } from './panels/Calendar';
@@ -40,7 +41,7 @@ function Game({ initial }: { initial: Boot }) {
   const { state, speed, setSpeed, run } = game;
   const [tab, setTab] = useState<TabId>('disciple');
   const [selected, setSelected] = useState<string | null>(null);
-  const [view, setView] = useState<'sect' | 'dash'>('sect');
+  const [view, setView] = useState<'sect' | 'map' | 'dash'>('sect');
   const [fit, setFit] = useState(false);
   const [autoPause, setAutoPause] = useState(() => localStorage.getItem('sect-next-autopause') !== 'off');
   const [flash, setFlash] = useState(0);
@@ -122,11 +123,14 @@ function Game({ initial }: { initial: Boot }) {
           </div>
           <div className="viewTabs">
             <button className={view === 'sect' ? 'on' : ''} onClick={() => setView('sect')}>🏯 Sect view</button>
+            <button className={view === 'map' ? 'on' : ''} onClick={() => setView('map')}>🗺️ Map</button>
             <button className={view === 'dash' ? 'on' : ''} onClick={() => setView('dash')}>📊 Dashboard</button>
           </div>
           <div className={`viewWrap ${fit ? 'fit' : ''}`}>
             {view === 'sect' ? (
               <WorldView state={state} progress={game.dayProgress} selected={selected} onSelect={(id) => { select(id); }} />
+            ) : view === 'map' ? (
+              <div className="dashScroll"><MapView state={state} run={run} onCalendar={() => setTab('calendar')} /></div>
             ) : (
               <div className="dashScroll"><Dashboard state={state} /></div>
             )}

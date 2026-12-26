@@ -450,3 +450,32 @@ button.link { background: none; border: none; padding: 0 0 0 2px; color: var(--s
 .tarray.on { stroke: #ffd86b; stroke-width: 3; }
 .tspin { transform-box: fill-box; transform-origin: center; animation: spin 4s linear infinite; }
 .tgone { opacity: 0.15; transition: opacity 2s; }
+
+/* ---------- Region map ---------- */
+.mapTiers { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 6px; }
+.mapTiers button { font-size: 0.78rem; }
+.mapTiers button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.regionMap { width: 100%; height: auto; display: block; border: 2px solid #7d6b48; border-radius: 6px; }
+.regionMap.fogged { filter: grayscale(0.8) blur(1px); opacity: 0.7; }
+.regionMap .mk { cursor: pointer; }
+.regionMap .mlbl { font: 700 13px Georgia, serif; fill: #2b2a27; paint-order: stroke; stroke: #f3e9cf; stroke-width: 3.5px; }
+.regionMap .mlbl.small { font-size: 11px; font-weight: 600; }
+.regionMap .mlbl.you { fill: #b23a2e; font-size: 15px; }
+.regionMap .mlbl.hostile { fill: #a3241c; }
+.regionMap .mlbl.friendly { fill: #2f6f62; }
+.regionMap .micon { font-size: 18px; }
+.regionMap .micon.small { font-size: 11px; }
+.regionMap .micon.big { font: 700 26px serif; fill: #fff; }
+.spinMap { transform-box: fill-box; transform-origin: center; animation: spin 8s linear infinite; }
+.pulseMap { transform-box: fill-box; transform-origin: center; animation: qiPulse 2s ease-in-out infinite; }
+.raidMarch line { animation: march 1s linear infinite; }
+@keyframes march { to { stroke-dashoffset: -20; } }
+.mapInfo { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin-top: 8px; }
+.mapInfo p { margin: 4px 0 6px; }
+.mapHint { margin-top: 8px; }
+.mapScroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.regionMap .mlbl { font-size: 15px; }
+@media (max-width: 820px) {
+  .mapScroll .regionMap { width: 720px; max-width: none; }
+  .mapScroll { margin: 0 -10px; padding: 0 10px; }
+}

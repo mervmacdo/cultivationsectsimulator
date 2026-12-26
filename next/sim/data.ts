@@ -345,3 +345,41 @@ export const TALENT_NOUN: Record<Talent, { attack: string; craft: string }> = {
   body: { attack: 'Mountain-Splitting Fist', craft: 'Vajra Body' },
   talisman: { attack: 'Thunder Talisman Strike', craft: 'Talisman Brush' },
 };
+
+// ---- The map: hunting grounds and places, on a 0-100 grid of the local region ----
+export interface HuntGround {
+  label: string;
+  x: number;
+  y: number;
+  /** Multiplies demon stones and cores, and injury risk. */
+  reward: number;
+  danger: number;
+  element: Element;
+  /** Renown needed before your hunters dare go. */
+  renown: number;
+  /** Neighbouring sects that hunt here too. */
+  rivals: string[];
+  text: string;
+}
+export const HUNT_GROUNDS: Record<string, HuntGround> = {
+  demonWoods: { label: 'Demon Woods', x: 60, y: 42, reward: 1, danger: 1, element: 'wood', renown: 0, rivals: ['hundredHerb'], text: 'Weak forest demons on your doorstep. Safe, steady stones.' },
+  wolfRidge: { label: 'Grey Wolf Ridge', x: 34, y: 16, reward: 1.7, danger: 1.8, element: 'metal', renown: 40, rivals: ['azureSword'], text: 'Iron-furred wolf demons hunt in packs along the ridge.' },
+  serpentMarsh: { label: 'Black Serpent Marsh', x: 80, y: 74, reward: 2.6, danger: 3, element: 'water', renown: 120, rivals: ['bloodMoon', 'hundredHerb'], text: 'Venomous serpents and richer cores. The Blood Moon Sect hunts here.' },
+  boneCanyon: { label: 'White Bone Canyon', x: 14, y: 72, reward: 4, danger: 5, element: 'earth', renown: 300, rivals: ['bloodMoon', 'azureSword'], text: 'Ancient demon bones and the things that feed on them. Mid-grade stones for the strong.' },
+};
+export const DEFAULT_HUNT = 'demonWoods';
+/** Chance per hunt of meeting a neighbouring sect's hunters at a shared ground. */
+export const HUNT_CLASH = 0.04;
+export const MAP_POS = {
+  sect: { x: 46, y: 50 },
+  market: { x: 58, y: 86 },
+  rivals: { bloodMoon: { x: 86, y: 52 }, azureSword: { x: 20, y: 30 }, hundredHerb: { x: 70, y: 22 } } as Record<string, { x: number; y: number }>,
+  realms: { mistyRemnant: { x: 38, y: 34 }, swordTomb: { x: 24, y: 50 }, crimsonPalace: { x: 96, y: 10 }, lotusRealm: { x: 66, y: 64 } } as Record<string, { x: number; y: number }>,
+};
+/** The map widens as the sect grows: local region, the continent, other continents, the whole planet. */
+export const MAP_TIERS = [
+  { id: 'region', label: 'Azure Valley region', hall: 1, renown: 0, core: false },
+  { id: 'continent', label: 'Eastern Continent', hall: 3, renown: 400, core: false },
+  { id: 'continents', label: 'The Five Continents', hall: 5, renown: 2000, core: true },
+  { id: 'planet', label: 'The whole world', hall: 6, renown: 8000, core: true },
+] as const;

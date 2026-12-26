@@ -201,6 +201,8 @@ export interface Policies {
   forgeTargets: Record<string, number>;
   /** Library: contribution to learn a manual. */
   libraryFee: number;
+  /** Where demon hunters go. */
+  huntGround?: string;
 }
 
 export interface GameState {

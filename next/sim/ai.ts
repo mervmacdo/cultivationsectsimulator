@@ -1,16 +1,17 @@
 // Each disciple's own day: rest, learn, cultivate, work their post, and decide what they want.
 // The patriarch sets posts and policies; everything below happens without a click.
 import {
-  HUNT, ITEMS, LEARN_DAYS, POST_CONTRIBUTION, POSTS, PURSE_BURN, REALMS,
+  DEFAULT_HUNT, HUNT, HUNT_CLASH, HUNT_GROUNDS, HOSTILE, ITEMS, LEARN_DAYS, POST_CONTRIBUTION, POSTS, PURSE_BURN, REALMS,
 } from './data';
 import { pushEvent } from './events';
 import { chance, pick, randInt } from './rng';
 import {
-  atPeak, dailyQi, nextRealmAllowed, onPost, postSpeed, qiFor, realmIndex,
+  atPeak, dailyQi, power, nextRealmAllowed, onPost, postSpeed, qiFor, realmIndex,
 } from './rules';
 import { affinity, learnSpeed } from './persona';
 import { gain } from './stones';
 import { addItem, injure, log, takeItem } from './state';
+import type { HuntGround } from './data';
 import type { Disciple, GameState } from './types';
 
 export function discipleDay(s: GameState, d: Disciple, offline: boolean): void {
@@ -151,24 +152,28 @@ function work(s: GameState, d: Disciple): void {
       } else d.thought = 'Copying the old scriptures.';
       return;
     case 'hunter': {
-      d.thought = 'Tracking demon spoor in the hills.';
-      if (!chance(s, HUNT.chance * speed)) return;
+      const ground = HUNT_GROUNDS[s.policies.huntGround ?? DEFAULT_HUNT] ?? HUNT_GROUNDS[DEFAULT_HUNT];
+      d.thought = `Tracking demon spoor in the ${ground.label}.`;
+      if (!chance(s, HUNT.chance * speed * (1 + (affinity(d, ground.element) - 1) * 0.5))) return;
+      if (huntClash(s, d, ground)) return;
       const big = realmIndex(d.realm) >= 1;
-      const low = Math.round(randInt(s, HUNT.stones[0], HUNT.stones[1]) * (1 + d.layer / 5));
-      if (big && chance(s, 0.3)) gain(s, 'mid', 1);
+      const low = Math.round(randInt(s, HUNT.stones[0], HUNT.stones[1]) * (1 + d.layer / 5) * ground.reward);
+      if ((big || ground.reward >= 4) && chance(s, 0.3 * ground.reward / 2)) gain(s, 'mid', 1);
       gain(s, 'low', d.traits.includes('greedy') ? Math.round(low * 0.8) : low);
       d.contribution += 2;
       d.fought = true;
       d.fx!.push(`+${low} 💠`);
-      const core = chance(s, HUNT.core);
+      const core = chance(s, Math.min(0.8, HUNT.core * ground.reward));
       if (core) {
         addItem(s, 'demonCore');
         d.fx!.push('+1 🔮');
       }
-      const hurt = chance(s, HUNT.injury * (d.skills.includes('goldenBell') ? 0.5 : 1) * (d.traits.includes('timid') ? 0.5 : 1));
+      // Stronger cultivators shrug off dangerous grounds.
+      const risk = ground.danger / Math.max(1, power(s, d) / 40);
+      const hurt = chance(s, HUNT.injury * Math.max(1, risk) * (d.skills.includes('goldenBell') ? 0.5 : 1) * (d.traits.includes('timid') ? 0.5 : 1));
       if (hurt) {
         injure(d, 6);
-        log(s, `${d.name} slays a demon but is clawed (${low} stones).`, 'bad');
+        log(s, `${d.name} slays a demon in the ${ground.label} but is clawed (${low} stones).`, 'bad');
       } else if (core) log(s, `${d.name} brings home a demon core and ${low} stones.`, 'good');
       d.thought = `Slew a demon: ${low} stones${core ? ' and a core' : ''}.`;
       return;
@@ -304,4 +309,28 @@ export function progressAmbition(s: GameState, d: Disciple, kind: 'glory' | 'rea
   if (d.ambition?.kind !== kind) return;
   d.ambition.progress++;
   if (d.ambition.progress >= d.ambition.goal) fulfil(s, d);
+}
+
+/** Hunters from a neighbouring sect at the same ground: a scuffle with the hostile, a shared kill with friends. */
+function huntClash(s: GameState, d: Disciple, ground: HuntGround): boolean {
+  const there = s.rivals.filter((r) => ground.rivals.includes(r.id));
+  if (!there.length || !chance(s, HUNT_CLASH)) return false;
+  const r = pick(s, there);
+  d.fought = true;
+  if (r.relation <= HOSTILE) {
+    if (chance(s, Math.min(0.8, power(s, d) / (r.strength * 0.6)))) {
+      s.renown += 3;
+      d.fx!.push('+3 📜');
+      log(s, `${d.name} drives off ${r.name} hunters in the ${ground.label}. +3 renown.`, 'good');
+    } else {
+      injure(d, 10);
+      log(s, `${r.name} hunters ambush ${d.name} in the ${ground.label}.`, 'bad');
+    }
+  } else {
+    r.relation = Math.min(100, r.relation + 2);
+    gain(s, 'low', 10);
+    d.fx!.push('+10 💠');
+    log(s, `${d.name} shares a kill with ${r.name} hunters in the ${ground.label}. Relations warm.`, 'info');
+  }
+  return true;
 }

@@ -1,5 +1,5 @@
 // The patriarch's decisions. Each returns a new state or a reason it can't happen.
-import { BUILDINGS, ERRAND_DAYS, ITEMS, NEXT_REALM, POSTS, RECRUIT_COST, SECRET_REALMS, SELL_RATE, TRIBULATION, TRIBULATION_PILL } from './data';
+import { BUILDINGS, ERRAND_DAYS, HUNT_GROUNDS, ITEMS, NEXT_REALM, POSTS, RECRUIT_COST, SECRET_REALMS, SELL_RATE, TRIBULATION, TRIBULATION_PILL } from './data';
 import { strike } from './tribulation';
 import { chooseEventIn } from './events';
 import { buildCost, buildDays, capacity, isAvailable, realmIndex } from './rules';
@@ -239,5 +239,16 @@ export function closeTribulation(state: GameState): ActionResult {
   return act(state, (s) => {
     if (!s.tribulation?.live?.done) return 'The tribulation is not over yet.';
     s.tribulation = null;
+  });
+}
+
+/** Send the sect's demon hunters to another ground. */
+export function setHuntGround(state: GameState, id: string): ActionResult {
+  return act(state, (s) => {
+    const g = HUNT_GROUNDS[id];
+    if (!g) return 'No such place.';
+    if (s.renown < g.renown) return `Your hunters need ${g.renown} renown before they dare go to the ${g.label}.`;
+    s.policies.huntGround = id;
+    log(s, `Demon hunters will now hunt in the ${g.label}.`, 'info');
   });
 }
