@@ -396,3 +396,6 @@ button.link { background: none; border: none; padding: 0 0 0 2px; color: var(--s
 .world .lvl { font: 700 10px Georgia, serif; fill: #1f2522; }
 .world .aura { transform-box: fill-box; transform-origin: center; animation: qiPulse 3s ease-in-out infinite; }
 .legend { background: var(--paper-2); padding: 8px 10px; border-radius: 6px; }
+.world .shimmer { stroke-dasharray: 18 26; animation: shimmer 4s linear infinite; }
+@keyframes shimmer { to { stroke-dashoffset: -88; } }
+.world .mist { animation: qiPulse 6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }

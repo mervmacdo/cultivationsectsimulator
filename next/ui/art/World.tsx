@@ -47,7 +47,7 @@ export type Layout = ReturnType<typeof layout>;
 /** Meditation mats: a grid in front of the hall, one per disciple. */
 function mat(L: Layout, i: number): Pt {
   const cols = 6;
-  return { x: L.mid - 7 + (i % cols) * 2.8, y: L.c.y + 8 + Math.floor(i / cols) * 3.6 };
+  return { x: L.mid - 7 + (i % cols) * 2.8, y: L.c.y + 9.2 + Math.floor(i / cols) * 3.6 };
 }
 
 function workSpot(s: GameState, d: Disciple, L: Layout, i: number, f: number): Pt {
@@ -134,18 +134,60 @@ export function place(s: GameState, L: Layout, f: number): Placed[] {
   return out;
 }
 
-function Roof({ r, color, label, level }: { r: Rect; color: string; label: string; level: number }) {
+/** A building seen from above and a little in front: tiled roof with upturned eaves over a pillared front. */
+function Roof({ r, color, label, level, tiers = 1 }: { r: Rect; color: string; label: string; level: number; tiers?: number }) {
   const x = r.x * T, y = r.y * T, w = r.w * T, h = r.h * T;
+  const front = Math.max(10, h * 0.34);
+  const roofH = h - front;
+  const fy = y + roofH;
+  const pillars = Math.max(2, Math.round(w / 22));
+  const eave = (yy: number, inset: number, hh: number) =>
+    `M${x + inset - 6} ${yy + hh} Q ${x + inset + 2} ${yy + hh - 3} ${x + inset + 6} ${yy + hh * 0.35} L${x + inset + 10} ${yy} H${x + w - inset - 10} L${x + w - inset - 6} ${yy + hh * 0.35} Q ${x + w - inset - 2} ${yy + hh - 3} ${x + w - inset + 6} ${yy + hh} Z`;
   return (
     <g>
-      <rect x={x + 3} y={y + 4} width={w} height={h} fill="#000" opacity="0.2" rx="2" />
-      <rect x={x} y={y} width={w} height={h} fill={color} rx="2" />
-      <path d={`M${x} ${y + h / 2} H${x + w}`} stroke="#000" opacity="0.3" strokeWidth="2" />
-      <path d={`M${x - 3} ${y - 2} L${x + 4} ${y + 4} M${x + w + 3} ${y - 2} L${x + w - 4} ${y + 4}`} stroke={color} strokeWidth="3" />
-      {Array.from({ length: Math.floor(w / 7) }, (_, i) => (
-        <line key={i} x1={x + 4 + i * 7} y1={y + 2} x2={x + 4 + i * 7} y2={y + h - 2} stroke="#000" opacity="0.12" />
+      <ellipse cx={x + w / 2 + 4} cy={y + h + 2} rx={w / 2 + 6} ry="6" fill="#000" opacity="0.18" />
+      {/* front wall */}
+      <rect x={x + 3} y={fy} width={w - 6} height={front} fill="#efe3c8" stroke="#6b5a44" strokeWidth="0.8" />
+      {Array.from({ length: pillars + 1 }, (_, i) => (
+        <rect key={i} x={x + 3 + (i * (w - 10)) / pillars} y={fy} width="4" height={front} fill="#a8322a" />
       ))}
-      <text x={x + w / 2} y={y + h + 12} textAnchor="middle" className="lbl">{label}{level > 1 ? ` · ${level}` : ''}</text>
+      <rect x={x + w / 2 - 6} y={fy + front * 0.3} width="12" height={front * 0.7} fill="#5a2a1e" />
+      <rect x={x + 2} y={y + h - 3} width={w - 4} height="3" fill="#bfb39a" />
+      {/* roof */}
+      <path d={eave(y + 2, 0, roofH)} fill={color} stroke="#1f2522" strokeWidth="1" />
+      <path d={eave(y + 2, 0, roofH)} fill="url(#roofShade)" />
+      {Array.from({ length: Math.floor((w - 20) / 6) }, (_, i) => (
+        <line key={i} x1={x + 12 + i * 6} y1={y + 4} x2={x + 10 + i * 6 - (i - (w - 20) / 12) * 0.5} y2={y + roofH - 1} stroke="#000" opacity="0.18" />
+      ))}
+      {tiers > 1 && <path d={eave(y - roofH * 0.45, w * 0.18, roofH * 0.6)} fill={color} stroke="#1f2522" strokeWidth="1" />}
+      <path d={`M${x + 8} ${y + 3} H${x + w - 8}`} stroke="#1f2522" strokeWidth="3" strokeLinecap="round" />
+      <path d={`M${x + 8} ${y + 3} q -3 -1 -4 -5 M${x + w - 8} ${y + 3} q 3 -1 4 -5`} stroke="#1f2522" strokeWidth="2" fill="none" />
+      {label && <text x={x + w / 2} y={y + h + 13} textAnchor="middle" className="lbl">{label}{level > 1 ? ` · ${level}` : ''}</text>}
+    </g>
+  );
+}
+
+/** A jagged ridge line along the top edge. */
+function mountains(width: number, base: number, amp: number, peaks: number, seed: string): string {
+  let d = `M0 0 H${width} V${base}`;
+  for (let i = peaks; i >= 0; i--) {
+    const h = hash(`${seed}${i}`);
+    const x = (i / peaks) * width;
+    const y = base - amp * (0.35 + ((h % 100) / 100) * 0.65);
+    d += ` L${x + width / peaks / 2} ${y} L${x} ${base - amp * 0.15}`;
+  }
+  return d + ' Z';
+}
+
+function Tree({ x, y, r, dark = false }: { x: number; y: number; r: number; dark?: boolean }) {
+  const c = dark ? ['#24361f', '#2f4a29', '#3d5c34'] : ['#4a6b3a', '#5f8549', '#7aa35c'];
+  return (
+    <g>
+      <ellipse cx={x + r * 0.35} cy={y + r * 0.75} rx={r} ry={r * 0.45} fill="#000" opacity="0.18" />
+      <rect x={x - 1.5} y={y} width="3" height={r * 0.7} fill="#5b4330" />
+      <circle cx={x} cy={y - r * 0.1} r={r} fill={c[0]} />
+      <circle cx={x - r * 0.25} cy={y - r * 0.35} r={r * 0.72} fill={c[1]} />
+      <circle cx={x - r * 0.4} cy={y - r * 0.55} r={r * 0.35} fill={c[2]} />
     </g>
   );
 }
@@ -267,13 +309,26 @@ export function WorldView({ state, progress, selected, onSelect }: { state: Game
   const f = progress;
   const placed = place(state, L, f);
   const night = f < 0.08 || f > 0.92;
+  const tint = night ? { color: '#0d1330', opacity: 0.28 } : f < 0.2 ? { color: '#ffb36b', opacity: 0.12 } : f > 0.8 ? { color: '#ff8247', opacity: 0.14 } : { color: '#fff4d0', opacity: 0.04 };
   return (
     <svg viewBox={`0 0 ${W * T} ${H * T}`} className="world" role="img" aria-label={`${state.sectName} and its surroundings`} onClick={() => onSelect(null)}>
       <defs>
-        <pattern id="grass" width="32" height="32" patternUnits="userSpaceOnUse">
-          <rect width="32" height="32" fill="#a3b583" />
-          <path d="M4 8 l2 -3 l2 3 M20 22 l2 -3 l2 3 M26 6 l1.5 -2 l1.5 2" stroke="#8b9e6d" strokeWidth="1" fill="none" />
+        <pattern id="grass" width="48" height="48" patternUnits="userSpaceOnUse">
+          <rect width="48" height="48" fill="#9fb67c" />
+          <path d="M4 8 l2 -4 l2 4 M20 30 l2 -4 l2 4 M36 12 l1.5 -3 l1.5 3 M10 40 l1.5 -3 l1.5 3 M40 38 l2 -4 l2 4" stroke="#7f9a5e" strokeWidth="1.1" fill="none" />
+          <circle cx="28" cy="20" r="1.3" fill="#f3e9a8" /><circle cx="6" cy="26" r="1.1" fill="#f0c2c8" /><circle cx="44" cy="4" r="1" fill="#fff" />
         </pattern>
+        <linearGradient id="roofShade" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.18" /><stop offset="1" stopColor="#000" stopOpacity="0.25" />
+        </linearGradient>
+        <linearGradient id="river" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#7fb0c4" /><stop offset="1" stopColor="#4f86a0" />
+        </linearGradient>
+        <radialGradient id="pondG"><stop offset="0" stopColor="#9fd0de" /><stop offset="1" stopColor="#5e97ad" /></radialGradient>
+        <linearGradient id="mtnFar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#9aa7b0" /><stop offset="1" stopColor="#b9c3bf" /></linearGradient>
+        <linearGradient id="mtnNear" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#5f6f68" /><stop offset="1" stopColor="#7d8f7a" /></linearGradient>
+        <radialGradient id="light" cx="0.35" cy="0.3" r="0.9"><stop offset="0" stopColor="#fff8e0" stopOpacity="0.35" /><stop offset="1" stopColor="#000" stopOpacity="0.12" /></radialGradient>
+        <radialGradient id="miasma"><stop offset="0" stopColor="#5a3a6a" stopOpacity="0.35" /><stop offset="1" stopColor="#5a3a6a" stopOpacity="0" /></radialGradient>
         <pattern id="flag" width="16" height="16" patternUnits="userSpaceOnUse">
           <rect width="16" height="16" fill="#e4d9bc" />
           <path d="M0 0 H16 M0 8 H16 M8 0 V8 M0 8 V16 M12 8 V16" stroke="#cfc1a0" strokeWidth="1" />
@@ -281,14 +336,23 @@ export function WorldView({ state, progress, selected, onSelect }: { state: Game
       </defs>
       <rect width={W * T} height={H * T} fill="url(#grass)" />
       {/* Mountains to the north, river to the south */}
-      <path d={`M0 0 H${W * T} V${T * 1.6} Q ${W * T * 0.5} ${T * 2.8} 0 ${T * 1.6} Z`} fill="#7f8a7a" />
-      <path d={`M0 ${(H - 1.2) * T} Q ${W * T * 0.3} ${(H - 2.4) * T} ${W * T * 0.6} ${(H - 1) * T} T ${W * T} ${(H - 1.8) * T} V ${H * T} H 0 Z`} fill="#8fb3c0" />
+      {Array.from({ length: 14 }, (_, i) => {
+        const h = hash(`p${i}`);
+        return <ellipse key={i} cx={(h % W) * T} cy={((h >>> 8) % H) * T} rx={(3 + (h % 5)) * T} ry={(2 + (h % 3)) * T} fill={i % 2 ? '#b2c58c' : '#8ea86c'} opacity="0.35" />;
+      })}
+      <path d={mountains(W * T, 2.9 * T, 0.9 * T, 7, 'far')} fill="url(#mtnFar)" />
+      <path d={mountains(W * T, 2.4 * T, 1.6 * T, 11, 'near')} fill="url(#mtnNear)" />
+      <path d={mountains(W * T, 1.0 * T, 0.5 * T, 7, 'far')} fill="#eef2f0" opacity="0.8" />
+      <path d={`M0 ${(H - 1.2) * T} Q ${W * T * 0.3} ${(H - 2.4) * T} ${W * T * 0.6} ${(H - 1) * T} T ${W * T} ${(H - 1.8) * T} V ${H * T} H 0 Z`} fill="url(#river)" />
+      <path d={`M0 ${(H - 1.2) * T} Q ${W * T * 0.3} ${(H - 2.4) * T} ${W * T * 0.6} ${(H - 1) * T} T ${W * T} ${(H - 1.8) * T}`} stroke="#d7c9a0" strokeWidth="3" fill="none" />
+      <path className="shimmer" d={`M${2 * T} ${(H - 0.8) * T} h40 M${14 * T} ${(H - 1.1) * T} h60 M${30 * T} ${(H - 0.6) * T} h50 M${46 * T} ${(H - 0.9) * T} h40 M${58 * T} ${(H - 0.7) * T} h30`} stroke="#e6f4f8" strokeWidth="1.5" strokeLinecap="round" />
       {/* Demon Woods */}
-      <rect x={L.woods.x * T} y={L.woods.y * T} width={L.woods.w * T} height={L.woods.h * T} fill="#5e7449" rx="30" opacity="0.6" />
+      <rect x={L.woods.x * T} y={L.woods.y * T} width={L.woods.w * T} height={L.woods.h * T} fill="#4f6640" rx="40" opacity="0.7" />
       {Array.from({ length: 46 }, (_, i) => {
         const h = hash(`w${i}`);
-        return <circle key={i} cx={(L.woods.x + (h % 1000) / 1000 * L.woods.w) * T} cy={(L.woods.y + ((h >>> 10) % 1000) / 1000 * L.woods.h) * T} r={8 + (h % 6)} fill={i % 3 ? '#3f5a35' : '#4c6a3f'} stroke="#2e4527" />;
-      })}
+        return { i, x: (L.woods.x + (h % 1000) / 1000 * L.woods.w) * T, y: (L.woods.y + 1 + ((h >>> 10) % 1000) / 1000 * (L.woods.h - 1)) * T, r: 9 + (h % 6) };
+      }).sort((a, b) => a.y - b.y).map((t) => <Tree key={t.i} x={t.x} y={t.y} r={t.r} dark />)}
+      <ellipse className="mist" cx={(L.woods.x + L.woods.w / 2) * T} cy={(L.woods.y + L.woods.h / 2) * T} rx={L.woods.w * T * 0.55} ry={L.woods.h * T * 0.45} fill="url(#miasma)" />
       <text x={(L.woods.x + L.woods.w / 2) * T} y={(L.woods.y + L.woods.h + 1.4) * T} textAnchor="middle" className="lbl big">Demon Woods · hunting grounds</text>
       {/* Scattered trees */}
       {Array.from({ length: 30 }, (_, i) => {
@@ -297,17 +361,44 @@ export function WorldView({ state, progress, selected, onSelect }: { state: Game
         const inC = x > L.c.x - 2 && x < L.c.x + L.c.w + 2 && y < L.c.y + L.c.h + 2;
         const inW = x > L.woods.x - 2 && y < L.woods.y + L.woods.h + 2;
         if (inC || inW || y > H - 4 || y < 3 || Math.abs(x - L.gate.x) < 3) return null;
-        return <circle key={i} cx={x * T} cy={y * T} r={7 + (h % 4)} fill="#5f7e4c" stroke="#4b6a3c" />;
+        return <Tree key={i} x={x * T} y={y * T} r={8 + (h % 4)} />;
       })}
       {/* Roads */}
-      <path d={`M${L.gate.x * T} ${L.gate.y * T} V${(H - 3) * T} H${W * T}`} stroke="#cdbd92" strokeWidth={T * 1.6} fill="none" />
-      <path d={`M${L.gate.x * T} ${L.gate.y * T} ${L.trail.map((p) => `L${p.x * T} ${p.y * T}`).join(' ')}`} stroke="#c3b386" strokeWidth="6" fill="none" strokeDasharray="10 6" />
+      <path d={`M${L.gate.x * T} ${L.gate.y * T} V${(H - 3) * T} H${W * T}`} stroke="#a8936a" strokeWidth={T * 1.9} fill="none" strokeLinejoin="round" />
+      <path d={`M${L.gate.x * T} ${L.gate.y * T} V${(H - 3) * T} H${W * T}`} stroke="#d6c59a" strokeWidth={T * 1.5} fill="none" strokeLinejoin="round" />
+      <path d={`M${L.gate.x * T} ${L.gate.y * T} V${(H - 3) * T} H${W * T}`} stroke="#c4b083" strokeWidth="2" strokeDasharray="3 14" fill="none" />
+      <path d={`M${L.gate.x * T} ${L.gate.y * T} ${L.trail.map((p) => `L${p.x * T} ${p.y * T}`).join(' ')}`} stroke="#b9a77a" strokeWidth="7" fill="none" strokeLinejoin="round" strokeLinecap="round" opacity="0.8" />
       <text x={(W - 1) * T} y={(H - 4.6) * T} textAnchor="end" className="lbl big">To Jade Lake market, jobs and secret realms →</text>
       {/* Courtyard */}
       <rect x={L.c.x * T} y={L.c.y * T} width={L.c.w * T} height={L.c.h * T} fill="url(#flag)" />
-      <rect x={L.c.x * T} y={L.c.y * T} width={L.c.w * T} height={L.c.h * T} fill="none" stroke={b.wall ? '#6f6a60' : '#8a6a44'} strokeWidth={b.wall ? 4 + b.wall * 1.5 : 2.5} strokeDasharray={b.wall ? undefined : '6 4'} />
-      <rect x={(L.gate.x - 1.6) * T} y={(L.gate.y - 0.4) * T} width={3.2 * T} height={0.8 * T} fill="#b23a2e" />
-      <ellipse cx={L.pond.x * T} cy={L.pond.y * T} rx={2.2 * T} ry={1.3 * T} fill="#8fb3c0" stroke="#6f97a3" />
+      <rect x={L.c.x * T} y={L.c.y * T} width={L.c.w * T} height={L.c.h * T} fill="url(#light)" />
+      {/* Stone path from the gate to the hall */}
+      <rect x={(L.gate.x - 1.2) * T} y={(P.hall.y + P.hall.h) * T} width={2.4 * T} height={(L.gate.y - P.hall.y - P.hall.h) * T} fill="#d9ccae" />
+      {Array.from({ length: Math.floor(L.gate.y - P.hall.y - P.hall.h) }, (_, i) => (
+        <line key={i} x1={(L.gate.x - 1.2) * T} x2={(L.gate.x + 1.2) * T} y1={(P.hall.y + P.hall.h + i + 1) * T} y2={(P.hall.y + P.hall.h + i + 1) * T} stroke="#bfae8a" />
+      ))}
+      {b.wall ? (
+        <g>
+          <rect x={L.c.x * T} y={L.c.y * T} width={L.c.w * T} height={L.c.h * T} fill="none" stroke="#8c867a" strokeWidth={6 + b.wall * 1.5} />
+          <rect x={L.c.x * T} y={L.c.y * T} width={L.c.w * T} height={L.c.h * T} fill="none" stroke="#3d4a47" strokeWidth="2.5" />
+          {[[L.c.x, L.c.y], [L.c.x + L.c.w, L.c.y], [L.c.x, L.c.y + L.c.h], [L.c.x + L.c.w, L.c.y + L.c.h]].map(([cx, cy], i) => (
+            <rect key={i} x={cx * T - 9} y={cy * T - 9} width="18" height="18" fill="#7a7468" stroke="#3d4a47" strokeWidth="2" />
+          ))}
+        </g>
+      ) : (
+        <g>
+          <rect x={L.c.x * T} y={L.c.y * T} width={L.c.w * T} height={L.c.h * T} fill="none" stroke="#8a6a44" strokeWidth="2.5" />
+          <rect x={L.c.x * T} y={L.c.y * T} width={L.c.w * T} height={L.c.h * T} fill="none" stroke="#5b4330" strokeWidth="5" strokeDasharray="2.5 22" />
+        </g>
+      )}
+      {/* Paifang gate */}
+      <rect x={(L.gate.x - 1.9) * T} y={(L.gate.y - 1.1) * T} width="6" height={1.5 * T} fill="#a8322a" stroke="#1f2522" strokeWidth="0.8" />
+      <rect x={(L.gate.x + 1.9) * T - 6} y={(L.gate.y - 1.1) * T} width="6" height={1.5 * T} fill="#a8322a" stroke="#1f2522" strokeWidth="0.8" />
+      <path d={`M${(L.gate.x - 2.6) * T} ${(L.gate.y - 1.0) * T} q ${T * 0.4} ${-T * 0.1} ${T * 0.6} ${-T * 0.5} H${(L.gate.x + 2.0) * T} q ${T * 0.2} ${T * 0.4} ${T * 0.6} ${T * 0.5} Z`} fill="#2c3e3a" stroke="#1f2522" />
+      <rect x={(L.gate.x - 0.9) * T} y={(L.gate.y - 1.05) * T} width={1.8 * T} height="7" fill="#e8c35a" stroke="#1f2522" strokeWidth="0.6" />
+      <ellipse cx={L.pond.x * T} cy={L.pond.y * T} rx={2.3 * T} ry={1.35 * T} fill="#cdbf9c" />
+      <ellipse cx={L.pond.x * T} cy={L.pond.y * T} rx={2.1 * T} ry={1.2 * T} fill="url(#pondG)" />
+      <circle cx={(L.pond.x - 0.8) * T} cy={(L.pond.y - 0.2) * T} r="4" fill="#5f8a4a" /><circle cx={(L.pond.x + 0.6) * T} cy={(L.pond.y + 0.4) * T} r="3.5" fill="#5f8a4a" /><circle cx={(L.pond.x + 0.6) * T} cy={(L.pond.y + 0.4) * T} r="1.4" fill="#f0b8c4" />
       <rect x={L.yard.x * T} y={L.yard.y * T} width={L.yard.w * T} height={L.yard.h * T} fill="#d8c79e" stroke="#b9a678" rx="4" />
       <text x={(L.yard.x + L.yard.w / 2) * T} y={(L.yard.y + L.yard.h) * T + 12} textAnchor="middle" className="lbl">Training yard</text>
       {state.disciples.map((_, i) => {
@@ -361,7 +452,7 @@ export function WorldView({ state, progress, selected, onSelect }: { state: Game
         if (k === 'dorms') {
           return <g key={k}>{Array.from({ length: Math.max(1, lvl) }, (_, i) => <Roof key={i} r={{ x: r.x, y: r.y + i * 3, w: r.w, h: 2.4 }} color={ROOF.dorms} label={i === lvl - 1 ? 'Dormitories' : ''} level={0} />)}</g>;
         }
-        return <Roof key={k} r={r} color={ROOF[k]} label={BUILDINGS[k].label} level={lvl} />;
+        return <Roof key={k} r={r} color={ROOF[k]} label={BUILDINGS[k].label} level={lvl} tiers={k === 'hall' && lvl >= 2 ? 2 : 1} />;
       })}
       {cons && b[cons.building] > 0 && (
         <text x={(P[cons.building].x + P[cons.building].w / 2) * T} y={P[cons.building].y * T - 4} textAnchor="middle" className="lbl">🏗️ {Math.round((1 - cons.daysLeft / cons.total) * 100)}%</text>
@@ -390,7 +481,7 @@ export function WorldView({ state, progress, selected, onSelect }: { state: Game
           <Figure {...pl} x={pl.p} day={state.day} selected={selected === pl.d.id} />
         </g>
       ))}
-      <rect width={W * T} height={H * T} fill="#0d1330" opacity={night ? 0.22 : 0} pointerEvents="none" style={{ transition: 'opacity 1s' }} />
+      <rect width={W * T} height={H * T} fill={tint.color} opacity={tint.opacity} pointerEvents="none" style={{ transition: 'opacity 1.2s, fill 1.2s' }} />
       <text x={T} y={(H - 0.6) * T} className="lbl">{night ? '🌙 Night: everyone cultivates' : f < 0.25 ? '🌅 Morning' : f < 0.75 ? '☀️ Day: disciples at their posts' : '🌇 Evening'}</text>
     </svg>
   );
