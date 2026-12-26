@@ -330,3 +330,23 @@ button.link { background: none; border: none; padding: 0 0 0 2px; color: var(--s
 @keyframes spin { to { transform: rotate(360deg); } }
 .world .glow { animation: qiPulse 3s ease-in-out infinite; transform-origin: center; }
 .world .bolt { animation: spark 0.3s steps(2) infinite; }
+
+/* ---------- Dashboard ---------- */
+.viewTabs { display: flex; gap: 4px; flex: none; }
+.viewTabs button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.dashScroll { position: absolute; inset: 0; overflow-y: auto; background: var(--paper); padding: 14px 18px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.tile { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+.tlabel { font-size: 0.78rem; color: var(--ink-soft); }
+.tvalue { font-size: 1.5rem; font-weight: 600; margin: 2px 0; font-variant-numeric: tabular-nums; }
+.tsub { font-size: 0.75rem; color: var(--ink-soft); }
+.itemGroups { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px; }
+.itemGroup { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+.dtable { width: 100%; border-collapse: collapse; }
+.dtable th { text-align: left; font-weight: 600; color: var(--ink-soft); border-bottom: 1px solid var(--line); padding: 3px 6px; }
+.dtable td { padding: 3px 6px; border-bottom: 1px solid var(--paper-2); vertical-align: top; font-variant-numeric: tabular-nums; }
+.dtable.wide { background: var(--card); border: 1px solid var(--line); }
+.dashCols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.pips i { display: inline-block; width: 9px; height: 9px; margin-right: 2px; border: 1px solid var(--jade); border-radius: 2px; }
+.pips i.on { background: var(--jade); }
+.bad { color: var(--bad); }
