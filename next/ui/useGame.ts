@@ -1,6 +1,7 @@
 // Owns the live game: clock, autosave, offline catch-up. The simulation itself is in src/sim.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { openStore, type SaveStore } from './storage';
+import { describe, type Result } from './feedback';
 import {
   advanceDays, applyOffline, dateLabel, MS_PER_DAY, newGame, parseSave, serialize, STORAGE_KEY,
   type ActionResult, type GameState, type OfflineReport, type Speed,
@@ -49,6 +50,8 @@ export function useGame(initial: Boot) {
     initial.loadError ? `Your save could not be loaded (${initial.loadError}). A backup copy was kept; a new game has started.` : null,
   );
   const [dayProgress, setDayProgress] = useState(0);
+  const [result, setResult] = useState<Result | null>(null);
+  const resultId = useRef(0);
 
   const stateRef = useRef(state);
   const speedRef = useRef(speed);
@@ -108,15 +111,20 @@ export function useGame(initial: Boot) {
 
   /** Apply a player action. Shows the error instead if it fails. */
   const run = useCallback((fn: (s: GameState) => ActionResult): boolean => {
-    const r = fn(stateRef.current);
+    const before = stateRef.current;
+    const r = fn(before);
     if (!r.ok) {
-      setNotice(r.error);
+      // Shown in the result card, which sits where the player is looking (the notice bar is far up on a phone).
+      setResult({ id: ++resultId.current, ok: false, title: "Can't do that", lines: [r.error] });
       return false;
     }
+    setResult({ id: ++resultId.current, ok: true, ...describe(before, r.state) });
     stateRef.current = r.state;
     setState(r.state);
     return true;
   }, []);
+
+  const dismissResult = useCallback(() => setResult(null), []);
 
   const exportSave = useCallback(async () => {
     const text = serialize(stateRef.current, speedRef.current);
@@ -148,6 +156,6 @@ export function useGame(initial: Boot) {
 
   return {
     state, speed, setSpeed, run, report, dismissReport: () => setReport(null),
-    notice, dismissNotice: () => setNotice(null), dayProgress, exportSave, importSave, restart, storeLabel: store.label,
+    notice, dismissNotice: () => setNotice(null), result, dismissResult, dayProgress, exportSave, importSave, restart, storeLabel: store.label,
   };
 }

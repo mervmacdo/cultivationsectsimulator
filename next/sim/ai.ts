@@ -136,9 +136,11 @@ function work(s: GameState, d: Disciple): void {
       const herbs = Math.floor(d.craft);
       d.craft -= herbs;
       addItem(s, 'herb', herbs);
+      credit(d, 'herb', herbs);
       if (herbs) d.fx!.push(`+${herbs} 🌿`);
       if (chance(s, 0.015 * s.buildings.garden * speed * (sig(d, 'herbWhisper') ? 2 : 1))) {
         addItem(s, 'rareHerb');
+        credit(d, 'rareHerb', 1);
         d.fx!.push('+1 🍀');
         log(s, `${d.name} coaxes a rare spirit grass from the garden.`, 'good');
       }
@@ -160,6 +162,7 @@ function work(s: GameState, d: Disciple): void {
       if (d.craft >= 15) {
         d.craft -= 15;
         gain(s, 'low', 30);
+        credit(d, 'stones', 30);
         d.fx!.push('+30 💠');
         d.thought = 'Sold a copied scroll for 30 stones.';
       } else d.thought = 'Copying the old scriptures.';
@@ -171,18 +174,22 @@ function work(s: GameState, d: Disciple): void {
       if (!chance(s, HUNT.chance * speed * (1 + (affinity(d, ground.element) - 1) * 0.5) * (1 + bane))) return;
       readyFor(s, d, 'fight');
       if (huntClash(s, d, ground)) return;
-      if (chance(s, DROP_CHANCE)) shareTreasures(s, [d], [ground.drop]);
+      if (chance(s, DROP_CHANCE)) {
+        shareTreasures(s, [d], [ground.drop]);
+        credit(d, ground.drop, 1);
+      }
       const big = realmIndex(d.realm) >= 1;
       const bounty = 1 + sig(d, 'huntBounty') / 100;
       const low = Math.round(randInt(s, HUNT.stones[0], HUNT.stones[1]) * (1 + d.layer / 5) * ground.reward * bounty);
       if ((big || ground.reward >= 4) && chance(s, 0.3 * ground.reward / 2)) foundStones(s, [d], 'mid', 1);
-      foundStones(s, [d], 'low', low);
+      credit(d, 'stones', foundStones(s, [d], 'low', low));
       d.contribution += 2;
       d.fought = true;
       d.fx!.push(`+${low} 💠`);
       const core = chance(s, Math.min(0.8, HUNT.core * ground.reward * bounty));
       if (core) {
         shareTreasures(s, [d], ['demonCore']);
+        credit(d, 'demonCore', 1);
         d.fx!.push('+1 🔮');
       }
       // Deep grounds hide old treasures.
@@ -201,6 +208,7 @@ function work(s: GameState, d: Disciple): void {
       const next = s.calendar.filter((c) => c.kind === 'realm' && c.intel < 2 && c.announce <= s.day).sort((a, b) => a.opens - b.opens)[0];
       if (next && chance(s, 0.06 * speed)) {
         next.intel++;
+        credit(d, 'intel', 1);
         log(s, `${d.name} brings back intel on an upcoming secret realm.`, 'info');
       }
       d.thought = next ? 'Scouting the realm entrance.' : 'Watching the passes.';
@@ -247,6 +255,7 @@ function craftToward(s: GameState, d: Disciple, kind: 'recipe' | 'plan' | 'patte
   }
   const twin = chance(s, sig(d, 'doubleCraft') / 100);
   addItem(s, r.makes!, twin ? 2 : 1);
+  credit(d, r.makes!, twin ? 2 : 1);
   d.fx!.push(`+${twin ? 2 : 1} ${ITEMS[r.makes!].icon}`);
   const big = ITEMS[r.makes!].value >= 300;
   log(s, `${d.name} ${kind === 'recipe' ? 'brews' : kind === 'plan' ? 'forges' : 'writes'} a ${ITEMS[r.makes!].label}.`, big ? 'good' : 'info');
@@ -259,6 +268,13 @@ function buyFromHall(s: GameState, d: Disciple, item: string, want: () => boolea
   takeItem(s, item);
   apply();
   return true;
+}
+
+/** Tallies what their current order has produced, so the player can see it pay off. */
+function credit(d: Disciple, key: string, n: number): void {
+  if (!n) return;
+  d.made ??= {};
+  d.made[key] = (d.made[key] ?? 0) + n;
 }
 
 function useOwnPill(d: Disciple, id: string): boolean {

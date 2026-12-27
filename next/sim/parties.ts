@@ -6,7 +6,7 @@ import { foundStones, shareTreasures } from './spoils';
 import { breakBottleneck, tryBreak } from './bottleneck';
 import { isActive, readyFor } from './techniques';
 import { gain, pay } from './stones';
-import { addItem, injure, log, takeItem } from './state';
+import { addItem, injure, log, pushNews, takeItem } from './state';
 import { sig } from './persona';
 import { progressAmbition } from './ai';
 import type { Disciple, GameState, Party } from './types';
@@ -97,6 +97,7 @@ function fight(s: GameState, p: Party, members: Disciple[], offline: boolean): v
   }
   if (o.loot >= 1) s.renown += realm ? 10 : 2;
   log(s, `${o.label} at ${label}: ${members.map((d) => d.name).join(', ')}. ${found.length ? `Brought back ${found.join(', ')}.` : 'Nothing gained.'}`, o.loot >= 1 ? (realm ? 'big' : 'good') : 'bad');
+  pushNews(s, o.loot >= 1 ? '🎉' : '🩸', `${o.label} at ${label}: ${members.map((d) => d.name).join(', ')} come home. ${found.length ? `Brought back ${found.join(', ')}.` : 'Nothing gained.'}`);
 
   for (const d of members) {
     if (p.target === 'wander') {

@@ -138,6 +138,11 @@ export function throwThunder(s: GameState): number {
   return n * THUNDER.defence;
 }
 
+/** A result worth a pop-up wherever the player is looking. */
+export function pushNews(s: GameState, icon: string, text: string): void {
+  s.news = [...(s.news ?? []), { id: newId(s, 'n'), day: s.day, icon, text }].slice(-10);
+}
+
 export function addItem(s: GameState, id: string, qty = 1): void {
   s.items[id] = (s.items[id] ?? 0) + qty;
 }

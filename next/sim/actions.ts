@@ -48,7 +48,13 @@ export function setPost(state: GameState, id: string, post: PostId): ActionResul
     if (!d) return 'No such disciple.';
     const info = POSTS[post];
     if (info.minRealm && realmIndex(d.realm) < realmIndex(info.minRealm)) return `${info.label} needs Foundation Establishment or higher.`;
-    if (d.post !== post) d.craft = 0;
+    if (d.post !== post) {
+      d.craft = 0;
+      d.postDay = s.day;
+      d.made = {};
+      d.fx = [`→ ${info.icon} ${info.label}`];
+      log(s, `${d.name} takes up a new order: ${info.label}.`, 'info');
+    }
     d.post = post;
   });
 }

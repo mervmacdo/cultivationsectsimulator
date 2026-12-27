@@ -13,16 +13,19 @@ import { fallSect } from './fall';
 import { tryBreak } from './bottleneck';
 import { sig } from './persona';
 import { gain, pay } from './stones';
-import { addItem, injure, log, makeDisciple, newId, ruinBuilding, throwThunder } from './state';
+import { addItem, injure, log, makeDisciple, newId, pushNews, ruinBuilding, throwThunder } from './state';
 import type { GameState } from './types';
 
 export function worldDay(s: GameState, offline: boolean): void {
   // Construction
   if (s.construction && --s.construction.daysLeft <= 0) {
     const b = s.construction.building;
+    const def = defence(s);
     s.buildings[b]++;
     s.renown += 5 * s.buildings[b];
+    const gain = Math.round(defence(s) - def);
     log(s, `${BUILDINGS[b].label} reaches level ${s.buildings[b]}.`, 'good');
+    pushNews(s, BUILDINGS[b].icon, `${BUILDINGS[b].label} reaches level ${s.buildings[b]}. ${BUILDINGS[b].text}${gain > 0 ? ` Defence ${Math.round(def)} → ${Math.round(def + gain)}.` : ''} +${5 * s.buildings[b]} renown.`);
     s.construction = null;
   }
 

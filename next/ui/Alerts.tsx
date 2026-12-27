@@ -1,9 +1,9 @@
 // Pop-up alerts in the top-right corner, visible whatever panel is open. They fire once per thing:
 // a new event to decide, a tribulation to prepare, a realm/auction/tournament announced or about to open.
 import { useEffect, useRef, useState } from 'react';
-import { SECRET_REALMS, eventView, rankOf, stonesValue, upkeep, type GameState } from '../sim';
+import { ITEMS, POSTS, SECRET_REALMS, eventView, rankOf, stonesValue, upkeep, type GameState } from '../sim';
 
-export type AlertTarget = 'event' | 'calendar' | 'disciple';
+export type AlertTarget = 'event' | 'calendar' | 'disciple' | 'news';
 export interface Alert { key: string; icon: string; text: string; target: AlertTarget; ref?: string; urgent: boolean; at: number }
 
 const SOON = 6;
@@ -45,6 +45,15 @@ function candidates(s: GameState): Omit<Alert, 'at'>[] {
     if (d.realm !== 'qi' && d.signature && d.signature.value === undefined) out.push({ key: `resig-${d.id}`, icon: '✴️', text: `${d.name} can choose their signature path again, from paths of their own.`, target: 'disciple', ref: d.id, urgent: false });
     if (d.realm !== 'qi' && !d.signature) out.push({ key: `sig-${d.id}`, icon: '✴️', text: `${d.name} can now form a signature skill.`, target: 'disciple', ref: d.id, urgent: false });
   }
+  // Results: a building finished, a party home.
+  for (const n of s.news ?? []) if (n.day >= s.day - 3) out.push({ key: `news-${n.id}`, icon: n.icon, text: n.text, target: 'news', urgent: false });
+  // A week after an order is given, report what it has produced, so the choice visibly pays off (or doesn't).
+  for (const d of s.disciples) {
+    if (d.postDay === undefined || d.partyId || s.day - d.postDay < 7 || s.day - d.postDay > 9) continue;
+    const made = Object.entries(d.made ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${Math.round(n)} ${k === 'stones' ? 'stones' : k === 'intel' ? 'realm reports' : ITEMS[k]?.label ?? k}`);
+    const p = POSTS[d.post];
+    out.push({ key: `order-${d.id}-${d.postDay}`, icon: p.icon, text: `${d.name}, a week as ${p.label}: ${made.length ? made.join(', ') : 'nothing to show yet'}.`, target: 'disciple', ref: d.id, urgent: false });
+  }
   return out;
 }
 
@@ -84,7 +93,7 @@ export function Toasts({ alerts, onOpen, onDismiss }: { alerts: Alert[]; onOpen:
         <div key={a.key} className={`toast ${a.urgent ? 'urgent' : ''}`}>
           <span className="ticon">{a.icon}</span>
           <span className="ttext">{a.text}</span>
-          <button className="primary small" onClick={() => { onOpen(a); onDismiss(a.key); }}>{a.target === 'calendar' ? 'Open calendar' : a.target === 'disciple' ? 'See them' : 'Decide'}</button>
+          {a.target !== 'news' && <button className="primary small" onClick={() => { onOpen(a); onDismiss(a.key); }}>{a.target === 'calendar' ? 'Open calendar' : a.target === 'disciple' ? 'See them' : 'Decide'}</button>}
           <button className="link" aria-label="Dismiss" onClick={() => onDismiss(a.key)}>✕</button>
         </div>
       ))}

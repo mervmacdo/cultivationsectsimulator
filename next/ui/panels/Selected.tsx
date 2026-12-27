@@ -2,7 +2,7 @@
 // An order is a standing order: they repeat it every day until you change it.
 import { useState } from 'react';
 import {
-  BACKGROUNDS, ELEMENTS, ITEMS, POSTS, TALENTS, TECH_LEVEL, TITHE, TRAITS, castTechnique, isActive, maxSpirit, realmLabel, techCost, techDays, techIds, techInfo, techLevel, techName, signatureText, affinityText, aptitude, dismiss, formSignature, power, realmIndex, setPost, signatureOptions,
+  BACKGROUNDS, ELEMENTS, ITEMS, POSTS, TALENTS, TECH_LEVEL, TITHE, TRAITS, castTechnique, isActive, maxSpirit, realmLabel, techCost, techDays, techIds, techInfo, techLevel, techName, signatureText, affinityText, aptitude, dismiss, formSignature, power, realmIndex, setPost, signatureOptions, postForecast,
   type Disciple, type PostId, type SignatureKind,
 } from '../../sim';
 import { ROBE } from '../art/World';
@@ -40,6 +40,20 @@ export function SelectedPanel({ state, run, id, onSelect }: PanelProps & { id: s
   );
 }
 
+/** What their current order has produced so far: the payoff of the player's choice, in numbers. */
+function SinceOrder({ d, day }: { d: Disciple; day: number }) {
+  if (d.postDay === undefined) return null;
+  const days = day - d.postDay;
+  const made = Object.entries(d.made ?? {}).filter(([, n]) => n > 0);
+  const name = (k: string) => (k === 'stones' ? 'stones' : k === 'intel' ? 'realm reports' : ITEMS[k]?.label ?? k);
+  return (
+    <div className="small sinceOrder">
+      <b>{POSTS[d.post].icon} {POSTS[d.post].label}, {days} day{days === 1 ? '' : 's'} so far:</b>{' '}
+      {made.length ? made.map(([k, n]) => `${Math.round(n * 10) / 10} ${name(k)}`).join(', ') : days < 2 ? 'starts work tomorrow.' : 'nothing produced yet.'}
+    </div>
+  );
+}
+
 function Detail({ d, state, run }: PanelProps & { d: Disciple }) {
   const [confirm, setConfirm] = useState(false);
   const away = !!d.partyId;
@@ -65,6 +79,7 @@ function Detail({ d, state, run }: PanelProps & { d: Disciple }) {
       <SignatureBox d={d} state={state} run={run} />
       <Techniques d={d} state={state} run={run} />
       <Belongings d={d} />
+      <SinceOrder d={d} day={state.day} />
       <h3>Standing order</h3>
       <p className="muted small">
         {away ? 'Away from the sect. Orders can change once they return.' : 'They repeat this every day until you change it, and cultivate morning and night. The % is how much better than average they work there, from talent, upbringing and root.'}
@@ -74,12 +89,13 @@ function Detail({ d, state, run }: PanelProps & { d: Disciple }) {
           const info = POSTS[p];
           const low = info.minRealm && realmIndex(d.realm) < realmIndex(info.minRealm);
           const nob = info.needs && state.buildings[info.needs] < 1;
+          const fc = !away && !low && !nob ? postForecast(state, d, p) : null;
           return (
             <button
               key={p}
               className={`order ${d.post === p ? 'on' : ''}`}
               disabled={away || !!low}
-              title={info.text}
+              title={fc?.long ?? info.text}
               onClick={() => run((s) => setPost(s, d.id, p))}
             >
               <span className="oicon">{info.icon}</span>
@@ -87,11 +103,12 @@ function Detail({ d, state, run }: PanelProps & { d: Disciple }) {
               <Apt v={aptitude(d, p)} />
               {nob && <span className="why">needs building</span>}
               {low && <span className="why">Foundation+</span>}
+              {fc && <span className="fc">{fc.short}</span>}
             </button>
           );
         })}
       </div>
-      <p className="small orderText">{POSTS[d.post].icon} {POSTS[d.post].text}</p>
+      <p className="small orderText">{POSTS[d.post].icon} {POSTS[d.post].text} <b>Expect:</b> {postForecast(state, d, d.post).long}</p>
       <button className="danger small" onClick={() => (confirm ? run((s) => dismiss(s, d.id)) : setConfirm(true))} onBlur={() => setConfirm(false)}>
         {confirm ? 'Click again to dismiss' : 'Dismiss from the sect'}
       </button>

@@ -15,3 +15,5 @@ export { affinity, affinityText, aptitude, learnSpeed, rootName, rootPurity, sig
 export type { SignatureOption } from './persona';
 export { maxSpirit, techIds, techInfo, techName, techCost, techDays, techLevel, isActive } from './techniques';
 export { desire } from './spoils';
+export { postForecast } from './forecast';
+export type { Forecast } from './forecast';

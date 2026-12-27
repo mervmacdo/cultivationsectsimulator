@@ -6,6 +6,7 @@ import { SelectedPanel } from './panels/Selected';
 import { Dashboard } from './panels/Dashboard';
 import { MapView } from './art/RegionMap';
 import { Toasts, useAlerts, type Alert } from './Alerts';
+import { ResultCard } from './ResultCard';
 import { DisciplesPanel } from './panels/Disciples';
 import { CalendarPanel } from './panels/Calendar';
 import { StoresPanel } from './panels/Stores';
@@ -57,6 +58,24 @@ function Game({ initial }: { initial: Boot }) {
     // On a phone the side panel sits below the view: bring it up so the orders are in reach.
     if (window.matchMedia('(max-width: 820px)').matches) setTimeout(() => document.querySelector('.side')?.scrollIntoView({ behavior: 'smooth' }), 50);
   };
+  /** "Watch": bring the sect view up and centre it on the disciple, so the order can be seen happening. */
+  const watch = (id: string) => {
+    setView('sect');
+    setFit(false);
+    setSelected(id);
+    setTab('disciple');
+    setTimeout(() => {
+      document.querySelector('.stage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      // Centre the swipeable view on them (on a phone the sect is wider than the screen).
+      const wrap = document.querySelector('.viewWrap');
+      const ring = document.querySelector('.world .selRing');
+      if (wrap && ring) {
+        const w = wrap.getBoundingClientRect();
+        const r = ring.getBoundingClientRect();
+        wrap.scrollTo({ left: wrap.scrollLeft + r.left + r.width / 2 - w.left - w.width / 2, top: wrap.scrollTop + r.top + r.height / 2 - w.top - w.height / 2, behavior: 'smooth' });
+      }
+    }, 60);
+  };
   const [renaming, setRenaming] = useState<string | null>(null);
   const [confirmNew, setConfirmNew] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -64,7 +83,7 @@ function Game({ initial }: { initial: Boot }) {
   const upcoming = state.calendar.filter((c) => c.kind === 'realm' && state.day >= c.announce && state.day < c.opens).length;
 
   return (
-    <div className="app desktop">
+    <div className={`app desktop ${game.result ? 'hasResult' : ''}`}>
       <header className="top">
         <div className="title">
           <span className="seal">宗</span>
@@ -158,6 +177,7 @@ function Game({ initial }: { initial: Boot }) {
         </aside>
       </div>
       <TribulationScene state={state} run={run} />
+      <ResultCard result={game.result} onWatch={watch} onClose={game.dismissResult} />
       <Toasts alerts={alerts} onOpen={openAlert} onDismiss={dismiss} />
       {game.report && <OfflineModal report={game.report} onClose={game.dismissReport} />}
     </div>

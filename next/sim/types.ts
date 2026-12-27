@@ -98,6 +98,9 @@ export interface Disciple {
   mastery: number; // 0-50 from practice
   /** 0-50: skill at their craft (alchemy, forging, talismans, scrolls), from brewing and forging. */
   craftSkill?: number;
+  /** Day their current order was given, and what it has produced since (item id or 'stones' -> count). */
+  postDay?: number;
+  made?: Record<string, number>;
   /** Cultivation has stalled at a layer (minor) or a realm's peak (major) until something breaks it. */
   bottleneck?: { kind: 'minor' | 'major'; since: number } | null;
   /** The last layer checked for a bottleneck, so each layer is checked once. */
@@ -274,6 +277,8 @@ export interface GameState {
   debt?: number;
   /** Tribute you agreed to pay a stronger sect: stones each month. */
   tribute?: { rival: string; months: number; amount: number };
+  /** Results worth a pop-up: a building finished, a party home. Newest last, kept short. */
+  news?: { id: string; day: number; icon: string; text: string }[];
   /** After a fall, raiders leave the ruins alone until this day. */
   truceUntil?: number;
   /** Times the sect has fallen and been rebuilt. */
