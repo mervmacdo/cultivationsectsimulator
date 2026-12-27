@@ -1,7 +1,7 @@
 // The sect at a glance: treasury, everything in the storehouse and in disciples' hands,
 // the roster, buildings, production and rivals. Read-only; actions live in the side panel.
 import {
-  BACKGROUNDS, BUILDINGS, ELEMENTS, ITEMS, POSTS, rootName, RANK_LABEL, REALMS, capacity, defence, power, rankOf, realmLabel, stonesValue,
+  BACKGROUNDS, BUILDINGS, ELEMENTS, ITEMS, POSTS, rootName, RANK_LABEL, REALMS, capacity, defence, power, rankOf, realmLabel, stonesValue, tideStrength, upkeep, HOSTILE, RAID_FORCE,
   type BuildingId, type GameState, type ItemKind,
 } from '../../sim';
 import { Mood } from '../common';
@@ -14,6 +14,7 @@ const KINDS: { kind: ItemKind; label: string }[] = [
   { kind: 'skill', label: 'Skills' },
   { kind: 'recipe', label: 'Alchemy recipes' },
   { kind: 'plan', label: 'Refining plans' },
+  { kind: 'treasure', label: 'Sect treasures' },
 ];
 const n = (x: number) => Math.round(x).toLocaleString();
 
@@ -36,8 +37,20 @@ export function Dashboard({ state }: { state: GameState }) {
   const injured = s.disciples.filter((d) => d.injuryDays > 0).length;
   const targets = { ...s.policies.pillTargets, ...s.policies.forgeTargets };
 
+  const monthly = upkeep(s) + stipend;
+  const tide = s.calendar.find((c) => c.kind === 'tide');
+  const threat = Math.max(0, ...s.rivals.filter((r) => r.relation <= HOSTILE).map((r) => r.strength * RAID_FORCE));
+  const def = defence(s);
+
   return (
     <div className="dash">
+      <div className={`threats ${stones < monthly || def < threat || (s.debt ?? 0) > 0 ? 'danger' : ''}`}>
+        <h3>Survival</h3>
+        <div className="small">💠 Monthly costs: {n(upkeep(s))} upkeep + {n(stipend)} stipends = <strong>{n(monthly)}</strong>; treasury {n(stones)} ({stones >= monthly ? `${Math.floor(stones / Math.max(1, monthly))} months` : <span className="bad">not enough for next month</span>}).{(s.debt ?? 0) > 0 && <span className="bad"> Upkeep unpaid {s.debt} month(s): buildings fall into ruin after 2.</span>}</div>
+        <div className="small">⚔️ Strongest hostile raid: about {n(threat)} vs your defence {n(def)} {threat > def ? <span className="bad">(you would lose)</span> : threat ? <span className="good">(you would hold)</span> : '(no hostile sects)'}</div>
+        {tide && <div className="small">🐺 Next demon beast tide: {s.day >= tide.announce ? `about ${n(tideStrength(s, tide.opens))} strong in ${tide.opens - s.day} days` : `expected in about ${tide.opens - s.day} days, stronger every year`} {s.day >= tide.announce && (tideStrength(s, tide.opens) > def ? <span className="bad">(you would be overrun)</span> : <span className="good">(you would hold)</span>)}</div>}
+        {(s.drought ?? 0) > s.day && <div className="small bad">🏜️ Qi drought: cultivation slowed for {s.drought! - s.day} more days.</div>}
+      </div>
       <div className="tiles">
         <Tile icon="💠" label="Spirit stones" value={n(stones)} sub={`${s.stones.low} low · ${s.stones.mid} mid · ${s.stones.high} high`} />
         <Tile icon="📦" label="Storehouse value" value={n(storeValue)} sub={`${stored.length} kinds of item`} />
@@ -46,7 +59,7 @@ export function Dashboard({ state }: { state: GameState }) {
         <Tile icon="🧘" label="Disciples" value={`${s.disciples.length} / ${capacity(s)}`} sub={byRealm.filter(([, c]) => c).map(([l, c]) => `${c} ${l}`).join(' · ')} />
         <Tile icon="📜" label="Renown" value={n(s.renown)} sub={`Main Hall level ${s.buildings.hall}`} />
         <Tile icon="🛡️" label="Defence at home" value={n(defence(s))} sub={strongest ? `strongest: ${strongest.name} ⚔️${n(power(s, strongest))}` : ''} />
-        <Tile icon="📅" label="Monthly stipends" value={n(stipend)} sub={`disciples hold ${n(purses)} in purses`} />
+        <Tile icon="📅" label="Monthly costs" value={n(monthly)} sub={`${n(upkeep(s))} upkeep + ${n(stipend)} stipends · purses ${n(purses)}`} />
         <Tile icon="🗺️" label="Away / injured" value={`${away} / ${injured}`} sub={`${s.parties.length} parties out`} />
       </div>
 

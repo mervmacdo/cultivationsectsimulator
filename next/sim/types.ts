@@ -44,7 +44,7 @@ export type BuildingId =
   | 'talismanRoom'
   | 'wall';
 export type Grade = 'low' | 'mid' | 'high';
-export type ItemKind = 'pill' | 'artifact' | 'method' | 'skill' | 'recipe' | 'plan' | 'material';
+export type ItemKind = 'pill' | 'artifact' | 'method' | 'skill' | 'recipe' | 'plan' | 'material' | 'treasure';
 export type Activity = 'cultivating' | 'working' | 'resting' | 'away' | 'tribulation' | 'idle';
 
 export interface Stones {
@@ -152,6 +152,8 @@ export interface Rival {
   strength: number;
   growth: number;
   relation: number; // -100..100
+  /** What relations drift back to. */
+  nature?: number;
 }
 
 export interface CalendarEntry {
@@ -253,4 +255,8 @@ export interface GameState {
   /** Secret realms already done once (one-off realms don't come back). */
   doneRealms: string[];
   log: LogEntry[];
+  /** Months in a row the treasury could not pay upkeep. */
+  debt?: number;
+  /** Day a qi drought ends. */
+  drought?: number;
 }

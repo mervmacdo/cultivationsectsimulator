@@ -1,5 +1,5 @@
 // Saves: versioned JSON with migrations, plus offline catch-up.
-import { MS_PER_DAY, OFFLINE_CAP_HOURS, OFFLINE_SPEED, SAVE_VERSION } from './data';
+import { MS_PER_DAY, OFFLINE_CAP_HOURS, OFFLINE_SPEED, RIVALS, SAVE_VERSION } from './data';
 import { advanceDays } from './tick';
 import { backfillPersona } from './persona';
 import { maxSpirit } from './techniques';
@@ -29,6 +29,18 @@ export const MIGRATIONS: Record<number, Migration> = {
       d.share = 0;
     }
     return { ...save, version: 3 };
+  },
+  // v4: the sect must survive. Upkeep, beast tides and disasters; rivals remember their nature.
+  3: (save) => {
+    for (const r of save.state.rivals) {
+      const base = RIVALS.find((x) => x.id === r.id);
+      r.nature ??= base?.nature ?? 0;
+      if (base) r.growth = base.growth;
+    }
+    save.state.debt ??= 0;
+    // An old bug could turn a missing item count into NaN, which broke tribulations.
+    for (const [k, v] of Object.entries(save.state.items)) if (typeof v !== 'number' || Number.isNaN(v)) save.state.items[k] = 0;
+    return { ...save, version: 4 };
   },
 };
 

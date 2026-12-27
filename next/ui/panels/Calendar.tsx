@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  ITEMS, OUTCOMES, POSTS, REALMS, SECRET_REALMS, dateLabel, isAvailable, partyPower, power, realmIndex, sendToJob,
+  ITEMS, OUTCOMES, defence, tideStrength, POSTS, REALMS, SECRET_REALMS, dateLabel, isAvailable, partyPower, power, realmIndex, sendToJob,
   sendToRealm, setBid, type Disciple, type GameState,
 } from '../../sim';
 import { type PanelProps } from '../common';
@@ -114,6 +114,7 @@ export function CalendarPanel({ state, run }: PanelProps) {
         <p>Likely outcome for a power-100 party on a danger-80 job: {likely(100 / 80)}.</p>
       </details>
 
+      <TideCard state={state} />
       <h3>Auction</h3>
       {auction && state.day >= auction.announce && state.auction.length ? (
         <div>
@@ -140,5 +141,25 @@ export function CalendarPanel({ state, run }: PanelProps) {
       <h3>Tournament</h3>
       <p className="muted small">{tourney ? `The Heavenly Sword Sect tournament: ${dateLabel(tourney.opens)}. Your three strongest at home compete.` : ''}</p>
     </div>
+  );
+}
+
+function TideCard({ state }: { state: PanelProps['state'] }) {
+  const c = state.calendar.find((x) => x.kind === 'tide');
+  if (!c) return null;
+  const known = state.day >= c.announce;
+  const def = defence(state);
+  const horde = tideStrength(state, c.opens);
+  return (
+    <>
+      <h3>Demon beast tide</h3>
+      <div className={`card ${known && horde > def ? 'danger' : ''}`}>
+        <p className="small">
+          {known
+            ? `A horde about ${Math.round(horde)} strong arrives in ${c.opens - state.day} days. Your defence at home: ${Math.round(def)}. Call parties home, set guardians and gate guards, and build walls. Losing ruins buildings and can kill disciples; winning brings demon cores and sometimes a sect treasure.`
+            : `Beasts gather in the wilds. Scouts expect the next tide around ${dateLabel(c.opens)}. Each one is stronger than the last.`}
+        </p>
+      </div>
+    </>
   );
 }

@@ -1,7 +1,7 @@
 // Pop-up alerts in the top-right corner, visible whatever panel is open. They fire once per thing:
 // a new event to decide, a tribulation to prepare, a realm/auction/tournament announced or about to open.
 import { useEffect, useRef, useState } from 'react';
-import { SECRET_REALMS, eventView, type GameState } from '../sim';
+import { SECRET_REALMS, eventView, rankOf, stonesValue, upkeep, type GameState } from '../sim';
 
 export type AlertTarget = 'event' | 'calendar' | 'disciple';
 export interface Alert { key: string; icon: string; text: string; target: AlertTarget; ref?: string; urgent: boolean; at: number }
@@ -13,7 +13,7 @@ function calLabel(ref: string, kind: string): string {
   if (kind === 'realm') return SECRET_REALMS[ref]?.label ?? 'A secret realm';
   if (kind === 'auction') return 'The Jade Lake auction';
   if (kind === 'tournament') return 'The regional tournament';
-  return 'A spirit tide';
+  return 'A demon beast tide';
 }
 
 /** Everything that deserves an alert right now, keyed so each fires only once. */
@@ -37,6 +37,9 @@ function candidates(s: GameState): Omit<Alert, 'at'>[] {
       out.push({ key: `cal-s-${c.id}`, icon: '⏳', text: `${name} opens in ${c.opens - s.day} days.${tail}`, target: 'calendar', urgent: c.kind === 'realm' });
     }
   }
+  // Money trouble: warn in the last days of the month if next month's costs can't be met.
+  const monthly = upkeep(s) + s.disciples.reduce((t, d) => t + s.policies.stipend[rankOf(d)], 0);
+  if (s.day % 30 >= 25 && stonesValue(s) < monthly) out.push({ key: `broke-${Math.floor(s.day / 30)}`, icon: '💸', text: `The treasury can't cover next month's costs (${monthly}). Unpaid upkeep ruins buildings.`, target: 'calendar', urgent: true });
   for (const d of s.disciples) {
     if (d.realm !== 'qi' && d.signature && d.signature.value === undefined) out.push({ key: `resig-${d.id}`, icon: '✴️', text: `${d.name} can choose their signature path again, from paths of their own.`, target: 'disciple', ref: d.id, urgent: false });
     if (d.realm !== 'qi' && !d.signature) out.push({ key: `sig-${d.id}`, icon: '✴️', text: `${d.name} can now form a signature skill.`, target: 'disciple', ref: d.id, urgent: false });

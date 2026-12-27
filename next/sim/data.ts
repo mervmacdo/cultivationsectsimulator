@@ -2,7 +2,7 @@
 import type { BackgroundId, BuildingId, Element, SignatureKind, Grade, ItemKind, PostId, Rank, RealmId, Root, Talent, Trait } from './types';
 
 export const GAME_TITLE = 'Sect Patriarch';
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const STORAGE_KEY = 'sect-patriarch-next';
 export const DAYS_PER_MONTH = 30;
 export const DAYS_PER_YEAR = 360;
@@ -12,13 +12,13 @@ export const PERMADEATH = true;
 
 // ---- Cultivation ----
 export const REALMS: Record<RealmId, { label: string; qiMult: number; power: (layer: number) => number; qiFor: (layer: number) => number; lifespan: number }> = {
-  qi: { label: 'Qi Condensation', qiMult: 1, power: (l) => 10 * l, qiFor: (l) => Math.round(60 * l ** 1.5), lifespan: 100 },
-  foundation: { label: 'Foundation Establishment', qiMult: 3, power: (l) => 120 + 40 * l, qiFor: (l) => Math.round(900 * l ** 1.5), lifespan: 200 },
-  core: { label: 'Core Formation', qiMult: 9, power: (l) => 600 + 150 * l, qiFor: (l) => Math.round(12000 * l ** 1.5), lifespan: 500 },
+  qi: { label: 'Qi Condensation', qiMult: 1, power: (l) => 10 * l, qiFor: (l) => Math.round(90 * l ** 1.5), lifespan: 100 },
+  foundation: { label: 'Foundation Establishment', qiMult: 3, power: (l) => 120 + 40 * l, qiFor: (l) => Math.round(1800 * l ** 1.5), lifespan: 200 },
+  core: { label: 'Core Formation', qiMult: 9, power: (l) => 600 + 150 * l, qiFor: (l) => Math.round(24000 * l ** 1.5), lifespan: 500 },
 };
 export const NEXT_REALM: Record<RealmId, RealmId | null> = { qi: 'foundation', foundation: 'core', core: null };
 export const BASE_QI = 10;
-export const ROOT_MULT: Record<Root, number> = { mortal: 0.5, common: 1, good: 1.6, heavenly: 2.8 };
+export const ROOT_MULT: Record<Root, number> = { mortal: 0.5, common: 1, good: 1.4, heavenly: 2.2 };
 export const ROOT_LABEL: Record<Root, string> = { mortal: 'Mortal', common: 'Common', good: 'Good', heavenly: 'Heavenly' };
 export const SECLUSION_QI = 1.25; // no post
 export const POST_QI = 0.85; // working a post
@@ -34,7 +34,7 @@ export const PURSE_BURN: Record<RealmId, number> = { qi: 1, foundation: 5, core:
 export const TRIBULATION = {
   prepDays: 10,
   waves: { foundation: 3, core: 6 } as Record<RealmId, number>,
-  waveDamage: { foundation: 45, core: 60 } as Record<RealmId, number>,
+  waveDamage: { foundation: 50, core: 85 } as Record<RealmId, number>,
   pill: 0.3, // share of damage the realm's pill absorbs
   protector: 0.25,
   arrayPerLevel: 0.06, // per array level, max 0.3
@@ -172,6 +172,10 @@ export const ITEMS: Record<string, ItemInfo> = {
   flyingSword: { label: 'Flying Sword Art', kind: 'skill', icon: '🗡️', value: 250, power: 20, element: 'metal', text: 'Attack technique: +20% power while it lasts.' },
   goldenBell: { label: 'Golden Bell Shield', kind: 'skill', icon: '🔔', value: 250, element: 'earth', text: 'Defence technique: half as many injuries and +25 tribulation endurance while it lasts.' },
   cloudStep: { label: 'Cloud Step', kind: 'skill', icon: '☁️', value: 250, element: 'water', text: 'Movement technique: cannot be killed on an expedition while it lasts.' },
+  // Sect treasures: always go to the sect vault, and make the whole sect stronger while kept
+  spiritVein: { label: 'Spirit Vein Fragment', kind: 'treasure', icon: '💎', value: 3000, text: 'Buried under the sect: +10% cultivation for everyone (up to 3).' },
+  formationDisk: { label: 'Ancient Formation Disk', kind: 'treasure', icon: '🧿', value: 2500, text: 'Raises a guardian formation: +60 defence (up to 3).' },
+  beastEgg: { label: 'Guardian Beast Egg', kind: 'treasure', icon: '🥚', value: 5000, text: 'Hatches into a sect guardian beast: +120 defence (one only).' },
   // Recipes and plans
   qiPillRecipe: { label: 'Recipe: Qi Gathering Pill', kind: 'recipe', icon: '📜', value: 60, makes: 'qiPill', inputs: { herb: 3 }, days: 2, text: 'Teaches alchemists the Qi Gathering Pill.' },
   healPillRecipe: { label: 'Recipe: Healing Pill', kind: 'recipe', icon: '📜', value: 60, makes: 'healPill', inputs: { herb: 2 }, days: 2, text: 'Teaches alchemists the Healing Pill.' },
@@ -210,22 +214,22 @@ export const SECRET_REALMS: Record<string, RealmDef> = {
   mistyRemnant: {
     label: 'Misty Valley Remnant', every: 360, firstDay: 60, maxRealm: 'qi', party: 5, days: 10, danger: [40, 90], element: 'water',
     text: 'A small pocket world that surfaces in the valley mist each spring. Only Qi Condensation cultivators can pass its barrier.',
-    loot: { stones: [80, 200], grade: 'low', items: ['qiPill', 'healPill', 'rareHerb', 'ironSword', 'ore', 'flyingSword'], picks: 3 },
+    loot: { stones: [80, 200], grade: 'low', items: ['qiPill', 'healPill', 'rareHerb', 'ironSword', 'ore', 'flyingSword', 'spiritVein'], picks: 3 },
   },
   swordTomb: {
     label: 'Fallen Sword Tomb', every: null, firstDay: 300, maxRealm: 'qi', party: 4, days: 14, danger: [120, 220], element: 'metal',
     text: 'The tomb of a sword immortal, opened once by an earthquake. It will seal itself forever after.',
-    loot: { stones: [200, 500], grade: 'low', items: ['jadeSword', 'flyingSword', 'azureCloud', 'jadeSwordPlan', 'foundationRecipe'], picks: 2 },
+    loot: { stones: [200, 500], grade: 'low', items: ['jadeSword', 'flyingSword', 'azureCloud', 'jadeSwordPlan', 'foundationRecipe', 'formationDisk'], picks: 2 },
   },
   crimsonPalace: {
     label: 'Crimson Flame Palace', every: 1080, firstDay: 720, maxRealm: 'foundation', party: 3, days: 20, danger: [400, 800], element: 'fire',
     text: 'A palace of a fire sect wiped out ten thousand years ago. Opens every three years. Foundation cultivators and below.',
-    loot: { stones: [5, 15], grade: 'mid', items: ['nineSuns', 'corePill', 'coreRecipe', 'demonBlade', 'goldenBell', 'cloudStep'], picks: 2 },
+    loot: { stones: [5, 15], grade: 'mid', items: ['nineSuns', 'corePill', 'coreRecipe', 'demonBlade', 'goldenBell', 'cloudStep', 'beastEgg', 'spiritVein'], picks: 2 },
   },
   lotusRealm: {
     label: 'Sunken Lotus Realm', every: null, firstDay: 540, maxRealm: 'foundation', party: 5, days: 16, danger: [250, 500], element: 'wood',
     text: 'A drowned garden realm rich in herbs, found once in a generation.',
-    loot: { stones: [300, 800], grade: 'low', items: ['rareHerb', 'rareHerb', 'foundationPill', 'foundationRecipe', 'goldenBell'], picks: 3 },
+    loot: { stones: [300, 800], grade: 'low', items: ['rareHerb', 'rareHerb', 'foundationPill', 'foundationRecipe', 'goldenBell', 'spiritVein'], picks: 3 },
   },
 };
 export const ANNOUNCE_DAYS = 25; // notice before a realm opens
@@ -245,7 +249,7 @@ export const JOBS_ON_BOARD = 4;
 // ---- Auctions and the market ----
 export const AUCTION_EVERY = 180;
 export const AUCTION_FIRST = 150;
-export const AUCTION_POOL = ['azureCloud', 'flyingSword', 'goldenBell', 'cloudStep', 'jadeSword', 'foundationRecipe', 'foundationPill', 'jadeSwordPlan', 'nineSuns'];
+export const AUCTION_POOL = ['azureCloud', 'flyingSword', 'goldenBell', 'cloudStep', 'jadeSword', 'foundationRecipe', 'foundationPill', 'jadeSwordPlan', 'nineSuns', 'spiritVein', 'formationDisk'];
 export const MARKET_POOL = ['herb', 'ore', 'rareHerb', 'qiPill', 'healPill', 'ironSword', 'talismanCharge', 'flyingSword', 'azureCloud', 'demonCore'];
 export const MARKET_SIZE = 6;
 export const ERRAND_DAYS = 6;
@@ -253,12 +257,16 @@ export const SELL_RATE = 0.6;
 
 // ---- Rivals, raids, tournaments ----
 export const RIVALS = [
-  { id: 'bloodMoon', name: 'Blood Moon Sect', color: '#8f1d22', strength: 120, growth: 0.3, relation: -30 },
-  { id: 'azureSword', name: 'Azure Sword Pavilion', color: '#3b5f8a', strength: 100, growth: 0.28, relation: 0 },
-  { id: 'hundredHerb', name: 'Hundred Herb Valley', color: '#4d7a3e', strength: 60, growth: 0.2, relation: 25 },
+  { id: 'bloodMoon', name: 'Blood Moon Sect', color: '#8f1d22', strength: 150, growth: 0.3, relation: -30, nature: -30 },
+  { id: 'azureSword', name: 'Azure Sword Pavilion', color: '#3b5f8a', strength: 120, growth: 0.25, relation: 0, nature: 0 },
+  { id: 'hundredHerb', name: 'Hundred Herb Valley', color: '#4d7a3e', strength: 70, growth: 0.15, relation: 25, nature: 25 },
 ];
 export const HOSTILE = -20;
-export const RAID_CHANCE = 1 / 160;
+export const RAID_CHANCE = 1 / 140;
+/** A raid's strength is the rival's strength times this (times 0.8-1.2). */
+export const RAID_FORCE = 0.75;
+/** Rivals much stronger than your defence start to covet your sect: relations fall each month. */
+export const COVET = { ratio: 1.5, drop: 4 };
 export const TOURNAMENT_DAY = 240; // of each year
 export const TOURNAMENT_PRIZES = [{ renown: 60, low: 300 }, { renown: 30, low: 120 }, { renown: 10, low: 40 }, { renown: 0, low: 0 }];
 
@@ -467,3 +475,19 @@ export const GREEDY_TITHE = 0.5;
 /** Low stones per contribution point when a disciple pays from their own purse. */
 export const STONES_PER_POINT = 1;
 export const BOON = { cost: 200, chance: 1 / 40, guidance: 0.3 };
+
+// ---- Survival: upkeep, beast tides, disasters, sect treasures ----
+/** Monthly cost of keeping the sect running, paid before stipends. */
+export const UPKEEP = { perDisciple: 4, perBuildingLevel: 6 };
+/** Months the treasury can't pay before buildings start to fall into ruin. */
+export const RUIN_AFTER = 2;
+/** Demon beast tides: a horde comes down from the wilds every so often, stronger each year. */
+export const TIDE = { first: 200, every: [300, 420] as [number, number], warn: 20, base: 140, perDay: 0.25 };
+/** Chance per day of a disaster (earthquake, fire, qi drought), from day 120. */
+export const DISASTER_CHANCE = 1 / 220;
+export const DROUGHT = { days: 60, qi: 0.6, ritual: 200 };
+export const TREASURE_EFFECT = {
+  spiritVein: { qi: 0.1, max: 3 },
+  formationDisk: { defence: 60, max: 3 },
+  beastEgg: { defence: 120, max: 1 },
+};

@@ -1,11 +1,11 @@
 // Moments that need the patriarch: each has options, and a cautious fallback taken if you
 // don't answer in time or are away.
-import { AUCTION_POOL, BOON, EVENT_DAYS, HOME_EVENT_CHANCE, HOSTILE, ITEMS, NEXT_REALM, REALMS, TRIBULATION } from './data';
-import { chance, pick, rand } from './rng';
+import { AUCTION_POOL, BOON, DROUGHT, EVENT_DAYS, RAID_FORCE, HOME_EVENT_CHANCE, HOSTILE, ITEMS, NEXT_REALM, REALMS, TRIBULATION } from './data';
+import { chance, pick, rand, randInt } from './rng';
 import { defence, isAvailable, qiFor } from './rules';
 import { receive } from './spoils';
 import { canAfford, pay, stonesValue } from './stones';
-import { addItem, injure, log, newId, takeItem } from './state';
+import { addItem, injure, log, newId, ruinBuilding, takeItem } from './state';
 import { readyFor } from './techniques';
 import type { GameState, PendingEvent } from './types';
 
@@ -18,11 +18,12 @@ interface EventDef {
   text: (s: GameState, e: PendingEvent) => string;
   options: (s: GameState, e: PendingEvent) => EventOption[];
   fallback: number;
-  resolve: (s: GameState, e: PendingEvent, choice: number) => void;
+  resolve: (s: GameState, e: PendingEvent, choice: number, offline?: boolean) => void;
 }
 
 const who = (s: GameState, id?: string) => s.disciples.find((d) => d.id === id);
 const rival = (s: GameState, id?: string) => s.rivals.find((r) => r.id === id);
+const quakeCost = (s: GameState) => 40 + 20 * Object.values(s.buildings).reduce((a, b) => a + b, 0);
 const tribute = (s: GameState) => Math.max(60, Math.floor(stonesValue(s) * 0.15));
 
 export const EVENTS: Record<string, EventDef> = {
@@ -96,14 +97,14 @@ export const EVENTS: Record<string, EventDef> = {
     title: (s, e) => `${rival(s, e.ref)?.name ?? 'Raiders'} march on the sect`,
     text: (s, e) => {
       const r = rival(s, e.ref);
-      return `About ${Math.round((r?.strength ?? 0) * 0.5)} strong. Your defence at home: ${Math.round(defence(s))}. They will turn back for ${tribute(s)} stones.`;
+      return `About ${Math.round((r?.strength ?? 0) * RAID_FORCE)} strong. Your defence at home: ${Math.round(defence(s))}. They will turn back for ${tribute(s)} stones.`;
     },
     options: (s) => [
       { label: 'Man the walls and fight' },
       { label: `Pay tribute (${tribute(s)})`, disabled: canAfford(s, tribute(s)) ? undefined : 'Not enough stones' },
     ],
     fallback: 0,
-    resolve(s, e, c) {
+    resolve(s, e, c, offline) {
       const r = rival(s, e.ref);
       if (!r) return;
       if (c === 1) {
@@ -112,7 +113,7 @@ export const EVENTS: Record<string, EventDef> = {
         log(s, `You pay ${r.name} to turn back.`, 'bad');
         return;
       }
-      const attack = r.strength * 0.5 * (0.8 + rand(s) * 0.4);
+      const attack = r.strength * RAID_FORCE * (0.8 + rand(s) * 0.4);
       for (const d of s.disciples.filter(isAvailable)) {
         readyFor(s, d, 'raid');
       }
@@ -123,14 +124,90 @@ export const EVENTS: Record<string, EventDef> = {
         log(s, `${r.name}'s raid breaks against your walls. +12 renown.`, 'good');
         return;
       }
-      const lost = Math.floor(s.stones.low * 0.3);
-      s.stones.low -= lost;
+      const lost = Math.floor(stonesValue(s) * 0.3);
+      pay(s, lost);
+      r.strength += lost / 20;
       const herbs = Math.floor((s.items.herb ?? 0) * 0.4);
       s.items.herb = (s.items.herb ?? 0) - herbs;
+      // They take a treasure from the vault if there is one.
+      const vault = Object.keys(s.items).filter((id) => (s.items[id] ?? 0) > 0 && ['treasure', 'artifact', 'method', 'skill'].includes(ITEMS[id]?.kind) && id !== 'basicBreath');
+      const taken = vault.length ? pick(s, vault) : null;
+      if (taken) takeItem(s, taken);
+      const ruined = ruinBuilding(s);
       const home = s.disciples.filter(isAvailable);
-      const hurt = home.length ? pick(s, home) : undefined;
-      if (hurt) injure(hurt, 15);
-      log(s, `${r.name} breaks in and loots ${lost} stones and ${herbs} herbs${hurt ? `. ${hurt.name} is wounded` : ''}.`, 'bad');
+      const hurt: string[] = [];
+      const dead: string[] = [];
+      for (const d of home) {
+        if (!chance(s, 0.3)) continue;
+        if (!offline && chance(s, 0.15)) {
+          s.disciples = s.disciples.filter((x) => x !== d);
+          dead.push(d.name);
+        } else {
+          injure(d, randInt(s, 8, 25));
+          hurt.push(d.name);
+        }
+      }
+      for (const o of s.disciples) o.mood = Math.max(0, o.mood - 8 - dead.length * 5);
+      log(s, `${r.name} breaks in and loots ${lost} stones and ${herbs} herbs${taken ? `, and carries off the ${ITEMS[taken].label}` : ''}.${ruined ? ` The ${ruined} is wrecked.` : ''}${hurt.length ? ` Wounded: ${hurt.join(', ')}.` : ''}${dead.length ? ` Killed: ${dead.join(', ')}.` : ''}`, 'bad');
+    },
+  },
+  quake: {
+    title: () => 'The earth shakes under the sect',
+    text: (s) => `Cracks run through the halls. Repair crews can shore up the buildings for ${quakeCost(s)} stones; otherwise one of them will collapse.${s.buildings.wall >= 2 ? ' Your wall has taken the worst of it.' : ''}`,
+    options: (s) => [
+      { label: `Pay the crews (${quakeCost(s)})`, disabled: canAfford(s, quakeCost(s)) ? undefined : 'Not enough stones' },
+      { label: 'Let it fall' },
+    ],
+    fallback: 1,
+    resolve(s, _e, c) {
+      if (c === 0 && pay(s, quakeCost(s))) {
+        log(s, 'Repair crews shore up the halls. Nothing is lost.', 'info');
+        return;
+      }
+      const b = ruinBuilding(s);
+      log(s, b ? `The earthquake brings down part of the ${b}.` : 'The earthquake passes.', 'bad');
+    },
+  },
+  fire: {
+    title: () => 'Fire in the storehouse!',
+    text: (s) => `Flames spread through the herb and pill stores. ${(s.items.talismanCharge ?? 0) >= 3 ? 'Three water talismans would put it out.' : 'You have too few talismans to douse it (3 needed).'} Otherwise half the herbs and pills burn.`,
+    options: (s) => [
+      { label: 'Use 3 talismans', disabled: (s.items.talismanCharge ?? 0) >= 3 ? undefined : 'Not enough talismans' },
+      { label: 'Let it burn out' },
+    ],
+    fallback: 1,
+    resolve(s, _e, c) {
+      if (c === 0 && takeItem(s, 'talismanCharge', 3)) {
+        log(s, 'Water talismans drown the fire. The stores are saved.', 'good');
+        return;
+      }
+      const lost: string[] = [];
+      for (const id of Object.keys(s.items)) {
+        if (ITEMS[id]?.kind !== 'pill' && id !== 'herb' && id !== 'rareHerb') continue;
+        const n = Math.ceil((s.items[id] ?? 0) / 2);
+        if (n > 0) {
+          takeItem(s, id, n);
+          lost.push(`${n} ${ITEMS[id].label}`);
+        }
+      }
+      log(s, `The storehouse fire burns ${lost.join(', ') || 'little of value'}.`, 'bad');
+    },
+  },
+  drought: {
+    title: () => 'The spirit vein under the sect runs dry',
+    text: () => `Qi thins across the mountain: everyone cultivates ${Math.round((1 - DROUGHT.qi) * 100)}% slower for ${DROUGHT.days} days. A formation ritual costing ${DROUGHT.ritual} stones could coax the vein back.`,
+    options: (s) => [
+      { label: `Hold the ritual (${DROUGHT.ritual})`, disabled: canAfford(s, DROUGHT.ritual) ? undefined : 'Not enough stones' },
+      { label: 'Endure it' },
+    ],
+    fallback: 1,
+    resolve(s, _e, c) {
+      if (c === 0 && pay(s, DROUGHT.ritual)) {
+        log(s, 'The ritual draws the spirit vein back. Qi flows again.', 'good');
+        return;
+      }
+      s.drought = s.day + DROUGHT.days;
+      log(s, `A qi drought settles on the sect for ${DROUGHT.days} days.`, 'bad');
     },
   },
   merchant: {
@@ -212,7 +289,7 @@ export function eventView(s: GameState, e: PendingEvent) {
 export function pushEvent(s: GameState, e: Omit<PendingEvent, 'id' | 'day' | 'expires'>, offline: boolean, days = EVENT_DAYS): void {
   const ev: PendingEvent = { ...e, id: newId(s, 'v'), day: s.day, expires: s.day + days };
   if (offline) {
-    EVENTS[ev.kind].resolve(s, ev, EVENTS[ev.kind].fallback);
+    EVENTS[ev.kind].resolve(s, ev, EVENTS[ev.kind].fallback, true);
     return;
   }
   s.events.push(ev);
@@ -233,7 +310,7 @@ export function tickEvents(s: GameState, offline: boolean): void {
   for (const e of [...s.events]) {
     if (s.day < e.expires) continue;
     s.events = s.events.filter((x) => x !== e);
-    EVENTS[e.kind].resolve(s, e, EVENTS[e.kind].fallback);
+    EVENTS[e.kind].resolve(s, e, EVENTS[e.kind].fallback, offline);
   }
   if (s.events.length >= 3 || !chance(s, HOME_EVENT_CHANCE)) return;
   const home = s.disciples.filter(isAvailable);

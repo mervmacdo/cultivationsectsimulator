@@ -1,10 +1,10 @@
 // New games, new disciples, and small helpers every module shares.
 import {
-  BACKGROUNDS, GIVEN, LOG_LIMIT, SPIRIT, RIVALS, ROOT_WEIGHTS, SAVE_VERSION, STARTING_ITEMS, SURNAMES, TALENTS, TRAITS,
+  BACKGROUNDS, BUILDINGS, GIVEN, LOG_LIMIT, SPIRIT, RIVALS, ROOT_WEIGHTS, SAVE_VERSION, STARTING_ITEMS, SURNAMES, TALENTS, TRAITS,
 } from './data';
 import { chance, pick, randInt, weighted } from './rng';
 import { rollPersona } from './persona';
-import type { Disciple, GameState, LogTone, Talent, Trait } from './types';
+import type { BuildingId, Disciple, GameState, LogTone, Talent, Trait } from './types';
 
 export function log(s: GameState, text: string, tone: LogTone = 'info'): void {
   s.log.push({ day: s.day, text, tone });
@@ -121,12 +121,22 @@ export function injure(d: Disciple, days: number): void {
   d.injuryDays = Math.max(d.injuryDays, days);
 }
 
+/** A building falls a level: ruin from debt, a lost battle or a disaster. Returns its name, or null. */
+export function ruinBuilding(s: GameState): string | null {
+  const ids = (Object.keys(s.buildings) as BuildingId[]).filter((b) => s.buildings[b] > (b === 'hall' ? 1 : 0));
+  if (!ids.length) return null;
+  const b = pick(s, ids);
+  s.buildings[b]--;
+  if (s.construction?.building === b) s.construction = null;
+  return `${BUILDINGS[b].label} (now level ${s.buildings[b]})`;
+}
+
 export function addItem(s: GameState, id: string, qty = 1): void {
   s.items[id] = (s.items[id] ?? 0) + qty;
 }
 
 export function takeItem(s: GameState, id: string, qty = 1): boolean {
   if ((s.items[id] ?? 0) < qty) return false;
-  s.items[id] -= qty;
+  s.items[id] = (s.items[id] ?? 0) - qty;
   return true;
 }

@@ -16,16 +16,16 @@ describe('the region map', () => {
 
   // Why: choosing a harder ground should be a real risk-for-reward decision.
   it('a richer ground earns more than the Demon Woods', () => {
-    const run = (ground: string) => {
-      let s = newGame(32);
+    const run = (ground: string) => [32, 33, 34, 35].reduce((sum, seed) => {
+      let s = newGame(seed);
       s.renown = 500;
       s = ok(setPost(s, s.disciples[0].id, 'hunter'));
       s = ok(setHuntGround(s, ground));
       const before = stonesValue(s);
       s.policies.stipend = { outer: 0, inner: 0, core: 0, elder: 0 };
       s = advanceDays(s, 120);
-      return stonesValue(s) - before;
-    };
+      return sum + stonesValue(s) - before + s.disciples[0].purse; // the hunter keeps 40%
+    }, 0);
     expect(run('serpentMarsh')).toBeGreaterThan(run('demonWoods'));
   });
 

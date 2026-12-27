@@ -115,10 +115,9 @@ describe('offline', () => {
 });
 
 describe('pacing', () => {
-  // Rough check that an untouched sect neither starves nor explodes in two years.
-  it('an idle sect survives two years', () => {
+  // Why: Merv found the sect grew by itself. A sect with no income must run into trouble.
+  it('an untended sect with no income runs out of money', () => {
     const s = advanceDays(newGame(13), 720);
-    expect(s.disciples.length).toBeGreaterThan(0);
-    console.log('two years:', JSON.stringify({ stones: s.stones, renown: s.renown, d: s.disciples.map((d) => `${d.realm}${d.layer} m${Math.round(d.mood)} l${Math.round(d.loyalty)} p${d.purse}`) }));
+    expect(s.log.some((l) => /cannot pay/.test(l.text)) || (s.debt ?? 0) > 0).toBe(true);
   });
 });

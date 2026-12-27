@@ -176,6 +176,8 @@ function work(s: GameState, d: Disciple): void {
         shareTreasures(s, [d], ['demonCore']);
         d.fx!.push('+1 🔮');
       }
+      // Deep grounds hide old treasures.
+      if (ground.danger >= 3 && chance(s, 0.004 * ground.danger)) shareTreasures(s, [d], [pick(s, ['spiritVein', 'formationDisk'])]);
       // Stronger cultivators shrug off dangerous grounds.
       const risk = ground.danger / Math.max(1, power(s, d) / 40);
       const hurt = chance(s, HUNT.injury * Math.max(1, risk) * (isActive(d, 'goldenBell') ? 0.5 : 1) * (d.traits.includes('timid') ? 0.5 : 1));

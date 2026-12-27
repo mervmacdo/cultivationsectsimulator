@@ -36,6 +36,12 @@ export function desire(d: Disciple, id: string): number {
 
 /** Treasures found together: each finder earns their share and picks in turn; the sect gets the rest. */
 export function shareTreasures(s: GameState, finders: Disciple[], items: string[]): string[] {
+  // Sect treasures always go to the vault.
+  for (const id of items.filter((x) => ITEMS[x]?.kind === 'treasure')) {
+    addItem(s, id);
+    log(s, `A sect treasure! The ${ITEMS[id].label} goes to the vault. ${ITEMS[id].text}`, 'big');
+  }
+  items = items.filter((x) => ITEMS[x]?.kind !== 'treasure');
   const left = [...items];
   const kept: string[] = [];
   if (!finders.length) return kept;
