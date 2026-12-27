@@ -1,7 +1,7 @@
 // The calendar and the world: stipend day, recruits, the jobs board, the market, auctions,
 // secret realms, the tournament, rival sects and raids.
 import {
-  ANNOUNCE_DAYS, AUCTION_EVERY, BANKRUPT_AFTER, COVET, SACK_RATIO, DISASTER_CHANCE, RUIN_AFTER, TIDE, UPKEEP, AUCTION_FIRST, AUCTION_POOL, BUILDINGS, DAYS_PER_MONTH, DAYS_PER_YEAR, HOSTILE, ITEMS,
+  ALLIANCE, ANNOUNCE_DAYS, AUCTION_EVERY, BANKRUPT_AFTER, DILEMMA_CHANCE, GRUDGE, COVET, SACK_RATIO, DISASTER_CHANCE, RUIN_AFTER, TIDE, UPKEEP, AUCTION_FIRST, AUCTION_POOL, BUILDINGS, DAYS_PER_MONTH, DAYS_PER_YEAR, HOSTILE, ITEMS,
   JOB_TEMPLATES, JOBS_ON_BOARD, MARKET_POOL, MARKET_SIZE, RAID_CHANCE, SECRET_REALMS, STIPEND_EXPECTED, TOURNAMENT_DAY,
   TOURNAMENT_PRIZES,
 } from './data';
@@ -28,6 +28,7 @@ export function worldDay(s: GameState, offline: boolean): void {
   const dom = s.day % DAYS_PER_MONTH;
   if (dom === 1) payStipends(s, offline);
   if (dom === 15) newCandidates(s);
+  if (dom === 10 && s.day > 60 && s.events.length < 3 && chance(s, DILEMMA_CHANCE)) dilemma(s, offline);
   if (dom === 2 || s.jobs.length === 0) refreshJobs(s);
   if (dom === 3 || s.market.length === 0) restockMarket(s);
 
@@ -40,7 +41,7 @@ export function worldDay(s: GameState, offline: boolean): void {
   // Raids, with warning.
   if (s.day > 90 && !s.events.some((e) => e.kind === 'raid')) {
     for (const r of s.rivals) {
-      if (r.relation > HOSTILE || !chance(s, RAID_CHANCE)) continue;
+      if (r.relation > HOSTILE || !chance(s, RAID_CHANCE * (1 + (r.grudge ?? 0) / 50) * (r.temper === 'ruthless' ? 1.3 : 1))) continue;
       const warned = onPost(s, 'scout').length || onPost(s, 'gate').length ? 4 : 1;
       pushEvent(s, { kind: 'raid', ref: r.id }, offline, warned);
       if (!offline) log(s, `${r.name} disciples are seen on the road. ${warned} day${warned > 1 ? 's' : ''} until they arrive.`, 'bad');
@@ -58,12 +59,12 @@ export function worldDay(s: GameState, offline: boolean): void {
   // Poaching: hostile sects lure the unhappy, monthly, never while you're away.
   if (!offline && dom === 20) {
     const guarded = onPost(s, 'gate').length > 0;
-    for (const r of s.rivals.filter((x) => x.relation <= HOSTILE)) {
+    for (const r of s.rivals.filter((x) => x.relation <= HOSTILE || (x.temper === 'ruthless' && x.relation < 10))) {
       const unhappy = s.disciples.filter((d) => d.loyalty < 35 && !d.partyId);
       if (!unhappy.length || !chance(s, guarded ? 0.15 : 0.3)) continue;
       const d = pick(s, unhappy);
       s.disciples = s.disciples.filter((x) => x !== d);
-      log(s, `${r.name} lures ${d.name} away. Unhappy disciples are easy prey.`, 'bad');
+      log(s, `${r.patriarch ?? r.name} of the ${r.name} lures ${d.name} away with promises. Unhappy disciples are easy prey.`, 'bad');
     }
   }
   // Desertion
@@ -107,15 +108,23 @@ export function upkeep(s: GameState): number {
 }
 
 /** Each month relations drift back toward each sect's nature, but strong sects covet weak neighbours. */
-function driftRelations(s: GameState): void {
+function driftRelations(s: GameState, offline: boolean): void {
   const def = Math.max(1, defence(s));
   for (const r of s.rivals) {
+    r.grudge = Math.max(0, (r.grudge ?? 0) - GRUDGE.fade);
+    if (r.ally && r.relation < 20) {
+      r.ally = false;
+      log(s, `The alliance with ${r.name} breaks.`, 'bad');
+    }
+    if (!r.ally && r.relation >= ALLIANCE.relation && !s.events.some((e) => e.kind === 'alliance' && e.ref === r.id) && chance(s, 0.3)) {
+      pushEvent(s, { kind: 'alliance', ref: r.id }, offline);
+    }
     if (r.strength > def * COVET.ratio) {
       const before = r.relation;
       r.relation = Math.max(-100, r.relation - COVET.drop);
       if (before > HOSTILE && r.relation <= HOSTILE) log(s, `${r.name} sees how weak your sect is and turns hostile.`, 'bad');
     } else {
-      const n = r.nature ?? 0;
+      const n = (r.nature ?? 0) - (r.grudge ?? 0) / 2;
       r.relation += Math.sign(n - r.relation) * Math.min(2, Math.abs(n - r.relation));
     }
   }
@@ -123,7 +132,20 @@ function driftRelations(s: GameState): void {
 
 function payStipends(s: GameState, offline: boolean): void {
   payUpkeep(s, offline);
-  driftRelations(s);
+  driftRelations(s, offline);
+  if (s.tribute) {
+    const r = s.rivals.find((x) => x.id === s.tribute!.rival);
+    if (r && pay(s, s.tribute.amount)) {
+      r.relation = Math.min(100, r.relation + 3);
+      log(s, `${s.tribute.amount} stones of tribute go to ${r.name}.`, 'info');
+    } else if (r) {
+      r.relation -= 30;
+      r.grudge = Math.min(100, (r.grudge ?? 0) + GRUDGE.refused);
+      log(s, `You miss a tribute payment to ${r.name}. ${r.patriarch ?? 'Their patriarch'} is furious.`, 'bad');
+      s.tribute.months = 1;
+    }
+    if (--s.tribute.months <= 0) s.tribute = undefined;
+  }
   // Silver-tongued disciples keep the neighbours friendly.
   const charm = s.disciples.reduce((n, d) => n + sig(d, 'charisma'), 0);
   if (charm) for (const r of s.rivals) r.relation = Math.min(100, r.relation + charm);
@@ -267,6 +289,29 @@ function runTide(s: GameState, offline: boolean): void {
   }
   for (const o of s.disciples) o.mood = Math.max(0, o.mood - 10 - dead.length * 5);
   log(s, `The demon beast tide overruns the sect! ${ruined.length ? `Ruined: ${ruined.join(', ')}. ` : ''}${lost} stones and most of the herb garden are lost.${dead.length ? ` Killed: ${dead.join(', ')}.` : ''}`, 'bad');
+}
+
+/** A hard choice for the patriarch, picked from what fits the sect's situation. */
+function dilemma(s: GameState, offline: boolean): void {
+  const def = Math.max(1, defence(s));
+  const opts: (() => void)[] = [];
+  const bully = s.rivals.filter((r) => r.strength > def * 1.3 && !r.ally && r.temper !== 'gentle').sort((a, b) => b.strength - a.strength)[0];
+  if (bully && !s.tribute) opts.push(() => pushEvent(s, { kind: 'tributeDemand', ref: bully.id }, offline));
+  const hostile = s.rivals.filter((r) => r.relation <= HOSTILE || (r.grudge ?? 0) >= 30);
+  const out = s.disciples.filter((d) => d.post === 'hunter' && isAvailable(d));
+  if (hostile.length && out.length) {
+    opts.push(() => {
+      const d = pick(s, out);
+      d.partyId = 'captive';
+      d.activity = 'away';
+      pushEvent(s, { kind: 'captured', ref: pick(s, hostile).id, a: d.id }, offline);
+    });
+  }
+  const other = s.rivals.filter((r) => !r.ally);
+  if (other.length) opts.push(() => pushEvent(s, { kind: 'refugee', ref: pick(s, other).id }, offline));
+  const ally = s.rivals.find((r) => r.ally);
+  if (ally && s.disciples.filter(isAvailable).length >= 3) opts.push(() => pushEvent(s, { kind: 'allyCall', ref: ally.id }, offline));
+  if (opts.length) pick(s, opts)();
 }
 
 function pickLots(s: GameState) {

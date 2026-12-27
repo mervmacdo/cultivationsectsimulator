@@ -1,7 +1,7 @@
 // Each disciple's own day: rest, learn, cultivate, work their post, and decide what they want.
 // The patriarch sets posts and policies; everything below happens without a click.
 import {
-  BOON, DEFAULT_HUNT, HUNT, HUNT_CLASH, HUNT_GROUNDS, HOSTILE, ITEMS, LEARN_DAYS, POST_CONTRIBUTION, POSTS, PURSE_BURN, REALMS,
+  BOON, BOOST_DAYS, GRUDGE, DISCOVER_CHANCE, DROP_CHANCE, DEFAULT_HUNT, HUNT, HUNT_CLASH, HUNT_GROUNDS, HOSTILE, ITEMS, LEARN_DAYS, POST_CONTRIBUTION, POSTS, PURSE_BURN, REALMS,
 } from './data';
 import { pushEvent } from './events';
 import { chance, pick, randInt } from './rng';
@@ -10,7 +10,7 @@ import {
 } from './rules';
 import { affinity, learnSpeed, sig } from './persona';
 import { gain } from './stones';
-import { desire, foundStones, payOwn, shareTreasures, studyOwn, useOwn } from './spoils';
+import { desire, foundStones, payOwn, shareTreasures, studyOwn, takePill, useOwn } from './spoils';
 import { isActive, readyFor, techDay } from './techniques';
 import { addItem, injure, log, takeItem } from './state';
 import type { HuntGround } from './data';
@@ -21,6 +21,7 @@ export function discipleDay(s: GameState, d: Disciple, offline: boolean): void {
   d.fx = [];
   d.fought = false;
   if (d.pillDays > 0) d.pillDays--;
+  for (const k of Object.keys(d.boosts ?? {})) if (d.boosts![k] > 0) d.boosts![k]--;
   techDay(s, d, !d.partyId && s.tribulation?.discipleId !== d.id);
   if (d.partyId) {
     d.activity = 'away';
@@ -35,6 +36,7 @@ export function discipleDay(s: GameState, d: Disciple, offline: boolean): void {
     d.injuryDays = Math.max(0, d.injuryDays - (sig(d, 'guard') ? 2 : 1));
     d.activity = 'resting';
     d.thought = d.injuryDays > 0 ? `Recovering: ${d.injuryDays} more days.` : 'Back on my feet.';
+    if (d.injuryDays >= 8 && (useOwn(d, 'serpentElixir') || buyFromHall(s, d, 'serpentElixir', () => true, () => {}))) d.injuryDays = 0;
     if (d.injuryDays >= 4 && useOwn(d, 'healPill')) d.injuryDays = Math.ceil(d.injuryDays / 2);
     buyFromHall(s, d, 'healPill', () => d.injuryDays >= 4, () => (d.injuryDays = Math.ceil(d.injuryDays / 2)));
     d.mood = Math.max(0, d.mood - 0.2);
@@ -163,6 +165,7 @@ function work(s: GameState, d: Disciple): void {
       if (!chance(s, HUNT.chance * speed * (1 + (affinity(d, ground.element) - 1) * 0.5) * (1 + bane))) return;
       readyFor(s, d, 'fight');
       if (huntClash(s, d, ground)) return;
+      if (chance(s, DROP_CHANCE)) shareTreasures(s, [d], [ground.drop]);
       const big = realmIndex(d.realm) >= 1;
       const bounty = 1 + sig(d, 'huntBounty') / 100;
       const low = Math.round(randInt(s, HUNT.stones[0], HUNT.stones[1]) * (1 + d.layer / 5) * ground.reward * bounty);
@@ -204,6 +207,15 @@ function work(s: GameState, d: Disciple): void {
 
 /** Alchemists and blacksmiths: work on whatever known product is furthest below target. */
 function craftToward(s: GameState, d: Disciple, kind: 'recipe' | 'plan', targets: Record<string, number>, speed: number): void {
+  // New ingredients in the stores: experiment and work out a recipe or plan nobody taught them.
+  const unknown = Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind && !(s.items[id] ?? 0)
+    && Object.entries(ITEMS[id].inputs ?? {}).every(([m, q]) => (s.items[m] ?? 0) >= q));
+  for (const id of unknown) {
+    if (!chance(s, DISCOVER_CHANCE * speed * (300 / Math.max(300, ITEMS[id].value)))) continue;
+    addItem(s, id);
+    log(s, `${d.name} experiments with the new ingredients and works out the ${ITEMS[id].label.replace(/^(Recipe|Plan): /, '')}!`, 'big');
+    break;
+  }
   const known = Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind && (s.items[id] ?? 0) > 0);
   const options = known
     .map((id) => ITEMS[id])
@@ -234,6 +246,10 @@ function buyFromHall(s: GameState, d: Disciple, item: string, want: () => boolea
   return true;
 }
 
+function useOwnPill(d: Disciple, id: string): boolean {
+  return useOwn(d, id) && takePill(d, id);
+}
+
 /** Wants and requests: the part that makes them feel alive. */
 function decide(s: GameState, d: Disciple, offline: boolean): void {
   // Ready for the next realm?
@@ -251,8 +267,17 @@ function decide(s: GameState, d: Disciple, offline: boolean): void {
 
   // Contribution Hall: pills, then a weapon.
   // A wood-element pill lasts longer for a wood root and fades fast for an earth root.
-  buyFromHall(s, d, 'qiPill', () => d.pillDays === 0, () => (d.pillDays += Math.round(10 * affinity(d, ITEMS.qiPill.element))));
-  for (const w of ['demonBlade', 'jadeSword', 'ironSword']) {
+  const b = (d.boosts ??= {});
+  if (!(b.mushroom > 0) && d.pillDays === 0) {
+    if (!useOwnPill(d, 'mushroomPill')) buyFromHall(s, d, 'mushroomPill', () => true, () => takePill(d, 'mushroomPill'));
+  }
+  buyFromHall(s, d, 'qiPill', () => d.pillDays === 0 && !(b.mushroom > 0), () => (d.pillDays += Math.round(10 * affinity(d, ITEMS.qiPill.element))));
+  if (['hunter', 'mission', 'guardian', 'gate'].includes(d.post) && !(b.wolfBlood > 0)) {
+    if (useOwn(d, 'wolfBloodPill') || buyFromHall(s, d, 'wolfBloodPill', () => true, () => {})) b.wolfBlood = BOOST_DAYS.wolfBlood;
+  }
+  buyFromHall(s, d, 'marrowPill', () => d.constitution < 10, () => takePill(d, 'marrowPill'));
+  buyFromHall(s, d, 'lotusPill', () => d.comprehension < 10, () => takePill(d, 'lotusPill'));
+  for (const w of ['boneSaber', 'demonBlade', 'starSword', 'jadeSword', 'fangSword', 'ironSword']) {
     const better = (ITEMS[w].power ?? 0) > (d.weapon ? ITEMS[d.weapon].power ?? 0 : 0);
     if (buyFromHall(s, d, w, () => better, () => (d.weapon = w))) {
       log(s, `${d.name} trades contribution for a ${ITEMS[w].label}.`, 'good');
@@ -339,6 +364,7 @@ function huntClash(s: GameState, d: Disciple, ground: HuntGround): boolean {
     if (chance(s, Math.min(0.8, power(s, d) / (r.strength * 0.6)))) {
       s.renown += 3;
       d.fx!.push('+3 📜');
+      r.grudge = Math.min(100, (r.grudge ?? 0) + GRUDGE.huntClash);
       log(s, `${d.name} drives off ${r.name} hunters in the ${ground.label}. +3 renown.`, 'good');
     } else {
       injure(d, 10);

@@ -1,11 +1,11 @@
 // Moments that need the patriarch: each has options, and a cautious fallback taken if you
 // don't answer in time or are away.
-import { AUCTION_POOL, BOON, DROUGHT, SACK_RATIO, EVENT_DAYS, RAID_FORCE, HOME_EVENT_CHANCE, HOSTILE, ITEMS, NEXT_REALM, REALMS, TRIBULATION } from './data';
+import { ALLIANCE, AUCTION_POOL, BOON, DROUGHT, GRUDGE, SACK_RATIO, EVENT_DAYS, RAID_FORCE, HOME_EVENT_CHANCE, HOSTILE, ITEMS, NEXT_REALM, REALMS, TRIBULATION } from './data';
 import { chance, pick, rand, randInt } from './rng';
-import { defence, isAvailable, qiFor } from './rules';
+import { capacity, defence, isAvailable, partyPower, power, qiFor } from './rules';
 import { receive } from './spoils';
 import { canAfford, pay, stonesValue } from './stones';
-import { addItem, injure, log, newId, ruinBuilding, takeItem } from './state';
+import { addItem, injure, log, makeDisciple, newId, ruinBuilding, takeItem } from './state';
 import { readyFor } from './techniques';
 import { fallSect } from './fall';
 import type { GameState, PendingEvent } from './types';
@@ -24,6 +24,12 @@ interface EventDef {
 
 const who = (s: GameState, id?: string) => s.disciples.find((d) => d.id === id);
 const rival = (s: GameState, id?: string) => s.rivals.find((r) => r.id === id);
+const demand = (s: GameState, e: PendingEvent) => Math.max(30, Math.round((rival(s, e.ref)?.strength ?? 0) * 0.15 + stonesValue(s) * 0.05));
+const ransom = (s: GameState, e: PendingEvent) => Math.round(80 + power(s, who(s, e.a) ?? s.disciples[0]) * 1.5);
+function rescuers(s: GameState, e: PendingEvent) {
+  const members = s.disciples.filter((d) => isAvailable(d) && d.id !== e.a).sort((a, b) => power(s, b) - power(s, a)).slice(0, 4);
+  return { members, power: partyPower(s, members) };
+}
 const quakeCost = (s: GameState) => 40 + 20 * Object.values(s.buildings).reduce((a, b) => a + b, 0);
 const tribute = (s: GameState) => Math.max(60, Math.floor(stonesValue(s) * 0.15));
 
@@ -122,6 +128,7 @@ export const EVENTS: Record<string, EventDef> = {
       if (def >= attack) {
         s.renown += 12;
         r.strength *= 0.95;
+        r.grudge = Math.min(100, (r.grudge ?? 0) + GRUDGE.raidRepelled);
         log(s, `${r.name}'s raid breaks against your walls. +12 renown.`, 'good');
         return;
       }
@@ -154,6 +161,160 @@ export const EVENTS: Record<string, EventDef> = {
       }
       for (const o of s.disciples) o.mood = Math.max(0, o.mood - 8 - dead.length * 5);
       log(s, `${r.name} breaks in and loots ${lost} stones and ${herbs} herbs${taken ? `, and carries off the ${ITEMS[taken].label}` : ''}.${ruined ? ` The ${ruined} is wrecked.` : ''}${hurt.length ? ` Wounded: ${hurt.join(', ')}.` : ''}${dead.length ? ` Killed: ${dead.join(', ')}.` : ''}`, 'bad');
+    },
+  },
+  alliance: {
+    title: (s, e) => `${rival(s, e.ref)?.patriarch ?? 'A patriarch'} proposes an alliance`,
+    text: (s, e) => {
+      const r = rival(s, e.ref);
+      return r ? `The ${r.name} would send about ${Math.round(r.strength * ALLIANCE.help)} strength to defend you against raids and beast tides. In return they will sometimes call on you for help, and refusing them breaks trust.` : '';
+    },
+    options: () => [{ label: 'Swear the alliance' }, { label: 'Decline politely' }],
+    fallback: 1,
+    resolve(s, e, c) {
+      const r = rival(s, e.ref);
+      if (!r) return;
+      if (c === 0) {
+        r.ally = true;
+        log(s, `You swear an alliance with ${r.patriarch ?? r.name} of the ${r.name}.`, 'big');
+      } else r.relation -= 5;
+    },
+  },
+  tributeDemand: {
+    title: (s, e) => `${rival(s, e.ref)?.patriarch ?? 'A patriarch'} demands tribute`,
+    text: (s, e) => {
+      const r = rival(s, e.ref);
+      return r ? `"Your little sect sits in our shadow." The ${r.name} (strength ${Math.round(r.strength)}, your defence ${Math.round(defence(s))}) demands ${demand(s, e)} stones a month for six months. Refuse, and they will march on you.` : '';
+    },
+    options: (s, e) => [{ label: `Pay ${demand(s, e)} a month for 6 months` }, { label: 'Refuse and prepare for war' }],
+    fallback: 0,
+    resolve(s, e, c, offline) {
+      const r = rival(s, e.ref);
+      if (!r) return;
+      if (c === 0) {
+        s.tribute = { rival: r.id, months: 6, amount: demand(s, e) };
+        r.relation = Math.min(100, r.relation + 10);
+        s.renown = Math.max(0, s.renown - 10);
+        log(s, `You bow to the ${r.name} and agree to pay tribute. Renown falls.`, 'bad');
+        return;
+      }
+      r.relation = Math.min(r.relation - 40, HOSTILE);
+      r.grudge = Math.min(100, (r.grudge ?? 0) + GRUDGE.refused);
+      s.renown += 10;
+      log(s, `You refuse ${r.patriarch ?? r.name}. The valley admires your nerve, but the ${r.name} gathers for war.`, 'big');
+      pushEvent(s, { kind: 'raid', ref: r.id }, !!offline, 10);
+    },
+  },
+  captured: {
+    title: (s, e) => `${rival(s, e.ref)?.name ?? 'A rival sect'} captures ${who(s, e.a)?.name ?? 'a disciple'}`,
+    text: (s, e) => {
+      const r = rival(s, e.ref);
+      const d = who(s, e.a);
+      if (!r || !d) return 'It is over.';
+      return `${d.name} was taken while hunting. ${r.patriarch ?? 'Their patriarch'} asks ${ransom(s, e)} stones. Or you can storm their outpost with your strongest (your best four: ${Math.round(rescuers(s, e).power)}, their guards: about ${Math.round(r.strength * 0.5)}).`;
+    },
+    options: (s, e) => [
+      { label: `Pay the ransom (${ransom(s, e)})`, disabled: canAfford(s, ransom(s, e)) ? undefined : 'Not enough stones' },
+      { label: 'Storm the outpost' },
+      { label: 'Abandon them' },
+    ],
+    fallback: 0,
+    resolve(s, e, c, offline) {
+      const r = rival(s, e.ref);
+      const d = who(s, e.a);
+      if (!d) return;
+      d.partyId = null;
+      if (!r) return;
+      if (c === 0 && pay(s, ransom(s, e))) {
+        log(s, `You pay the ${r.name} and ${d.name} comes home, humbled.`, 'info');
+        d.mood = Math.max(0, d.mood - 10);
+        return;
+      }
+      if (offline) {
+        injure(d, 15);
+        log(s, `${d.name} escapes from the ${r.name} and limps home.`, 'info');
+        return;
+      }
+      if (c === 1) {
+        const team = rescuers(s, e);
+        team.members.forEach((m) => readyFor(s, m, 'fight'));
+        if (partyPower(s, team.members) * (0.8 + rand(s) * 0.4) >= r.strength * 0.5) {
+          s.renown += 15;
+          r.strength *= 0.95;
+          r.grudge = Math.min(100, (r.grudge ?? 0) + GRUDGE.raidRepelled);
+          d.loyalty = Math.min(100, d.loyalty + 20);
+          log(s, `${team.members.map((m) => m.name).join(', ')} storm the ${r.name} outpost and free ${d.name}! +15 renown.`, 'big');
+        } else {
+          for (const m of team.members) injure(m, randInt(s, 10, 25));
+          if (!offline) {
+            s.disciples = s.disciples.filter((x) => x !== d);
+            log(s, `The rescue fails. ${d.name} is killed in the fighting and the rescuers limp home.`, 'bad');
+          } else log(s, `The rescue fails, but ${d.name} escapes in the confusion, badly hurt.`, 'bad');
+        }
+        return;
+      }
+      s.disciples = s.disciples.filter((x) => x !== d);
+      for (const o of s.disciples) o.mood = Math.max(0, o.mood - 10);
+      log(s, `You leave ${d.name} to the ${r.name}. The disciples will remember this.`, 'bad');
+    },
+  },
+  refugee: {
+    title: (s, e) => `A wounded ${rival(s, e.ref)?.name ?? 'rival'} disciple begs for shelter`,
+    text: (s, e) => {
+      const r = rival(s, e.ref);
+      return r ? `A gifted young cultivator has fled the ${r.name} after crossing ${r.patriarch ?? 'their patriarch'}. Taking them in gives you a talented disciple, but ${r.patriarch ?? 'their patriarch'} will not forget it.` : '';
+    },
+    options: (s) => [
+      { label: 'Take them in', disabled: s.disciples.length >= capacity(s) ? 'No room in the dormitories' : undefined },
+      { label: 'Send them back' },
+      { label: 'Turn them away' },
+    ],
+    fallback: 2,
+    resolve(s, e, c) {
+      const r = rival(s, e.ref);
+      if (!r) return;
+      if (c === 0 && s.disciples.length < capacity(s)) {
+        const d = makeDisciple(s);
+        d.root = d.root === 'heavenly' ? 'heavenly' : 'good';
+        d.layer = Math.min(9, d.layer + 3);
+        d.loyalty = 85;
+        s.disciples.push(d);
+        r.grudge = Math.min(100, (r.grudge ?? 0) + GRUDGE.refuge);
+        r.relation -= 15;
+        log(s, `${d.name} joins your sect, grateful for their life. The ${r.name} is enraged.`, 'big');
+      } else if (c === 1) {
+        r.relation = Math.min(100, r.relation + 15);
+        for (const d of s.disciples) if (d.traits.includes('kind')) d.mood = Math.max(0, d.mood - 8);
+        log(s, `You send the runaway back to the ${r.name}. They are pleased; your kinder disciples are not.`, 'info');
+      } else log(s, 'You turn the runaway away from the gate.', 'info');
+    },
+  },
+  allyCall: {
+    title: (s, e) => `${rival(s, e.ref)?.name ?? 'Your ally'} calls on the alliance`,
+    text: (s, e) => {
+      const r = rival(s, e.ref);
+      return r ? `A demon horde besieges the ${r.name}. ${r.patriarch ?? 'Their patriarch'} asks for your two strongest for 12 days. Refusing will break their trust.` : '';
+    },
+    options: (s) => [
+      { label: 'Send two disciples', disabled: s.disciples.filter(isAvailable).length >= 2 ? undefined : 'Nobody to send' },
+      { label: 'Refuse' },
+    ],
+    fallback: 0,
+    resolve(s, e, c) {
+      const r = rival(s, e.ref);
+      if (!r) return;
+      const two = s.disciples.filter(isAvailable).sort((a, b) => power(s, b) - power(s, a)).slice(0, 2);
+      if (c === 0 && two.length) {
+        const p = { id: newId(s, 'p'), target: 'ally', kind: 'job' as const, memberIds: two.map((d) => d.id), daysLeft: 12, totalDays: 12, title: `the defence of the ${r.name}`, danger: Math.round(r.strength * 0.3), reward: 80 };
+        s.parties.push(p);
+        for (const d of two) d.partyId = p.id;
+        r.relation = Math.min(100, r.relation + 15);
+        log(s, `${two.map((d) => d.name).join(' and ')} ride to help the ${r.name}.`, 'info');
+        return;
+      }
+      r.relation -= 25;
+      r.grudge = Math.min(100, (r.grudge ?? 0) + 10);
+      log(s, `You refuse the ${r.name}'s call. Trust between the sects frays.`, 'bad');
     },
   },
   fallen: {

@@ -79,6 +79,9 @@ export function Kit({ d }: { d: Disciple }) {
       {d.weapon && <span>{ITEMS[d.weapon].icon} {ITEMS[d.weapon].label}</span>}
       {d.skills.map((k) => <span key={k}>{ITEMS[k].icon} {ITEMS[k].label}</span>)}
       {d.signature && <span className="sig">✴️ {d.signature.name}</span>}
+      {(d.boosts?.wolfBlood ?? 0) > 0 && <span>🔴 Wolf blood {d.boosts!.wolfBlood}d</span>}
+      {(d.boosts?.mushroom ?? 0) > 0 && <span>🟢 Mushroom pill {d.boosts!.mushroom}d</span>}
+      {d.partyId === 'captive' && <span className="bad">⛓️ held captive</span>}
       {d.learning && <span>📖 learning {ITEMS[d.learning.item].label} ({Math.ceil(d.learning.days)}d)</span>}
       {d.ambition && <span>🎯 wants to {ambitionText(d)}</span>}
     </div>

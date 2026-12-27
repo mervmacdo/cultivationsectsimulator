@@ -93,6 +93,8 @@ export interface Disciple {
   mood: number; // 0-100
   injuryDays: number;
   pillDays: number;
+  /** Pill effects still running: wolfBlood (power), mushroom (strong cultivation), in days. */
+  boosts?: Record<string, number>;
   mastery: number; // 0-50 from practice
   craft: number; // post progress
   ambition: Ambition | null;
@@ -154,6 +156,13 @@ export interface Rival {
   relation: number; // -100..100
   /** What relations drift back to. */
   nature?: number;
+  /** Their patriarch and how they behave. */
+  patriarch?: string;
+  temper?: 'ruthless' | 'proud' | 'gentle';
+  /** 0-100: wrongs they remember. Makes them raid more and like you less. Fades slowly. */
+  grudge?: number;
+  /** Sworn allies send help when you are attacked, and call on you in turn. */
+  ally?: boolean;
 }
 
 export interface CalendarEntry {
@@ -257,6 +266,8 @@ export interface GameState {
   log: LogEntry[];
   /** Months in a row the treasury could not pay upkeep. */
   debt?: number;
+  /** Tribute you agreed to pay a stronger sect: stones each month. */
+  tribute?: { rival: string; months: number; amount: number };
   /** Times the sect has fallen and been rebuilt. */
   falls?: number;
   /** Day a qi drought ends. */

@@ -2,7 +2,7 @@
 import type { BackgroundId, BuildingId, Element, SignatureKind, Grade, ItemKind, PostId, Rank, RealmId, Root, Talent, Trait } from './types';
 
 export const GAME_TITLE = 'Sect Patriarch';
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 export const STORAGE_KEY = 'sect-patriarch-next';
 export const DAYS_PER_MONTH = 30;
 export const DAYS_PER_YEAR = 360;
@@ -152,6 +152,11 @@ export const ITEMS: Record<string, ItemInfo> = {
   // Pills
   qiPill: { label: 'Qi Gathering Pill', kind: 'pill', icon: '💊', value: 15, element: 'wood', text: '+50% cultivation for 10 days.' },
   healPill: { label: 'Healing Pill', kind: 'pill', icon: '🩹', value: 12, element: 'water', text: 'Halves recovery time.' },
+  mushroomPill: { label: 'Spirit Mushroom Pill', kind: 'pill', icon: '🟢', value: 40, element: 'wood', text: '+100% cultivation for 10 days.' },
+  wolfBloodPill: { label: 'Wolf Blood Pill', kind: 'pill', icon: '🔴', value: 45, element: 'metal', text: '+25% power for 15 days.' },
+  serpentElixir: { label: 'Serpent Bile Elixir', kind: 'pill', icon: '🟣', value: 70, element: 'water', text: 'Heals any injury at once.' },
+  marrowPill: { label: 'Marrow Cleansing Pill', kind: 'pill', icon: '⚪', value: 300, element: 'earth', text: 'Permanently +1 constitution (to 10).' },
+  lotusPill: { label: 'Fire Lotus Insight Pill', kind: 'pill', icon: '🟠', value: 900, element: 'fire', text: 'Permanently +1 comprehension (to 10).' },
   foundationPill: { label: 'Foundation Pill', kind: 'pill', icon: '🌕', value: 400, element: 'earth', text: 'Absorbs 30% of Foundation tribulation lightning.' },
   corePill: { label: 'Golden Core Pill', kind: 'pill', icon: '🌟', value: 6000, element: 'fire', text: 'Absorbs 30% of Core tribulation lightning.' },
   // Materials
@@ -159,10 +164,19 @@ export const ITEMS: Record<string, ItemInfo> = {
   rareHerb: { label: 'Rare spirit grass', kind: 'material', icon: '🍀', value: 40, text: 'Needed for higher pills.' },
   ore: { label: 'Spirit ore', kind: 'material', icon: '🪨', value: 6, text: 'For forging artifacts.' },
   demonCore: { label: 'Demon core', kind: 'material', icon: '🔮', value: 20, text: 'From slain demons. Sells well, used in strong artifacts.' },
+  spiritMushroom: { label: 'Spirit mushroom', kind: 'material', icon: '🍄', value: 8, element: 'wood', text: 'Grows on demon-haunted logs in the Demon Woods.' },
+  wolfFang: { label: 'Iron wolf fang', kind: 'material', icon: '🦷', value: 15, element: 'metal', text: 'From the wolf demons of Grey Wolf Ridge.' },
+  serpentBile: { label: 'Black serpent bile', kind: 'material', icon: '🧪', value: 30, element: 'water', text: 'From the serpents of the Black Serpent Marsh.' },
+  boneMarrow: { label: 'Ancient bone marrow', kind: 'material', icon: '🦴', value: 60, element: 'earth', text: 'From the old bones of White Bone Canyon.' },
+  starIron: { label: 'Star iron', kind: 'material', icon: '🌠', value: 120, element: 'metal', text: 'Meteoric iron found in sword tombs and deep canyons.' },
+  fireLotus: { label: 'Fire lotus seed', kind: 'material', icon: '🪷', value: 250, element: 'fire', text: 'Grows only in the Crimson Flame Palace.' },
   talismanCharge: { label: 'Talisman', kind: 'material', icon: '📜', value: 10, text: 'Carried by parties (fewer injuries) and used in tribulations.' },
   // Artifacts
   ironSword: { label: 'Iron Spirit Sword', kind: 'artifact', icon: '🗡️', value: 60, power: 12, element: 'metal', text: '+12 power.' },
   jadeSword: { label: 'Jade Flying Sword', kind: 'artifact', icon: '⚔️', value: 300, power: 40, element: 'water', text: '+40 power.' },
+  fangSword: { label: 'Wolf-fang Sword', kind: 'artifact', icon: '🗡️', value: 150, power: 25, element: 'metal', text: '+25 power.' },
+  starSword: { label: 'Star Iron Sword', kind: 'artifact', icon: '✴️', value: 700, power: 65, element: 'metal', text: '+65 power.' },
+  boneSaber: { label: 'Bone King Saber', kind: 'artifact', icon: '🪓', value: 2200, power: 140, element: 'earth', text: '+140 power.' },
   demonBlade: { label: 'Demon-bone Blade', kind: 'artifact', icon: '🦴', value: 900, power: 90, element: 'fire', text: '+90 power.' },
   // Methods
   basicBreath: { label: 'Basic Breathing Method', kind: 'method', icon: '📘', value: 0, qiMult: 1, maxRealm: 'foundation', text: 'Everyone starts with it. Carries you to Foundation.' },
@@ -181,6 +195,14 @@ export const ITEMS: Record<string, ItemInfo> = {
   healPillRecipe: { label: 'Recipe: Healing Pill', kind: 'recipe', icon: '📜', value: 60, makes: 'healPill', inputs: { herb: 2 }, days: 2, text: 'Teaches alchemists the Healing Pill.' },
   foundationRecipe: { label: 'Recipe: Foundation Pill', kind: 'recipe', icon: '📜', value: 1500, makes: 'foundationPill', inputs: { herb: 10, rareHerb: 3 }, days: 12, text: 'Teaches alchemists the Foundation Pill.' },
   coreRecipe: { label: 'Recipe: Golden Core Pill', kind: 'recipe', icon: '📜', value: 20000, makes: 'corePill', inputs: { rareHerb: 12, demonCore: 6 }, days: 30, text: 'Teaches alchemists the Golden Core Pill.' },
+  mushroomRecipe: { label: 'Recipe: Spirit Mushroom Pill', kind: 'recipe', icon: '📜', value: 200, makes: 'mushroomPill', inputs: { spiritMushroom: 2, herb: 2 }, days: 3, text: 'Teaches alchemists the Spirit Mushroom Pill.' },
+  wolfBloodRecipe: { label: 'Recipe: Wolf Blood Pill', kind: 'recipe', icon: '📜', value: 250, makes: 'wolfBloodPill', inputs: { wolfFang: 2, herb: 2 }, days: 3, text: 'Teaches alchemists the Wolf Blood Pill.' },
+  serpentRecipe: { label: 'Recipe: Serpent Bile Elixir', kind: 'recipe', icon: '📜', value: 400, makes: 'serpentElixir', inputs: { serpentBile: 1, herb: 3 }, days: 4, text: 'Teaches alchemists the Serpent Bile Elixir.' },
+  marrowRecipe: { label: 'Recipe: Marrow Cleansing Pill', kind: 'recipe', icon: '📜', value: 1500, makes: 'marrowPill', inputs: { boneMarrow: 3, rareHerb: 1 }, days: 8, text: 'Teaches alchemists the Marrow Cleansing Pill.' },
+  lotusRecipe: { label: 'Recipe: Fire Lotus Insight Pill', kind: 'recipe', icon: '📜', value: 4000, makes: 'lotusPill', inputs: { fireLotus: 1, rareHerb: 2 }, days: 12, text: 'Teaches alchemists the Fire Lotus Insight Pill.' },
+  fangSwordPlan: { label: 'Plan: Wolf-fang Sword', kind: 'plan', icon: '📐', value: 300, makes: 'fangSword', inputs: { ore: 5, wolfFang: 3 }, days: 8, text: 'Teaches blacksmiths the Wolf-fang Sword.' },
+  starSwordPlan: { label: 'Plan: Star Iron Sword', kind: 'plan', icon: '📐', value: 1500, makes: 'starSword', inputs: { ore: 6, starIron: 3 }, days: 14, text: 'Teaches blacksmiths the Star Iron Sword.' },
+  boneSaberPlan: { label: 'Plan: Bone King Saber', kind: 'plan', icon: '📐', value: 5000, makes: 'boneSaber', inputs: { boneMarrow: 4, starIron: 2, demonCore: 3 }, days: 24, text: 'Teaches blacksmiths the Bone King Saber.' },
   ironSwordPlan: { label: 'Plan: Iron Spirit Sword', kind: 'plan', icon: '📐', value: 80, makes: 'ironSword', inputs: { ore: 5 }, days: 6, text: 'Teaches blacksmiths the Iron Spirit Sword.' },
   jadeSwordPlan: { label: 'Plan: Jade Flying Sword', kind: 'plan', icon: '📐', value: 900, makes: 'jadeSword', inputs: { ore: 12, demonCore: 2 }, days: 15, text: 'Teaches blacksmiths the Jade Flying Sword.' },
 };
@@ -214,22 +236,22 @@ export const SECRET_REALMS: Record<string, RealmDef> = {
   mistyRemnant: {
     label: 'Misty Valley Remnant', every: 360, firstDay: 60, maxRealm: 'qi', party: 5, days: 10, danger: [40, 90], element: 'water',
     text: 'A small pocket world that surfaces in the valley mist each spring. Only Qi Condensation cultivators can pass its barrier.',
-    loot: { stones: [80, 200], grade: 'low', items: ['qiPill', 'healPill', 'rareHerb', 'ironSword', 'ore', 'flyingSword', 'spiritVein'], picks: 3 },
+    loot: { stones: [80, 200], grade: 'low', items: ['qiPill', 'healPill', 'rareHerb', 'ironSword', 'ore', 'flyingSword', 'spiritVein', 'spiritMushroom', 'mushroomRecipe'], picks: 3 },
   },
   swordTomb: {
     label: 'Fallen Sword Tomb', every: null, firstDay: 300, maxRealm: 'qi', party: 4, days: 14, danger: [120, 220], element: 'metal',
     text: 'The tomb of a sword immortal, opened once by an earthquake. It will seal itself forever after.',
-    loot: { stones: [200, 500], grade: 'low', items: ['jadeSword', 'flyingSword', 'azureCloud', 'jadeSwordPlan', 'foundationRecipe', 'formationDisk'], picks: 2 },
+    loot: { stones: [200, 500], grade: 'low', items: ['jadeSword', 'flyingSword', 'azureCloud', 'jadeSwordPlan', 'foundationRecipe', 'formationDisk', 'starIron', 'starIron', 'starSwordPlan'], picks: 2 },
   },
   crimsonPalace: {
     label: 'Crimson Flame Palace', every: 1080, firstDay: 720, maxRealm: 'foundation', party: 3, days: 20, danger: [400, 800], element: 'fire',
     text: 'A palace of a fire sect wiped out ten thousand years ago. Opens every three years. Foundation cultivators and below.',
-    loot: { stones: [5, 15], grade: 'mid', items: ['nineSuns', 'corePill', 'coreRecipe', 'demonBlade', 'goldenBell', 'cloudStep', 'beastEgg', 'spiritVein'], picks: 2 },
+    loot: { stones: [5, 15], grade: 'mid', items: ['nineSuns', 'corePill', 'coreRecipe', 'demonBlade', 'goldenBell', 'cloudStep', 'beastEgg', 'spiritVein', 'fireLotus', 'fireLotus', 'lotusRecipe'], picks: 2 },
   },
   lotusRealm: {
     label: 'Sunken Lotus Realm', every: null, firstDay: 540, maxRealm: 'foundation', party: 5, days: 16, danger: [250, 500], element: 'wood',
     text: 'A drowned garden realm rich in herbs, found once in a generation.',
-    loot: { stones: [300, 800], grade: 'low', items: ['rareHerb', 'rareHerb', 'foundationPill', 'foundationRecipe', 'goldenBell', 'spiritVein'], picks: 3 },
+    loot: { stones: [300, 800], grade: 'low', items: ['rareHerb', 'rareHerb', 'foundationPill', 'foundationRecipe', 'goldenBell', 'spiritVein', 'serpentBile', 'serpentRecipe'], picks: 3 },
   },
 };
 export const ANNOUNCE_DAYS = 25; // notice before a realm opens
@@ -249,17 +271,17 @@ export const JOBS_ON_BOARD = 4;
 // ---- Auctions and the market ----
 export const AUCTION_EVERY = 180;
 export const AUCTION_FIRST = 150;
-export const AUCTION_POOL = ['azureCloud', 'flyingSword', 'goldenBell', 'cloudStep', 'jadeSword', 'foundationRecipe', 'foundationPill', 'jadeSwordPlan', 'nineSuns', 'spiritVein', 'formationDisk'];
-export const MARKET_POOL = ['herb', 'ore', 'rareHerb', 'qiPill', 'healPill', 'ironSword', 'talismanCharge', 'flyingSword', 'azureCloud', 'demonCore'];
+export const AUCTION_POOL = ['azureCloud', 'flyingSword', 'goldenBell', 'cloudStep', 'jadeSword', 'foundationRecipe', 'foundationPill', 'jadeSwordPlan', 'nineSuns', 'spiritVein', 'formationDisk', 'marrowRecipe', 'boneSaberPlan', 'starSwordPlan'];
+export const MARKET_POOL = ['herb', 'ore', 'rareHerb', 'qiPill', 'healPill', 'ironSword', 'talismanCharge', 'flyingSword', 'azureCloud', 'demonCore', 'wolfFang', 'spiritMushroom', 'wolfBloodRecipe', 'fangSwordPlan', 'mushroomRecipe'];
 export const MARKET_SIZE = 6;
 export const ERRAND_DAYS = 6;
 export const SELL_RATE = 0.6;
 
 // ---- Rivals, raids, tournaments ----
 export const RIVALS = [
-  { id: 'bloodMoon', name: 'Blood Moon Sect', color: '#8f1d22', strength: 150, growth: 0.3, relation: -30, nature: -30 },
-  { id: 'azureSword', name: 'Azure Sword Pavilion', color: '#3b5f8a', strength: 120, growth: 0.25, relation: 0, nature: 0 },
-  { id: 'hundredHerb', name: 'Hundred Herb Valley', color: '#4d7a3e', strength: 70, growth: 0.15, relation: 25, nature: 25 },
+  { id: 'bloodMoon', name: 'Blood Moon Sect', color: '#8f1d22', strength: 150, growth: 0.3, relation: -30, nature: -30, patriarch: 'Patriarch Xue Wuya', temper: 'ruthless' as const },
+  { id: 'azureSword', name: 'Azure Sword Pavilion', color: '#3b5f8a', strength: 120, growth: 0.25, relation: 0, nature: 0, patriarch: 'Sword Master Ling Xiao', temper: 'proud' as const },
+  { id: 'hundredHerb', name: 'Hundred Herb Valley', color: '#4d7a3e', strength: 70, growth: 0.15, relation: 25, nature: 25, patriarch: 'Valley Mistress Bai Lian', temper: 'gentle' as const },
 ];
 export const HOSTILE = -20;
 export const RAID_CHANCE = 1 / 140;
@@ -386,15 +408,17 @@ export interface HuntGround {
   element: Element;
   /** Renown needed before your hunters dare go. */
   renown: number;
+  /** Ingredient its demons drop. */
+  drop: string;
   /** Neighbouring sects that hunt here too. */
   rivals: string[];
   text: string;
 }
 export const HUNT_GROUNDS: Record<string, HuntGround> = {
-  demonWoods: { label: 'Demon Woods', x: 60, y: 42, reward: 1, danger: 1, element: 'wood', renown: 0, rivals: ['hundredHerb'], text: 'Weak forest demons on your doorstep. Safe, steady stones.' },
-  wolfRidge: { label: 'Grey Wolf Ridge', x: 34, y: 16, reward: 1.7, danger: 1.8, element: 'metal', renown: 40, rivals: ['azureSword'], text: 'Iron-furred wolf demons hunt in packs along the ridge.' },
-  serpentMarsh: { label: 'Black Serpent Marsh', x: 80, y: 74, reward: 2.6, danger: 3, element: 'water', renown: 120, rivals: ['bloodMoon', 'hundredHerb'], text: 'Venomous serpents and richer cores. The Blood Moon Sect hunts here.' },
-  boneCanyon: { label: 'White Bone Canyon', x: 14, y: 72, reward: 4, danger: 5, element: 'earth', renown: 300, rivals: ['bloodMoon', 'azureSword'], text: 'Ancient demon bones and the things that feed on them. Mid-grade stones for the strong.' },
+  demonWoods: { label: 'Demon Woods', x: 60, y: 42, reward: 1, danger: 1, element: 'wood', renown: 0, drop: 'spiritMushroom', rivals: ['hundredHerb'], text: 'Weak forest demons on your doorstep. Safe, steady stones.' },
+  wolfRidge: { label: 'Grey Wolf Ridge', x: 34, y: 16, reward: 1.7, danger: 1.8, element: 'metal', renown: 40, drop: 'wolfFang', rivals: ['azureSword'], text: 'Iron-furred wolf demons hunt in packs along the ridge.' },
+  serpentMarsh: { label: 'Black Serpent Marsh', x: 80, y: 74, reward: 2.6, danger: 3, element: 'water', renown: 120, drop: 'serpentBile', rivals: ['bloodMoon', 'hundredHerb'], text: 'Venomous serpents and richer cores. The Blood Moon Sect hunts here.' },
+  boneCanyon: { label: 'White Bone Canyon', x: 14, y: 72, reward: 4, danger: 5, element: 'earth', renown: 300, drop: 'boneMarrow', rivals: ['bloodMoon', 'azureSword'], text: 'Ancient demon bones and the things that feed on them. Mid-grade stones for the strong.' },
 };
 export const DEFAULT_HUNT = 'demonWoods';
 /** Chance per hunt of meeting a neighbouring sect's hunters at a shared ground. */
@@ -497,3 +521,31 @@ export const TREASURE_EFFECT = {
   formationDisk: { defence: 60, max: 3 },
   beastEgg: { defence: 120, max: 1 },
 };
+
+// ---- Crafting fed from outside ----
+/** Share of market value the sect's institute pays a disciple for ingredients from their own 40%. */
+export const INSTITUTE_RATE = 0.8;
+/** Chance per working day that an alchemist or smith works out an unknown recipe whose ingredients are all in stock. */
+export const DISCOVER_CHANCE = 0.01;
+/** Chance a hunted demon drops its ground's ingredient. */
+export const DROP_CHANCE = 0.35;
+/** Days a power or strong-qi pill lasts. */
+export const BOOST_DAYS = { wolfBlood: 15, mushroom: 10 };
+/** Hall prices and stock targets for the crafted goods, for new games and upgraded saves. */
+export const NEW_HALL: Record<string, number> = { mushroomPill: 30, wolfBloodPill: 35, serpentElixir: 50, marrowPill: 220, lotusPill: 700, fangSword: 110, starSword: 500, boneSaber: 1600 };
+export const NEW_PILL_TARGETS: Record<string, number> = { mushroomPill: 4, wolfBloodPill: 3, serpentElixir: 2, marrowPill: 1, lotusPill: 1 };
+export const NEW_FORGE_TARGETS: Record<string, number> = { fangSword: 2, starSword: 1, boneSaber: 1 };
+
+// ---- Rival personalities and hard choices ----
+export const TEMPER_TEXT = {
+  ruthless: 'Ruthless: raids often, lures away unhappy disciples, never forgets.',
+  proud: 'Proud: respects strength, takes every slight personally, competes for every treasure.',
+  gentle: 'Gentle: prefers trade and friendship, slow to anger.',
+};
+/** Grudge gained when you beat them, and its monthly fade. */
+export const GRUDGE = { raidRepelled: 15, huntClash: 5, realm: 10, refuge: 20, refused: 30, fade: 2 };
+export const ALLIANCE = { relation: 60, help: 0.25 };
+/** Chance each month (on the 10th) of a hard choice. */
+export const DILEMMA_CHANCE = 0.3;
+/** Chance another sect's party is in the same secret realm. */
+export const REALM_RIVALRY = 0.5;

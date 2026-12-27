@@ -1,5 +1,5 @@
 // Parties away from the sect: secret realms, jobs, steward errands. Resolved when they return.
-import { ITEMS, OUTCOMES, PERMADEATH, SECRET_REALMS } from './data';
+import { GRUDGE, ITEMS, OUTCOMES, PERMADEATH, REALM_RIVALRY, SECRET_REALMS } from './data';
 import { chance, pick, rand, randInt } from './rng';
 import { partyPower } from './rules';
 import { foundStones, shareTreasures } from './spoils';
@@ -62,7 +62,23 @@ function fight(s: GameState, p: Party, members: Disciple[], offline: boolean): v
     const sect = foundStones(s, members, realm.loot.grade, st);
     if (st) found.push(`${st} ${realm.loot.grade}-grade stones (${sect} to the sect)`);
     const lucky = members.some((d) => sig(d, 'fortune') && chance(s, sig(d, 'fortune') / 100));
-    const picks = Math.round(realm.loot.picks * o.loot) + (lucky && o.loot > 0 ? 1 : 0);
+    let picks = Math.round(realm.loot.picks * o.loot) + (lucky && o.loot > 0 ? 1 : 0);
+    // Another sect's party is inside too: whoever is stronger takes the better treasure.
+    if (o.loot > 0 && chance(s, REALM_RIVALRY)) {
+      const r = pick(s, s.rivals.filter((x) => !x.ally));
+      if (r) {
+        const mine = partyPower(s, members, realm.element) * (0.8 + rand(s) * 0.4);
+        if (mine >= r.strength * (r.temper === 'proud' ? 0.45 : 0.35)) {
+          picks++;
+          r.grudge = Math.min(100, (r.grudge ?? 0) + GRUDGE.realm);
+          found.push(`a treasure won from a ${r.name} party`);
+        } else {
+          picks = Math.max(0, picks - 1);
+          for (const d of members) if (chance(s, 0.3)) injure(d, randInt(s, 5, 12));
+          found.push(`(a ${r.name} party beat them to one treasure)`);
+        }
+      }
+    }
     const items: string[] = [];
     for (let i = 0; i < picks; i++) items.push(pick(s, realm.loot.items));
     found.push(...items.map((id) => ITEMS[id].label));

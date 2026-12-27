@@ -1,8 +1,8 @@
 // What disciples find is split: the sect takes 60%, the finder keeps 40% and picks which
 // treasures are theirs. They use what they keep (equip it, study it, save it for their own
 // tribulation) and sell the rest. They also buy from the sect with contribution or their own stones.
-import { GRADE_VALUE, GREEDY_TITHE, ITEMS, NEXT_REALM, PURSE_BURN, STONES_PER_POINT, TITHE, TRIBULATION_PILL } from './data';
-import { gain } from './stones';
+import { BOOST_DAYS, GRADE_VALUE, GREEDY_TITHE, INSTITUTE_RATE, ITEMS, SELL_RATE, NEXT_REALM, PURSE_BURN, STONES_PER_POINT, TITHE, TRIBULATION_PILL } from './data';
+import { gain, pay } from './stones';
 import { chance } from './rng';
 import { addItem, log } from './state';
 import type { Disciple, GameState, Grade } from './types';
@@ -30,7 +30,9 @@ export function desire(d: Disciple, id: string): number {
   if (it.kind === 'skill') return !d.skills.includes(id) && d.skills.length < 3 && d.learning?.item !== id ? it.value * 2 : 0;
   if (it.kind === 'method') return (it.qiMult ?? 0) > (ITEMS[d.method].qiMult ?? 0) && d.learning?.item !== id ? it.value * 2 : 0;
   if (NEXT_REALM[d.realm] && id === TRIBULATION_PILL[d.realm] && !d.bag.includes(id)) return it.value * 2;
-  if (id === 'qiPill' || id === 'healPill' || id === 'talismanCharge') return it.value * 1.2;
+  if (id === 'marrowPill') return d.constitution < 10 ? it.value * 2 : 0;
+  if (id === 'lotusPill') return d.comprehension < 10 ? it.value * 2 : 0;
+  if (['qiPill', 'healPill', 'talismanCharge', 'mushroomPill', 'wolfBloodPill', 'serpentElixir'].includes(id)) return it.value * 1.2;
   return 0;
 }
 
@@ -69,7 +71,14 @@ export function receive(s: GameState, d: Disciple, id: string): void {
   const it = ITEMS[id];
   d.bag ??= [];
   if (desire(d, id) <= 0) {
-    d.purse += it.value; // sold at the market
+    // Ingredients go to the sect's institute for stones, so the alchemists and smiths can use them.
+    const price = Math.round(it.value * INSTITUTE_RATE);
+    if (it.kind === 'material' && pay(s, price)) {
+      addItem(s, id);
+      d.purse += price;
+      return;
+    }
+    d.purse += Math.round(it.value * SELL_RATE); // sold at the market
     return;
   }
   if (it.kind === 'artifact') {
@@ -80,8 +89,18 @@ export function receive(s: GameState, d: Disciple, id: string): void {
     if (!d.learning) d.learning = { item: id, days: 20 };
     else d.bag.push(id);
     log(s, `${d.name} keeps the ${it.label} to study.`, 'good');
-  } else if (id === 'qiPill') d.pillDays += 10;
-  else d.bag.push(id);
+  } else if (!takePill(d, id)) d.bag.push(id);
+}
+
+/** Pills that act the moment they are taken. False if it should be kept for later. */
+export function takePill(d: Disciple, id: string): boolean {
+  d.boosts ??= {};
+  if (id === 'qiPill') d.pillDays += 10;
+  else if (id === 'mushroomPill') d.boosts.mushroom = (d.boosts.mushroom ?? 0) + BOOST_DAYS.mushroom;
+  else if (id === 'marrowPill') d.constitution = Math.min(10, d.constitution + 1);
+  else if (id === 'lotusPill') d.comprehension = Math.min(10, d.comprehension + 1);
+  else return false;
+  return true;
 }
 
 /** Uses one of their own items if they have it. */

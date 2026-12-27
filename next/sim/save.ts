@@ -1,5 +1,5 @@
 // Saves: versioned JSON with migrations, plus offline catch-up.
-import { MS_PER_DAY, OFFLINE_CAP_HOURS, OFFLINE_SPEED, RIVALS, SAVE_VERSION } from './data';
+import { MS_PER_DAY, NEW_FORGE_TARGETS, NEW_HALL, NEW_PILL_TARGETS, OFFLINE_CAP_HOURS, OFFLINE_SPEED, RIVALS, SAVE_VERSION } from './data';
 import { advanceDays } from './tick';
 import { backfillPersona } from './persona';
 import { maxSpirit } from './techniques';
@@ -41,6 +41,20 @@ export const MIGRATIONS: Record<number, Migration> = {
     // An old bug could turn a missing item count into NaN, which broke tribulations.
     for (const [k, v] of Object.entries(save.state.items)) if (typeof v !== 'number' || Number.isNaN(v)) save.state.items[k] = 0;
     return { ...save, version: 4 };
+  },
+  // v5: new ingredients, pills and artifacts; offer the new pills in the hall and stock targets.
+  4: (save) => {
+    const p = save.state.policies;
+    p.hall = { ...NEW_HALL, ...p.hall };
+    p.pillTargets = { ...NEW_PILL_TARGETS, ...p.pillTargets };
+    p.forgeTargets = { ...NEW_FORGE_TARGETS, ...p.forgeTargets };
+    for (const r of save.state.rivals) {
+      const base = RIVALS.find((x) => x.id === r.id);
+      r.patriarch ??= base?.patriarch;
+      r.temper ??= base?.temper;
+      r.grudge ??= 0;
+    }
+    return { ...save, version: 5 };
   },
 };
 

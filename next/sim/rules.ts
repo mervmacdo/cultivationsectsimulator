@@ -1,6 +1,6 @@
 // Derived values. Pure functions of state; nothing here changes anything.
 import {
-  DROUGHT, TREASURE_EFFECT,
+  ALLIANCE, DROUGHT, TREASURE_EFFECT,
   ARRAY_DEFENCE, ARRAY_QI, BASE_CAPACITY, BASE_QI, BUILD_DAYS, BUILDINGS, DORM_CAPACITY, FORMATION_QI, GRADE_VALUE,
   INSTRUCTOR_QI, ITEMS, NEXT_REALM, PILL_QI, POST_QI, PURSE_BURN, PURSE_QI, REALMS, ROOT_MULT, SECLUSION_QI,
   WALL_DEFENCE, BACKGROUNDS, MAP_TIERS,
@@ -75,6 +75,7 @@ export function dailyQi(s: GameState, d: Disciple): number {
   qi *= d.post === 'none' ? SECLUSION_QI : POST_QI;
   if (d.purse >= PURSE_BURN[d.realm]) qi *= 1 + PURSE_QI;
   if (d.pillDays > 0) qi *= 1 + PILL_QI;
+  if ((d.boosts?.mushroom ?? 0) > 0) qi *= 2;
   if (d.traits.includes('diligent')) qi *= 1.2;
   const r = rankOf(d);
   if ((r === 'outer' || r === 'inner') && onPost(s, 'instructor').length) qi *= 1 + INSTRUCTOR_QI;
@@ -91,6 +92,7 @@ export function power(s: GameState, d: Disciple): number {
   if (d.traits.includes('proud')) p *= 1.1;
   p *= BACKGROUNDS[d.background]?.power ?? 1;
   p *= 1 + sig(d, 'attack') / 100;
+  if ((d.boosts?.wolfBlood ?? 0) > 0) p *= 1.25;
   p += sig(d, 'beastBond');
   if (d.weapon) p += ITEMS[d.weapon]?.power ?? 0;
   void s;
@@ -106,8 +108,11 @@ export function partyPower(s: GameState, members: Disciple[], element?: Element)
   return members.some((d) => d.traits.includes('kind')) ? sum * 1.1 : sum;
 }
 
+const ALLIANCE_HELP = ALLIANCE.help;
+
 export function defence(s: GameState): number {
   let total = s.buildings.wall * WALL_DEFENCE + s.buildings.array * ARRAY_DEFENCE;
+  for (const r of s.rivals) if (r.ally) total += r.strength * ALLIANCE_HELP;
   total += TREASURE_EFFECT.formationDisk.defence * Math.min(TREASURE_EFFECT.formationDisk.max, s.items.formationDisk ?? 0);
   total += TREASURE_EFFECT.beastEgg.defence * Math.min(TREASURE_EFFECT.beastEgg.max, s.items.beastEgg ?? 0);
   for (const d of s.disciples) {

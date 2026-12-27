@@ -1,6 +1,6 @@
 // New games, new disciples, and small helpers every module shares.
 import {
-  BACKGROUNDS, BUILDINGS, GIVEN, LOG_LIMIT, SPIRIT, RIVALS, ROOT_WEIGHTS, SAVE_VERSION, STARTING_ITEMS, SURNAMES, TALENTS, TRAITS,
+  BACKGROUNDS, BUILDINGS, GIVEN, LOG_LIMIT, NEW_FORGE_TARGETS, NEW_HALL, NEW_PILL_TARGETS, SPIRIT, RIVALS, ROOT_WEIGHTS, SAVE_VERSION, STARTING_ITEMS, SURNAMES, TALENTS, TRAITS,
 } from './data';
 import { chance, pick, randInt, weighted } from './rng';
 import { rollPersona } from './persona';
@@ -100,9 +100,9 @@ export function newGame(seed = Date.now() >>> 0): GameState {
     events: [],
     policies: {
       stipend: { outer: 10, inner: 20, core: 80, elder: 150 },
-      hall: { qiPill: 12, healPill: 8, ironSword: 50 },
-      pillTargets: { qiPill: 6, healPill: 4, foundationPill: 1, corePill: 1 },
-      forgeTargets: { ironSword: 2, jadeSword: 1 },
+      hall: { qiPill: 12, healPill: 8, ironSword: 50, ...NEW_HALL },
+      pillTargets: { qiPill: 6, healPill: 4, foundationPill: 1, corePill: 1, ...NEW_PILL_TARGETS },
+      forgeTargets: { ironSword: 2, jadeSword: 1, ...NEW_FORGE_TARGETS },
       libraryFee: 30,
     },
     doneRealms: [],
