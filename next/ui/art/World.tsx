@@ -2,7 +2,7 @@
 // to their post, work you can see, a walk home, evening cultivation. Hunters go out to the
 // Demon Woods and fight; what they gain floats up over their heads.
 import type { BuildingId, Disciple, GameState } from '../../sim';
-import { BUILDINGS, SECRET_REALMS, TALENTS } from '../../sim';
+import { BUILDINGS, SECRET_REALMS, SECT_RANKS, TALENTS } from '../../sim';
 
 export const T = 16;
 export const W = 64;
@@ -302,6 +302,34 @@ function Tool({ post }: { post: Disciple['post'] }) {
   }
 }
 
+/** Sect rank on show at the gate: one banner per rank on each side, the rank's name under the arch,
+ *  red war banners while a promotion trial runs, and a burst of colour for a few days after a promotion. */
+function RankBanners({ s, gx, gy }: { s: GameState; gx: number; gy: number }) {
+  const r = (s.sectRank ?? 0) + 1;
+  const trial = !!s.trial;
+  const fresh = (s.news ?? []).some((n) => n.icon === '🎌' && s.day - n.day <= 3);
+  const flags = [];
+  for (let i = 0; i < r; i++) {
+    for (const side of [-1, 1]) {
+      const x = (gx + side * (3.2 + i * 1.4)) * T;
+      const y = (gy - 0.4) * T;
+      flags.push(
+        <g key={`${i}${side}`} transform={`translate(${x} ${y})`}>
+          <line x1="0" y1="0" x2="0" y2={-T * 1.6} stroke="#3b2f22" strokeWidth="1.6" />
+          <path d={`M0 ${-T * 1.6} h${side * 10} l${side * -3} 5 l${side * 3} 5 h${side * -10} Z`} fill={trial ? '#b3362a' : '#2f6f62'} stroke="#1f2522" strokeWidth="0.6" className="flag" />
+        </g>,
+      );
+    }
+  }
+  return (
+    <g className="rankBanners">
+      {flags}
+      <text x={gx * T} y={(gy + 1.25) * T} textAnchor="middle" className="lbl big">{trial ? '⚔️ Promotion trial' : SECT_RANKS[r - 1].label}</text>
+      {fresh && [0, 1, 2, 3, 4].map((i) => <circle key={i} cx={(gx + (i - 2) * 1.6) * T} cy={(gy - 2.5 - (i % 2)) * T} r="10" fill="none" stroke={['#e8c35a', '#b3362a', '#2f6f62', '#e8c35a', '#b3362a'][i]} strokeWidth="2.5" className="orderPing burst" style={{ animationDelay: `${i * 0.25}s` }} />)}
+    </g>
+  );
+}
+
 export function WorldView({ state, progress, selected, onSelect }: { state: GameState; progress: number; selected: string | null; onSelect: (id: string | null) => void }) {
   const L = layout(state);
   const P = L.plots;
@@ -398,6 +426,7 @@ export function WorldView({ state, progress, selected, onSelect }: { state: Game
       <rect x={(L.gate.x + 1.9) * T - 6} y={(L.gate.y - 1.1) * T} width="6" height={1.5 * T} fill="#a8322a" stroke="#1f2522" strokeWidth="0.8" />
       <path d={`M${(L.gate.x - 2.6) * T} ${(L.gate.y - 1.0) * T} q ${T * 0.4} ${-T * 0.1} ${T * 0.6} ${-T * 0.5} H${(L.gate.x + 2.0) * T} q ${T * 0.2} ${T * 0.4} ${T * 0.6} ${T * 0.5} Z`} fill="#2c3e3a" stroke="#1f2522" />
       <rect x={(L.gate.x - 0.9) * T} y={(L.gate.y - 1.05) * T} width={1.8 * T} height="7" fill="#e8c35a" stroke="#1f2522" strokeWidth="0.6" />
+      <RankBanners s={state} gx={L.gate.x} gy={L.gate.y} />
       <ellipse cx={L.pond.x * T} cy={L.pond.y * T} rx={2.3 * T} ry={1.35 * T} fill="#cdbf9c" />
       <ellipse cx={L.pond.x * T} cy={L.pond.y * T} rx={2.1 * T} ry={1.2 * T} fill="url(#pondG)" />
       <circle cx={(L.pond.x - 0.8) * T} cy={(L.pond.y - 0.2) * T} r="4" fill="#5f8a4a" /><circle cx={(L.pond.x + 0.6) * T} cy={(L.pond.y + 0.4) * T} r="3.5" fill="#5f8a4a" /><circle cx={(L.pond.x + 0.6) * T} cy={(L.pond.y + 0.4) * T} r="1.4" fill="#f0b8c4" />

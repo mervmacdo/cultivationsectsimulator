@@ -2,7 +2,7 @@
 // secret realms as they open, parties on the road, raids on the march. Widens as the sect grows.
 import { useEffect, useRef, useState } from 'react';
 import {
-  DEFAULT_HUNT, HOSTILE, HUNT_GROUNDS, MAP_POS, MAP_TIERS, SECRET_REALMS, mapTier, setHuntGround, type GameState, type Party,
+  DEFAULT_HUNT, HOSTILE, HUNT_GROUNDS, MAP_POS, MAP_TIERS, SECRET_REALMS, mapTier, setHuntGround, canHunt, type GameState, type Party,
 } from '../../sim';
 import type { PanelProps } from '../common';
 import { hash } from './World';
@@ -215,8 +215,8 @@ function Info({ state: s, run, pick, onCalendar }: PanelProps & { pick: Pick; on
         <strong>👹 {g.label}</strong>
         <p className="small">{g.text} Rewards ×{g.reward}, danger ×{g.danger}. Element: {g.element}. Also hunted by: {names || 'nobody'}.</p>
         {on ? <p className="small good">Your demon hunters hunt here.</p> : (
-          <button className="primary" disabled={s.renown < g.renown} onClick={() => run((st) => setHuntGround(st, pick.id))}>
-            {s.renown < g.renown ? `Needs ${g.renown} renown` : 'Send our hunters here'}
+          <button className="primary" disabled={!!canHunt(s, pick.id) || s.renown < g.renown} onClick={() => run((st) => setHuntGround(st, pick.id))}>
+            {canHunt(s, pick.id) ?? (s.renown < g.renown ? `Needs ${g.renown} renown` : 'Send our hunters here')}
           </button>
         )}
       </div>

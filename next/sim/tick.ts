@@ -6,6 +6,7 @@ import { lifespanDays } from './rules';
 import { log } from './state';
 import { resolveTribulation, startTribulation } from './tribulation';
 import { worldDay } from './world';
+import { trialDay } from './ranks';
 import { fallSect } from './fall';
 import { PERMADEATH } from './data';
 import type { GameState } from './types';
@@ -41,6 +42,7 @@ function step(s: GameState, offline: boolean, interactive: boolean): void {
     if (interactive && !offline) startTribulation(s);
     else resolveTribulation(s, offline);
   }
+  trialDay(s);
   tickEvents(s, offline);
   if (!s.disciples.length && !s.parties.length) fallSect(s, 'empty');
 }

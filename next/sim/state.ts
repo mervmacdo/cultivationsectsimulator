@@ -107,6 +107,7 @@ export function newGame(seed = Date.now() >>> 0): GameState {
     },
     doneRealms: [],
     log: [],
+    sectRank: 0,
   };
   for (let i = 0; i < 4; i++) s.disciples.push(makeDisciple(s));
   // A balanced start: one of each core job is easy to fill.

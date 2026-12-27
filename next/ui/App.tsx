@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { GAME_TITLE, dateLabel, renameSect, type GameState, type Speed } from '../sim';
+import { GAME_TITLE, SECT_RANKS, dateLabel, rankGoals, renameSect, type GameState, type Speed } from '../sim';
 import { boot, useGame, type Boot } from './useGame';
 import { WorldView } from './art/World';
 import { SelectedPanel } from './panels/Selected';
@@ -22,7 +22,7 @@ const TABS = [
   { id: 'disciples', label: '🧘 Orders' },
   { id: 'calendar', label: '📅 Calendar' },
   { id: 'stores', label: '📦 Stores' },
-  { id: 'build', label: '🔨 Build' },
+  { id: 'build', label: '🔨 Build & rank' },
   { id: 'world', label: '🗺️ World' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
@@ -50,7 +50,7 @@ function Game({ initial }: { initial: Boot }) {
   autoRef.current = autoPause;
   const onUrgent = useCallback(() => { if (autoRef.current) setSpeed(0); }, [setSpeed]);
   const { alerts, dismiss } = useAlerts(state, onUrgent);
-  const openAlert = (a: Alert) => (a.target === 'calendar' ? setTab('calendar') : a.target === 'disciple' ? select(a.ref ?? null) : setFlash((n) => n + 1));
+  const openAlert = (a: Alert) => (a.target === 'rank' ? setTab('build') : a.target === 'calendar' ? setTab('calendar') : a.target === 'disciple' ? select(a.ref ?? null) : setFlash((n) => n + 1));
   const select = (id: string | null) => {
     setSelected(id);
     if (!id) return;
@@ -115,7 +115,12 @@ function Game({ initial }: { initial: Boot }) {
           <span className="seal">宗</span>
           <div>
             <h1>{state.sectName}</h1>
-            <div className="sub">{GAME_TITLE} · {dateLabel(state.day)}</div>
+            <div className="sub">
+              {dateLabel(state.day)}
+              <button className="rankBadge" title={`${GAME_TITLE}: your sect's rank. Tap to see how to rise.`} onClick={() => { setTab('build'); if (window.matchMedia('(max-width: 820px)').matches) setTimeout(() => document.querySelector('.side')?.scrollIntoView({ behavior: 'smooth' }), 50); }}>
+                {'🎌'.repeat((state.sectRank ?? 0) + 1)} {SECT_RANKS[state.sectRank ?? 0].label}{state.trial ? ' ⚔️' : rankGoals(state).length && rankGoals(state).every((g) => g.done) ? ' ❗' : ''}
+              </button>
+            </div>
             <div className="dayBar"><div style={{ width: `${game.dayProgress * 100}%` }} /></div>
           </div>
         </div>

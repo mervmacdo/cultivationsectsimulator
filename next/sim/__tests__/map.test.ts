@@ -9,6 +9,7 @@ function ok(r: { ok: boolean; state?: GameState; error?: string }): GameState {
 describe('the region map', () => {
   it('far hunting grounds need renown first', () => {
     const s = newGame(31);
+    s.sectRank = 3;
     expect(setHuntGround(s, 'boneCanyon').ok).toBe(false);
     s.renown = 500;
     expect(ok(setHuntGround(s, 'boneCanyon')).policies.huntGround).toBe('boneCanyon');
@@ -19,6 +20,7 @@ describe('the region map', () => {
     const run = (ground: string) => [32, 33, 34, 35].reduce((sum, seed) => {
       let s = newGame(seed);
       s.renown = 500;
+      s.sectRank = 3;
       s = ok(setPost(s, s.disciples[0].id, 'hunter'));
       s = ok(setHuntGround(s, ground));
       const before = stonesValue(s);

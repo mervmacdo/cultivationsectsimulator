@@ -17,6 +17,9 @@ const CAUSE_TEXT: Record<FallCause, string> = {
 /** Mutates s. Everything is cut down, but the sect, its knowledge and its survivors remain. */
 export function fallSect(s: GameState, cause: FallCause, by?: string): void {
   s.falls = (s.falls ?? 0) + 1;
+  // A fallen sect loses a rank and any trial under way.
+  s.sectRank = Math.max(0, (s.sectRank ?? 0) - 1);
+  s.trial = undefined;
   const lostLevels: string[] = [];
   for (const b of Object.keys(s.buildings) as (keyof GameState['buildings'])[]) {
     const keep = Math.max(b === 'hall' ? 1 : 0, Math.floor(s.buildings[b] * FALL.keepBuildings));

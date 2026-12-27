@@ -256,6 +256,7 @@ function craftToward(s: GameState, d: Disciple, kind: 'recipe' | 'plan' | 'patte
   const twin = chance(s, sig(d, 'doubleCraft') / 100);
   addItem(s, r.makes!, twin ? 2 : 1);
   credit(d, r.makes!, twin ? 2 : 1);
+  s.craftedTotal = (s.craftedTotal ?? 0) + (twin ? 2 : 1);
   d.fx!.push(`+${twin ? 2 : 1} ${ITEMS[r.makes!].icon}`);
   const big = ITEMS[r.makes!].value >= 300;
   log(s, `${d.name} ${kind === 'recipe' ? 'brews' : kind === 'plan' ? 'forges' : 'writes'} a ${ITEMS[r.makes!].label}.`, big ? 'good' : 'info');

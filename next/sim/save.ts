@@ -1,4 +1,5 @@
 // Saves: versioned JSON with migrations, plus offline catch-up.
+import { rankForExisting } from './ranks';
 import { MS_PER_DAY, NEW_FORGE_TARGETS, NEW_HALL, NEW_PILL_TARGETS, OFFLINE_CAP_HOURS, OFFLINE_SPEED, RIVALS, SAVE_VERSION } from './data';
 import { advanceDays } from './tick';
 import { backfillPersona } from './persona';
@@ -71,6 +72,12 @@ export const MIGRATIONS: Record<number, Migration> = {
     p.pillTargets = { ...NEW_PILL_TARGETS, ...p.pillTargets };
     for (const d of save.state.disciples) d.craftSkill ??= 0;
     return { ...save, version: 7 };
+  },
+  // v8: sect ranks. An existing sect keeps everything: it starts at the rank that already covers what it has.
+  7: (save) => {
+    save.state.sectRank = rankForExisting(save.state);
+    save.state.rankSince = save.state.day;
+    return { ...save, version: 8 };
   },
 };
 

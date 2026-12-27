@@ -2,6 +2,7 @@
 import { BUILDINGS, ERRAND_DAYS, HUNT_GROUNDS, ITEMS, NEXT_REALM, POSTS, RECRUIT_COST, SECRET_REALMS, SELL_RATE, TRIBULATION, TRIBULATION_PILL } from './data';
 import { strike } from './tribulation';
 import { chooseEventIn } from './events';
+import { canBuild, canHunt, rankGoals, trialFor, trialOdds, TRIAL } from './ranks';
 import { buildCost, buildDays, capacity, isAvailable, realmIndex } from './rules';
 import { gain, pay } from './stones';
 import { log, newId, takeItem } from './state';
@@ -63,6 +64,8 @@ export function build(state: GameState, b: BuildingId): ActionResult {
   return act(state, (s) => {
     if (s.construction) return `Already building the ${BUILDINGS[s.construction.building].label}.`;
     if (s.buildings[b] >= BUILDINGS[b].max) return 'Already at its highest level.';
+    const locked = canBuild(s, b);
+    if (locked) return locked;
     if (b !== 'hall' && s.buildings[b] >= s.buildings.hall + 1) return 'Upgrade the Main Hall first.';
     const cost = buildCost(s, b);
     if (!pay(s, cost)) return `Needs ${cost} stones.`;
@@ -268,8 +271,24 @@ export function setHuntGround(state: GameState, id: string): ActionResult {
   return act(state, (s) => {
     const g = HUNT_GROUNDS[id];
     if (!g) return 'No such place.';
+    const locked = canHunt(s, id);
+    if (locked) return locked;
     if (s.renown < g.renown) return `Your hunters need ${g.renown} renown before they dare go to the ${g.label}.`;
     s.policies.huntGround = id;
     log(s, `Demon hunters will now hunt in the ${g.label}.`, 'info');
+  });
+}
+
+/** Call the promotion trial once every goal of the current rank is met. */
+export function beginTrial(state: GameState): ActionResult {
+  return act(state, (s) => {
+    const t = trialFor(s);
+    if (!t) return 'Your sect is at the highest rank there is, for now.';
+    if (s.trial) return 'A trial is already under way.';
+    if ((s.trialAfter ?? 0) > s.day) return `The sect is still recovering face. Try again in ${s.trialAfter! - s.day} days.`;
+    const left = rankGoals(s).filter((g) => !g.done);
+    if (left.length) return `Not ready: ${left.map((g) => g.text.toLowerCase()).join(', ')}.`;
+    s.trial = { ends: s.day + TRIAL.days };
+    log(s, `${t.label} begins. In ${TRIAL.days} days the sect will be judged (odds now ${Math.round(trialOdds(t) * 100)}%).`, 'big');
   });
 }

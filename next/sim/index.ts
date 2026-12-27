@@ -16,4 +16,6 @@ export type { SignatureOption } from './persona';
 export { maxSpirit, techIds, techInfo, techName, techCost, techDays, techLevel, isActive } from './techniques';
 export { desire } from './spoils';
 export { postForecast } from './forecast';
+export { SECT_RANKS, TRIAL, canBuild, canHunt, rankGoals, trialFor, trialOdds } from './ranks';
+export type { Goal, SectRank, Trial } from './ranks';
 export type { Forecast } from './forecast';

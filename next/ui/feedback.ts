@@ -1,6 +1,6 @@
 // Turns "state before" and "state after" a player action into a plain result: what changed, in numbers,
 // and who it is about. Shown in a card at the bottom of the screen wherever the player has scrolled.
-import { BUILDINGS, ITEMS, POSTS, RANK_LABEL, REALMS, defence, rankOf, stonesValue, type GameState } from '../sim';
+import { BUILDINGS, ITEMS, POSTS, RANK_LABEL, REALMS, defence, rankOf, stonesValue, trialFor, trialOdds, type GameState } from '../sim';
 
 export interface Result {
   id: number;
@@ -56,6 +56,12 @@ export function describe(a: GameState, b: GameState): Omit<Result, 'id' | 'ok'> 
     title ||= `Party sets out`;
     who ??= p.memberIds[0];
     lines.push(`${names} set out. Back in about ${p.daysLeft} days.`);
+  }
+  // Promotion trial called.
+  if (b.trial && !a.trial) {
+    const tr = trialFor(b)!;
+    title ||= `⚔️ ${tr.label} begins`;
+    lines.push(`Judged in ${b.trial.ends - b.day} days: ${Math.round(tr.score)} against ${tr.need}, ${Math.round(trialOdds(tr) * 100)}% to pass. Raise it before then to improve the odds. The flags at the gate turn red.`);
   }
   // Building.
   if (b.construction && (!a.construction || a.construction.building !== b.construction.building)) {

@@ -277,6 +277,16 @@ export interface GameState {
   debt?: number;
   /** Tribute you agreed to pay a stronger sect: stones each month. */
   tribute?: { rival: string; months: number; amount: number };
+  /** Pills, artifacts and talismans the sect's craftsmen have made, ever. */
+  craftedTotal?: number;
+  /** Sect rank, 0 = Fledgling Sect. Rises by passing promotion trials. */
+  sectRank?: number;
+  /** Day the current rank was reached. */
+  rankSince?: number;
+  /** A promotion trial under way, judged on this day. */
+  trial?: { ends: number };
+  /** After a failed trial, the next may start on this day. */
+  trialAfter?: number;
   /** Results worth a pop-up: a building finished, a party home. Newest last, kept short. */
   news?: { id: string; day: number; icon: string; text: string }[];
   /** After a fall, raiders leave the ruins alone until this day. */

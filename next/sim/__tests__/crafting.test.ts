@@ -12,6 +12,7 @@ describe('crafting fed from outside', () => {
   it('hunters bring home the ingredient of their hunting ground', () => {
     let s = newGame(40);
     s.renown = 100;
+    s.sectRank = 1;
     s = ok(setPost(s, s.disciples[0].id, 'hunter'));
     s = ok(setPost(s, s.disciples[1].id, 'hunter'));
     s = ok(setHuntGround(s, 'wolfRidge'));
