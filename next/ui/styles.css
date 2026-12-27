@@ -505,3 +505,5 @@ button.link { background: none; border: none; padding: 0 0 0 2px; color: var(--s
 .world .orderPing { transform-box: fill-box; transform-origin: center; animation: ping 1.2s ease-out 3; }
 @keyframes ping { from { opacity: 1; transform: scale(0.6); } to { opacity: 0; transform: scale(2.2); } }
 @media (max-width: 820px) { .app.hasResult .toasts { bottom: 190px; } }
+.followTag { position: absolute; top: 8px; right: 8px; z-index: 5; background: var(--card); border: 1px solid var(--ink); border-radius: 14px; padding: 4px 10px; font-size: 0.8rem; min-height: 0; }
+@media (max-width: 820px) { .followTag { position: sticky; display: inline-block; left: 8px; bottom: 8px; top: auto; margin-left: 8px; } }

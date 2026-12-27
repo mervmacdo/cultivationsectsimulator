@@ -58,6 +58,39 @@ function Game({ initial }: { initial: Boot }) {
     // On a phone the side panel sits below the view: bring it up so the orders are in reach.
     if (window.matchMedia('(max-width: 820px)').matches) setTimeout(() => document.querySelector('.side')?.scrollIntoView({ behavior: 'smooth' }), 50);
   };
+  // While following, keep the swipeable sect view centred on the disciple as they walk, until the player
+  // touches the view themselves.
+  const [follow, setFollow] = useState<string | null>(null);
+  useEffect(() => {
+    if (!follow) return;
+    let raf = 0;
+    const tick = () => {
+      const wrap = document.querySelector('.viewWrap');
+      const ring = document.querySelector('.world .selRing');
+      if (wrap && ring) {
+        const w = wrap.getBoundingClientRect();
+        const r = ring.getBoundingClientRect();
+        const dx = r.left + r.width / 2 - w.left - w.width / 2;
+        const dy = r.top + r.height / 2 - w.top - w.height / 2;
+        // Ease toward the target so the camera glides instead of jumping.
+        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) wrap.scrollTo({ left: wrap.scrollLeft + dx * 0.2, top: wrap.scrollTop + dy * 0.2 });
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    const wrap = document.querySelector('.viewWrap');
+    const stop = () => setFollow(null);
+    wrap?.addEventListener('touchstart', stop, { passive: true });
+    wrap?.addEventListener('wheel', stop, { passive: true });
+    wrap?.addEventListener('mousedown', stop);
+    return () => {
+      cancelAnimationFrame(raf);
+      wrap?.removeEventListener('touchstart', stop);
+      wrap?.removeEventListener('wheel', stop);
+      wrap?.removeEventListener('mousedown', stop);
+    };
+  }, [follow]);
+  useEffect(() => { if (follow && (selected !== follow || view !== 'sect' || !state.disciples.some((d) => d.id === follow && !d.partyId))) setFollow(null); }, [follow, selected, view, state]);
   /** "Watch": bring the sect view up and centre it on the disciple, so the order can be seen happening. */
   const watch = (id: string) => {
     setView('sect');
@@ -66,14 +99,7 @@ function Game({ initial }: { initial: Boot }) {
     setTab('disciple');
     setTimeout(() => {
       document.querySelector('.stage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      // Centre the swipeable view on them (on a phone the sect is wider than the screen).
-      const wrap = document.querySelector('.viewWrap');
-      const ring = document.querySelector('.world .selRing');
-      if (wrap && ring) {
-        const w = wrap.getBoundingClientRect();
-        const r = ring.getBoundingClientRect();
-        wrap.scrollTo({ left: wrap.scrollLeft + r.left + r.width / 2 - w.left - w.width / 2, top: wrap.scrollTop + r.top + r.height / 2 - w.top - w.height / 2, behavior: 'smooth' });
-      }
+      setFollow(id);
     }, 60);
   };
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -155,6 +181,7 @@ function Game({ initial }: { initial: Boot }) {
             )}
             {view === 'sect' && <button className="zoomBtn mobileOnly" onClick={() => setFit(!fit)}>{fit ? '🔍 Zoom in' : '🗺️ Whole map'}</button>}
             {speed === 0 && <div className="pausedTag">⏸ Paused</div>}
+            {follow && <button className="followTag" onClick={() => setFollow(null)}>👁 Following {state.disciples.find((d) => d.id === follow)?.name} · ✕</button>}
           </div>
           <Feed state={state} />
         </div>
