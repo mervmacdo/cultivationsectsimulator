@@ -481,6 +481,12 @@ export const BOON = { cost: 200, chance: 1 / 40, guidance: 0.3 };
 export const UPKEEP = { perDisciple: 4, perBuildingLevel: 6 };
 /** Months the treasury can't pay before buildings start to fall into ruin. */
 export const RUIN_AFTER = 2;
+/** Months unpaid before the sect is bankrupt and falls. */
+export const BANKRUPT_AFTER = 4;
+/** A battle lost this badly (your defence under this share of the attack) sacks the sect. */
+export const SACK_RATIO = 0.4;
+/** What survives a fall. */
+export const FALL = { keepBuildings: 0.5, keepStores: 0.3, keepRenown: 0.5, stones: 100, leaveBelow: 30, freshDisciples: 3, candidates: 4 };
 /** Demon beast tides: a horde comes down from the wilds every so often, stronger each year. */
 export const TIDE = { first: 200, every: [300, 420] as [number, number], warn: 20, base: 140, perDay: 0.25 };
 /** Chance per day of a disaster (earthquake, fire, qi drought), from day 120. */

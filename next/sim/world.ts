@@ -1,7 +1,7 @@
 // The calendar and the world: stipend day, recruits, the jobs board, the market, auctions,
 // secret realms, the tournament, rival sects and raids.
 import {
-  ANNOUNCE_DAYS, AUCTION_EVERY, COVET, DISASTER_CHANCE, RUIN_AFTER, TIDE, UPKEEP, AUCTION_FIRST, AUCTION_POOL, BUILDINGS, DAYS_PER_MONTH, DAYS_PER_YEAR, HOSTILE, ITEMS,
+  ANNOUNCE_DAYS, AUCTION_EVERY, BANKRUPT_AFTER, COVET, SACK_RATIO, DISASTER_CHANCE, RUIN_AFTER, TIDE, UPKEEP, AUCTION_FIRST, AUCTION_POOL, BUILDINGS, DAYS_PER_MONTH, DAYS_PER_YEAR, HOSTILE, ITEMS,
   JOB_TEMPLATES, JOBS_ON_BOARD, MARKET_POOL, MARKET_SIZE, RAID_CHANCE, SECRET_REALMS, STIPEND_EXPECTED, TOURNAMENT_DAY,
   TOURNAMENT_PRIZES,
 } from './data';
@@ -9,6 +9,7 @@ import { pushEvent } from './events';
 import { chance, pick, rand, randInt } from './rng';
 import { defence, isAvailable, onPost, partyPower, power, rankOf } from './rules';
 import { readyFor } from './techniques';
+import { fallSect } from './fall';
 import { sig } from './persona';
 import { gain, pay } from './stones';
 import { addItem, injure, log, makeDisciple, newId, ruinBuilding } from './state';
@@ -25,7 +26,7 @@ export function worldDay(s: GameState, offline: boolean): void {
   }
 
   const dom = s.day % DAYS_PER_MONTH;
-  if (dom === 1) payStipends(s);
+  if (dom === 1) payStipends(s, offline);
   if (dom === 15) newCandidates(s);
   if (dom === 2 || s.jobs.length === 0) refreshJobs(s);
   if (dom === 3 || s.market.length === 0) restockMarket(s);
@@ -77,19 +78,24 @@ export function worldDay(s: GameState, offline: boolean): void {
 }
 
 /** Monthly running costs. Unpaid months pile up: mood and loyalty fall, then buildings fall into ruin. */
-function payUpkeep(s: GameState): void {
+function payUpkeep(s: GameState, offline: boolean): void {
   const cost = upkeep(s);
   if (pay(s, cost)) {
     if (s.debt) log(s, `The treasury pays the sect's upkeep (${cost}) again.`, 'good');
     s.debt = 0;
     return;
   }
-  s.debt = (s.debt ?? 0) + 1;
+  // While you are away the sect scrapes by: no debt piles up, but hunger still hurts.
+  if (!offline) s.debt = (s.debt ?? 0) + 1;
   for (const d of s.disciples) {
     d.mood = Math.max(0, d.mood - 10);
     d.loyalty = Math.max(0, d.loyalty - 8);
   }
-  if (s.debt >= RUIN_AFTER) {
+  if (!offline && (s.debt ?? 0) >= BANKRUPT_AFTER) {
+    fallSect(s, 'bankrupt');
+    return;
+  }
+  if (!offline && (s.debt ?? 0) >= RUIN_AFTER) {
     const b = ruinBuilding(s);
     log(s, `The sect cannot pay its upkeep for the ${s.debt}${s.debt === 2 ? 'nd' : s.debt === 3 ? 'rd' : 'th'} month running. ${b ? `The ${b} falls into ruin.` : ''} Disciples whisper about leaving.`, 'bad');
   } else log(s, `The treasury cannot pay this month's upkeep of ${cost} stones. Disciples go hungry; another month like this and buildings will fall into ruin.`, 'bad');
@@ -115,8 +121,8 @@ function driftRelations(s: GameState): void {
   }
 }
 
-function payStipends(s: GameState): void {
-  payUpkeep(s);
+function payStipends(s: GameState, offline: boolean): void {
+  payUpkeep(s, offline);
   driftRelations(s);
   // Silver-tongued disciples keep the neighbours friendly.
   const charm = s.disciples.reduce((n, d) => n + sig(d, 'charisma'), 0);
@@ -241,6 +247,10 @@ function runTide(s: GameState, offline: boolean): void {
     }
     log(s, `The demon beast tide breaks against the sect. ${cores} demon cores, +15 renown.${extra}`, 'big');
     for (const d of home) if (chance(s, 0.15)) injure(d, randInt(s, 4, 10));
+    return;
+  }
+  if (def < horde * SACK_RATIO && !offline) {
+    fallSect(s, 'tide');
     return;
   }
   const ruined = [ruinBuilding(s), def < horde * 0.6 ? ruinBuilding(s) : null].filter(Boolean);

@@ -1,12 +1,13 @@
 // Moments that need the patriarch: each has options, and a cautious fallback taken if you
 // don't answer in time or are away.
-import { AUCTION_POOL, BOON, DROUGHT, EVENT_DAYS, RAID_FORCE, HOME_EVENT_CHANCE, HOSTILE, ITEMS, NEXT_REALM, REALMS, TRIBULATION } from './data';
+import { AUCTION_POOL, BOON, DROUGHT, SACK_RATIO, EVENT_DAYS, RAID_FORCE, HOME_EVENT_CHANCE, HOSTILE, ITEMS, NEXT_REALM, REALMS, TRIBULATION } from './data';
 import { chance, pick, rand, randInt } from './rng';
 import { defence, isAvailable, qiFor } from './rules';
 import { receive } from './spoils';
 import { canAfford, pay, stonesValue } from './stones';
 import { addItem, injure, log, newId, ruinBuilding, takeItem } from './state';
 import { readyFor } from './techniques';
+import { fallSect } from './fall';
 import type { GameState, PendingEvent } from './types';
 
 export interface EventOption {
@@ -133,6 +134,10 @@ export const EVENTS: Record<string, EventDef> = {
       const vault = Object.keys(s.items).filter((id) => (s.items[id] ?? 0) > 0 && ['treasure', 'artifact', 'method', 'skill'].includes(ITEMS[id]?.kind) && id !== 'basicBreath');
       const taken = vault.length ? pick(s, vault) : null;
       if (taken) takeItem(s, taken);
+      if (def < attack * SACK_RATIO && !offline) {
+        fallSect(s, 'raid', r.id);
+        return;
+      }
       const ruined = ruinBuilding(s);
       const home = s.disciples.filter(isAvailable);
       const hurt: string[] = [];
@@ -149,6 +154,15 @@ export const EVENTS: Record<string, EventDef> = {
       }
       for (const o of s.disciples) o.mood = Math.max(0, o.mood - 8 - dead.length * 5);
       log(s, `${r.name} breaks in and loots ${lost} stones and ${herbs} herbs${taken ? `, and carries off the ${ITEMS[taken].label}` : ''}.${ruined ? ` The ${ruined} is wrecked.` : ''}${hurt.length ? ` Wounded: ${hurt.join(', ')}.` : ''}${dead.length ? ` Killed: ${dead.join(', ')}.` : ''}`, 'bad');
+    },
+  },
+  fallen: {
+    title: () => 'The sect has fallen',
+    text: (_s, e) => `${e.b ?? ''} The sect is not finished while you live. Set new orders, recruit, and rebuild.`,
+    options: () => [{ label: 'Rebuild from the ashes' }],
+    fallback: 0,
+    resolve(s) {
+      log(s, 'The patriarch gathers the survivors. The rebuilding begins.', 'info');
     },
   },
   quake: {

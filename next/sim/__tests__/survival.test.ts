@@ -43,7 +43,7 @@ describe('the sect can fall', () => {
     s.buildings.wall = 3;
     for (const d of s.disciples) d.injuryDays = 999; // nobody can fight
     s = advanceDays(s, tide!.opens - s.day);
-    expect(s.log.some((l) => /overruns/.test(l.text))).toBe(true);
+    expect(s.log.some((l) => /overruns|sweeps over/.test(l.text))).toBe(true);
     expect(s.buildings.wall + s.buildings.garden + s.buildings.hall).toBeLessThan(5);
   });
 });
@@ -84,4 +84,42 @@ it('even a heavenly root needs over four months to reach the peak of Qi Condensa
   Object.assign(d, { root: 'heavenly', elements: ['fire'], traits: [], layer: 1, qi: 0, post: 'none' });
   s = advanceDays(s, 120);
   expect(s.disciples.find((x) => x.id === d.id)!.layer).toBeLessThan(9);
+});
+
+// Why: Merv chose that a fallen sect rebuilds on the same save instead of ending the game.
+describe('a fallen sect rebuilds', () => {
+  it('a crushing raid sacks the sect, but survivors and knowledge remain and time goes on', () => {
+    let s = newGame(20);
+    s.buildings.wall = 4;
+    s.buildings.hall = 3;
+    for (const d of s.disciples) d.loyalty = 90;
+    s.rivals[0].strength = 1e6;
+    s.events.push({ id: 'v1', kind: 'raid', day: s.day, expires: s.day + 5, ref: s.rivals[0].id });
+    const n = s.disciples.length;
+    s = ok(chooseEvent(s, 'v1', 0));
+    expect(s.falls).toBe(1);
+    expect(s.buildings.wall).toBe(2);
+    expect(s.buildings.hall).toBe(1);
+    expect(s.disciples.length).toBe(n);
+    expect(s.items.qiPillRecipe).toBe(1);
+    expect(s.events.some((e) => e.kind === 'fallen')).toBe(true);
+    expect(advanceDays(s, 30).day).toBe(s.day + 30);
+  });
+
+  it('four months of unpaid upkeep bankrupt the sect', () => {
+    let s = newGame(21);
+    s.stones = { low: 0, mid: 0, high: 0 };
+    for (const d of s.disciples) { d.post = 'none'; d.loyalty = 100; }
+    s = advanceDays(s, 125);
+    expect(s.falls).toBeGreaterThanOrEqual(1);
+    expect(s.log.some((l) => /bankrupt/.test(l.text))).toBe(true);
+  });
+
+  it('when every disciple is gone, new ones come to rebuild', () => {
+    let s = newGame(22);
+    s.disciples = [];
+    s = advanceDays(s, 1);
+    expect(s.falls).toBe(1);
+    expect(s.disciples.length).toBeGreaterThan(0);
+  });
 });

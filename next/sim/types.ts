@@ -257,6 +257,8 @@ export interface GameState {
   log: LogEntry[];
   /** Months in a row the treasury could not pay upkeep. */
   debt?: number;
+  /** Times the sect has fallen and been rebuilt. */
+  falls?: number;
   /** Day a qi drought ends. */
   drought?: number;
 }

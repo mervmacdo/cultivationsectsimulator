@@ -20,8 +20,8 @@ function calLabel(ref: string, kind: string): string {
 function candidates(s: GameState): Omit<Alert, 'at'>[] {
   const out: Omit<Alert, 'at'>[] = [];
   for (const e of s.events) {
-    const urgent = e.kind === 'raid' || e.kind === 'tribulation';
-    out.push({ key: `ev-${e.id}`, icon: e.kind === 'raid' ? '⚔️' : e.kind === 'tribulation' ? '⚡' : '❗', text: eventView(s, e).title, target: 'event', urgent });
+    const urgent = e.kind === 'raid' || e.kind === 'tribulation' || e.kind === 'fallen';
+    out.push({ key: `ev-${e.id}`, icon: e.kind === 'raid' ? '⚔️' : e.kind === 'tribulation' ? '⚡' : e.kind === 'fallen' ? '🔥' : '❗', text: eventView(s, e).title, target: 'event', urgent });
   }
   if (s.tribulation && !s.tribulation.live) {
     const d = s.disciples.find((x) => x.id === s.tribulation!.discipleId);

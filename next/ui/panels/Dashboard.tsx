@@ -49,6 +49,7 @@ export function Dashboard({ state }: { state: GameState }) {
         <div className="small">💠 Monthly costs: {n(upkeep(s))} upkeep + {n(stipend)} stipends = <strong>{n(monthly)}</strong>; treasury {n(stones)} ({stones >= monthly ? `${Math.floor(stones / Math.max(1, monthly))} months` : <span className="bad">not enough for next month</span>}).{(s.debt ?? 0) > 0 && <span className="bad"> Upkeep unpaid {s.debt} month(s): buildings fall into ruin after 2.</span>}</div>
         <div className="small">⚔️ Strongest hostile raid: about {n(threat)} vs your defence {n(def)} {threat > def ? <span className="bad">(you would lose)</span> : threat ? <span className="good">(you would hold)</span> : '(no hostile sects)'}</div>
         {tide && <div className="small">🐺 Next demon beast tide: {s.day >= tide.announce ? `about ${n(tideStrength(s, tide.opens))} strong in ${tide.opens - s.day} days` : `expected in about ${tide.opens - s.day} days, stronger every year`} {s.day >= tide.announce && (tideStrength(s, tide.opens) > def ? <span className="bad">(you would be overrun)</span> : <span className="good">(you would hold)</span>)}</div>}
+        {(s.falls ?? 0) > 0 && <div className="small muted">🔥 The sect has fallen and been rebuilt {s.falls} time{s.falls === 1 ? '' : 's'}.</div>}
         {(s.drought ?? 0) > s.day && <div className="small bad">🏜️ Qi drought: cultivation slowed for {s.drought! - s.day} more days.</div>}
       </div>
       <div className="tiles">
