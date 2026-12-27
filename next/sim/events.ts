@@ -1,11 +1,11 @@
 // Moments that need the patriarch: each has options, and a cautious fallback taken if you
 // don't answer in time or are away.
-import { ALLIANCE, AUCTION_POOL, BOON, DROUGHT, GRUDGE, SACK_RATIO, EVENT_DAYS, RAID_FORCE, HOME_EVENT_CHANCE, HOSTILE, ITEMS, NEXT_REALM, REALMS, TRIBULATION } from './data';
+import { ALLIANCE, SACK_GRACE, AUCTION_POOL, BOON, DROUGHT, GRUDGE, SACK_RATIO, EVENT_DAYS, RAID_FORCE, HOME_EVENT_CHANCE, HOSTILE, ITEMS, NEXT_REALM, REALMS, TRIBULATION } from './data';
 import { chance, pick, rand, randInt } from './rng';
 import { capacity, defence, isAvailable, partyPower, power, qiFor } from './rules';
 import { receive } from './spoils';
 import { canAfford, pay, stonesValue } from './stones';
-import { addItem, injure, log, makeDisciple, newId, ruinBuilding, takeItem } from './state';
+import { addItem, injure, log, makeDisciple, newId, ruinBuilding, takeItem, throwThunder } from './state';
 import { readyFor } from './techniques';
 import { fallSect } from './fall';
 import type { GameState, PendingEvent } from './types';
@@ -124,7 +124,7 @@ export const EVENTS: Record<string, EventDef> = {
       for (const d of s.disciples.filter(isAvailable)) {
         readyFor(s, d, 'raid');
       }
-      const def = defence(s) * (0.8 + rand(s) * 0.4);
+      const def = (defence(s) + throwThunder(s)) * (0.8 + rand(s) * 0.4);
       if (def >= attack) {
         s.renown += 12;
         r.strength *= 0.95;
@@ -141,7 +141,7 @@ export const EVENTS: Record<string, EventDef> = {
       const vault = Object.keys(s.items).filter((id) => (s.items[id] ?? 0) > 0 && ['treasure', 'artifact', 'method', 'skill'].includes(ITEMS[id]?.kind) && id !== 'basicBreath');
       const taken = vault.length ? pick(s, vault) : null;
       if (taken) takeItem(s, taken);
-      if (def < attack * SACK_RATIO && !offline) {
+      if (def < attack * SACK_RATIO && !offline && s.day > SACK_GRACE) {
         fallSect(s, 'raid', r.id);
         return;
       }

@@ -44,7 +44,7 @@ export type BuildingId =
   | 'talismanRoom'
   | 'wall';
 export type Grade = 'low' | 'mid' | 'high';
-export type ItemKind = 'pill' | 'artifact' | 'method' | 'skill' | 'recipe' | 'plan' | 'material' | 'treasure';
+export type ItemKind = 'pill' | 'artifact' | 'method' | 'skill' | 'recipe' | 'plan' | 'material' | 'treasure' | 'talisman' | 'pattern';
 export type Activity = 'cultivating' | 'working' | 'resting' | 'away' | 'tribulation' | 'idle';
 
 export interface Stones {
@@ -268,6 +268,8 @@ export interface GameState {
   debt?: number;
   /** Tribute you agreed to pay a stronger sect: stones each month. */
   tribute?: { rival: string; months: number; amount: number };
+  /** After a fall, raiders leave the ruins alone until this day. */
+  truceUntil?: number;
   /** Times the sect has fallen and been rebuilt. */
   falls?: number;
   /** Day a qi drought ends. */

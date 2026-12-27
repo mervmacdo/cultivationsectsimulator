@@ -2,7 +2,7 @@
 import type { BackgroundId, BuildingId, Element, SignatureKind, Grade, ItemKind, PostId, Rank, RealmId, Root, Talent, Trait } from './types';
 
 export const GAME_TITLE = 'Sect Patriarch';
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 export const STORAGE_KEY = 'sect-patriarch-next';
 export const DAYS_PER_MONTH = 30;
 export const DAYS_PER_YEAR = 360;
@@ -100,8 +100,8 @@ export const POSTS: Record<PostId, PostInfo> = {
   alchemist: { label: 'Alchemist', icon: '⚗️', suits: ['alchemy'], needs: 'alchemy', text: 'Brews pills from known recipes toward your stock targets.' },
   smith: { label: 'Blacksmith', icon: '🔨', suits: ['sword', 'body'], needs: 'forge', text: 'Forges artifacts from known plans and ore toward your targets.' },
   formation: { label: 'Formation master', icon: '🌀', suits: ['formation'], text: '+5% cultivation for the whole sect, stronger defence, and tribulation support.' },
-  talisman: { label: 'Talisman master', icon: '📜', suits: ['talisman'], needs: 'talismanRoom', text: 'Writes talismans for parties, defence and tribulations.' },
-  scripture: { label: 'Scripture keeper', icon: '📚', suits: ['formation', 'talisman'], needs: 'library', text: 'Disciples learn manuals twice as fast. Copies scrolls to sell.' },
+  talisman: { label: 'Talisman master', icon: '📜', suits: ['talisman'], needs: 'talismanRoom', text: 'Writes talismans from known patterns and ingredients: warding, thunder and escape talismans.' },
+  scripture: { label: 'Scripture keeper', icon: '📚', suits: ['formation', 'talisman'], needs: 'library', text: 'Disciples learn manuals twice as fast. Writes Scrolls of Insight from known texts, or copies scrolls to sell.' },
   hunter: { label: 'Demon hunter', icon: '🗡️', suits: ['sword', 'beast'], text: 'Hunts demons nearby for demon cores and spirit stones. Some risk.' },
   scout: { label: 'Scout', icon: '🦅', suits: ['beast'], text: 'Learns more about secret realms before they open, and warns of raids.' },
   steward: { label: 'Steward', icon: '💰', suits: [], text: 'Runs your shopping errands to the market town and bids at auctions.' },
@@ -145,6 +145,8 @@ export interface ItemInfo {
   days?: number; // craft days
   /** Pills and methods: works best on a matching root. */
   element?: Element;
+  /** Patterns: which post writes it. */
+  by?: PostId;
   /** Methods: highest realm it can carry you to. */
   maxRealm?: RealmId;
 }
@@ -171,6 +173,10 @@ export const ITEMS: Record<string, ItemInfo> = {
   starIron: { label: 'Star iron', kind: 'material', icon: '🌠', value: 120, element: 'metal', text: 'Meteoric iron found in sword tombs and deep canyons.' },
   fireLotus: { label: 'Fire lotus seed', kind: 'material', icon: '🪷', value: 250, element: 'fire', text: 'Grows only in the Crimson Flame Palace.' },
   talismanCharge: { label: 'Talisman', kind: 'material', icon: '📜', value: 10, text: 'Carried by parties (fewer injuries) and used in tribulations.' },
+  // Talismans and scrolls, written by talisman masters and scripture keepers
+  thunderTalisman: { label: 'Thunder Talisman', kind: 'talisman', icon: '⚡', value: 90, element: 'metal', text: 'Hurled from the walls: +20 defence in a raid or beast tide (up to 4 used per battle).' },
+  escapeTalisman: { label: 'Escape Talisman', kind: 'talisman', icon: '🌀', value: 140, element: 'water', text: 'Carried by a party: whisks away a disciple who would have died.' },
+  insightScroll: { label: 'Scroll of Insight', kind: 'talisman', icon: '📃', value: 600, element: 'earth', text: 'A master\'s notes: reading it raises one of their techniques a level.' },
   // Artifacts
   ironSword: { label: 'Iron Spirit Sword', kind: 'artifact', icon: '🗡️', value: 60, power: 12, element: 'metal', text: '+12 power.' },
   jadeSword: { label: 'Jade Flying Sword', kind: 'artifact', icon: '⚔️', value: 300, power: 40, element: 'water', text: '+40 power.' },
@@ -203,11 +209,15 @@ export const ITEMS: Record<string, ItemInfo> = {
   fangSwordPlan: { label: 'Plan: Wolf-fang Sword', kind: 'plan', icon: '📐', value: 300, makes: 'fangSword', inputs: { ore: 5, wolfFang: 3 }, days: 8, text: 'Teaches blacksmiths the Wolf-fang Sword.' },
   starSwordPlan: { label: 'Plan: Star Iron Sword', kind: 'plan', icon: '📐', value: 1500, makes: 'starSword', inputs: { ore: 6, starIron: 3 }, days: 14, text: 'Teaches blacksmiths the Star Iron Sword.' },
   boneSaberPlan: { label: 'Plan: Bone King Saber', kind: 'plan', icon: '📐', value: 5000, makes: 'boneSaber', inputs: { boneMarrow: 4, starIron: 2, demonCore: 3 }, days: 24, text: 'Teaches blacksmiths the Bone King Saber.' },
+  talismanPattern: { label: 'Pattern: Talisman', kind: 'pattern', icon: '🖌️', value: 40, makes: 'talismanCharge', inputs: { herb: 1 }, days: 3, by: 'talisman', text: 'The basic warding talisman, inked with spirit herb.' },
+  thunderPattern: { label: 'Pattern: Thunder Talisman', kind: 'pattern', icon: '🖌️', value: 400, makes: 'thunderTalisman', inputs: { wolfFang: 1, demonCore: 1 }, days: 5, by: 'talisman', text: 'Teaches talisman masters the Thunder Talisman.' },
+  escapePattern: { label: 'Pattern: Escape Talisman', kind: 'pattern', icon: '🖌️', value: 600, makes: 'escapeTalisman', inputs: { serpentBile: 1, spiritMushroom: 2 }, days: 6, by: 'talisman', text: 'Teaches talisman masters the Escape Talisman.' },
+  insightText: { label: 'Text: Scroll of Insight', kind: 'pattern', icon: '🖌️', value: 1200, makes: 'insightScroll', inputs: { boneMarrow: 1, demonCore: 1 }, days: 10, by: 'scripture', text: 'Teaches scripture keepers to write the Scroll of Insight.' },
   ironSwordPlan: { label: 'Plan: Iron Spirit Sword', kind: 'plan', icon: '📐', value: 80, makes: 'ironSword', inputs: { ore: 5 }, days: 6, text: 'Teaches blacksmiths the Iron Spirit Sword.' },
   jadeSwordPlan: { label: 'Plan: Jade Flying Sword', kind: 'plan', icon: '📐', value: 900, makes: 'jadeSword', inputs: { ore: 12, demonCore: 2 }, days: 15, text: 'Teaches blacksmiths the Jade Flying Sword.' },
 };
 export const STARTING_ITEMS: Record<string, number> = {
-  basicBreath: 1, qiPillRecipe: 1, healPillRecipe: 1, ironSwordPlan: 1, herb: 20, ore: 10, qiPill: 3, healPill: 2,
+  basicBreath: 1, talismanPattern: 1, qiPillRecipe: 1, healPillRecipe: 1, ironSwordPlan: 1, herb: 20, ore: 10, qiPill: 3, healPill: 2,
 };
 export const LEARN_DAYS = 20; // to learn a manual, halved with a scripture keeper
 
@@ -251,7 +261,7 @@ export const SECRET_REALMS: Record<string, RealmDef> = {
   lotusRealm: {
     label: 'Sunken Lotus Realm', every: null, firstDay: 540, maxRealm: 'foundation', party: 5, days: 16, danger: [250, 500], element: 'wood',
     text: 'A drowned garden realm rich in herbs, found once in a generation.',
-    loot: { stones: [300, 800], grade: 'low', items: ['rareHerb', 'rareHerb', 'foundationPill', 'foundationRecipe', 'goldenBell', 'spiritVein', 'serpentBile', 'serpentRecipe'], picks: 3 },
+    loot: { stones: [300, 800], grade: 'low', items: ['rareHerb', 'rareHerb', 'foundationPill', 'foundationRecipe', 'goldenBell', 'spiritVein', 'serpentBile', 'serpentRecipe', 'escapePattern'], picks: 3 },
   },
 };
 export const ANNOUNCE_DAYS = 25; // notice before a realm opens
@@ -271,15 +281,15 @@ export const JOBS_ON_BOARD = 4;
 // ---- Auctions and the market ----
 export const AUCTION_EVERY = 180;
 export const AUCTION_FIRST = 150;
-export const AUCTION_POOL = ['azureCloud', 'flyingSword', 'goldenBell', 'cloudStep', 'jadeSword', 'foundationRecipe', 'foundationPill', 'jadeSwordPlan', 'nineSuns', 'spiritVein', 'formationDisk', 'marrowRecipe', 'boneSaberPlan', 'starSwordPlan'];
-export const MARKET_POOL = ['herb', 'ore', 'rareHerb', 'qiPill', 'healPill', 'ironSword', 'talismanCharge', 'flyingSword', 'azureCloud', 'demonCore', 'wolfFang', 'spiritMushroom', 'wolfBloodRecipe', 'fangSwordPlan', 'mushroomRecipe'];
+export const AUCTION_POOL = ['azureCloud', 'flyingSword', 'goldenBell', 'cloudStep', 'jadeSword', 'foundationRecipe', 'foundationPill', 'jadeSwordPlan', 'nineSuns', 'spiritVein', 'formationDisk', 'marrowRecipe', 'boneSaberPlan', 'starSwordPlan', 'insightText', 'escapePattern'];
+export const MARKET_POOL = ['herb', 'ore', 'rareHerb', 'qiPill', 'healPill', 'ironSword', 'talismanCharge', 'flyingSword', 'azureCloud', 'demonCore', 'wolfFang', 'spiritMushroom', 'wolfBloodRecipe', 'fangSwordPlan', 'mushroomRecipe', 'thunderPattern'];
 export const MARKET_SIZE = 6;
 export const ERRAND_DAYS = 6;
 export const SELL_RATE = 0.6;
 
 // ---- Rivals, raids, tournaments ----
 export const RIVALS = [
-  { id: 'bloodMoon', name: 'Blood Moon Sect', color: '#8f1d22', strength: 150, growth: 0.3, relation: -30, nature: -30, patriarch: 'Patriarch Xue Wuya', temper: 'ruthless' as const },
+  { id: 'bloodMoon', name: 'Blood Moon Sect', color: '#8f1d22', strength: 110, growth: 0.3, relation: -30, nature: -30, patriarch: 'Patriarch Xue Wuya', temper: 'ruthless' as const },
   { id: 'azureSword', name: 'Azure Sword Pavilion', color: '#3b5f8a', strength: 120, growth: 0.25, relation: 0, nature: 0, patriarch: 'Sword Master Ling Xiao', temper: 'proud' as const },
   { id: 'hundredHerb', name: 'Hundred Herb Valley', color: '#4d7a3e', strength: 70, growth: 0.15, relation: 25, nature: 25, patriarch: 'Valley Mistress Bai Lian', temper: 'gentle' as const },
 ];
@@ -509,10 +519,15 @@ export const RUIN_AFTER = 2;
 export const BANKRUPT_AFTER = 4;
 /** A battle lost this badly (your defence under this share of the attack) sacks the sect. */
 export const SACK_RATIO = 0.4;
+/** No raids in the sect's first months, and for a while after a fall. */
+export const RAID_GRACE = 240;
+export const TRUCE_DAYS = 180;
+/** The sect can't be sacked in its first year. */
+export const SACK_GRACE = 360;
 /** What survives a fall. */
 export const FALL = { keepBuildings: 0.5, keepStores: 0.3, keepRenown: 0.5, stones: 100, leaveBelow: 30, freshDisciples: 3, candidates: 4 };
 /** Demon beast tides: a horde comes down from the wilds every so often, stronger each year. */
-export const TIDE = { first: 200, every: [300, 420] as [number, number], warn: 20, base: 140, perDay: 0.25 };
+export const TIDE = { first: 330, every: [300, 420] as [number, number], warn: 20, base: 100, perDay: 0.25 };
 /** Chance per day of a disaster (earthquake, fire, qi drought), from day 120. */
 export const DISASTER_CHANCE = 1 / 220;
 export const DROUGHT = { days: 60, qi: 0.6, ritual: 200 };
@@ -532,9 +547,10 @@ export const DROP_CHANCE = 0.35;
 /** Days a power or strong-qi pill lasts. */
 export const BOOST_DAYS = { wolfBlood: 15, mushroom: 10 };
 /** Hall prices and stock targets for the crafted goods, for new games and upgraded saves. */
-export const NEW_HALL: Record<string, number> = { mushroomPill: 30, wolfBloodPill: 35, serpentElixir: 50, marrowPill: 220, lotusPill: 700, fangSword: 110, starSword: 500, boneSaber: 1600 };
+export const NEW_HALL: Record<string, number> = { insightScroll: 450, mushroomPill: 30, wolfBloodPill: 35, serpentElixir: 50, marrowPill: 220, lotusPill: 700, fangSword: 110, starSword: 500, boneSaber: 1600 };
 export const NEW_PILL_TARGETS: Record<string, number> = { mushroomPill: 4, wolfBloodPill: 3, serpentElixir: 2, marrowPill: 1, lotusPill: 1 };
-export const NEW_FORGE_TARGETS: Record<string, number> = { fangSword: 2, starSword: 1, boneSaber: 1 };
+export const NEW_FORGE_TARGETS: Record<string, number> = { fangSword: 2, starSword: 1, boneSaber: 1, talismanCharge: 8, thunderTalisman: 4, escapeTalisman: 2, insightScroll: 1 };
+export const THUNDER = { defence: 20, max: 4 };
 
 // ---- Rival personalities and hard choices ----
 export const TEMPER_TEXT = {

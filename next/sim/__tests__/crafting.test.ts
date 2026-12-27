@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advanceDays, newGame, power, setHuntGround, setPost, type GameState } from '..';
+import { advanceDays, chooseEvent, newGame, power, setHuntGround, setPost, type GameState } from '..';
 import { receive, takePill } from '../spoils';
 
 function ok(r: { ok: boolean; state?: GameState; error?: string }): GameState {
@@ -50,5 +50,32 @@ describe('crafting fed from outside', () => {
     const p = power(s, d);
     d.boosts = { wolfBlood: 15 };
     expect(power(s, d)).toBeCloseTo(p * 1.25, 5);
+  });
+});
+
+// Why: Merv wants scrolls and talismans to work like pills: ingredients from outside, new kinds as they arrive.
+describe('talismans and scrolls', () => {
+  it('a talisman master inks talismans from herbs and works out thunder talismans from fangs and cores', () => {
+    let s = newGame(44);
+    s.buildings.talismanRoom = 1;
+    s.items.herb = 100;
+    s.items.wolfFang = 30;
+    s.items.demonCore = 30;
+    s.stones.low = 100000;
+    s.truceUntil = 9999; // no raids or tides, to watch the craft alone
+    s = ok(setPost(s, s.disciples[0].id, 'talisman'));
+    const herbs = s.items.herb;
+    s = advanceDays(s, 300);
+    expect(s.items.herb).toBeLessThan(herbs);
+    expect(s.items.thunderPattern).toBe(1);
+    expect((s.items.thunderTalisman ?? 0) + (s.log.some((l) => /Thunder Talisman/.test(l.text)) ? 1 : 0)).toBeGreaterThan(0);
+  });
+
+  it('thunder talismans are thrown in a raid and used up', () => {
+    let s = newGame(45);
+    s.items.thunderTalisman = 6;
+    s.events.push({ id: 'v1', kind: 'raid', day: s.day, expires: s.day + 5, ref: s.rivals[0].id });
+    s = ok(chooseEvent(s, 'v1', 0));
+    expect(s.items.thunderTalisman).toBe(2);
   });
 });

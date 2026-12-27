@@ -14,6 +14,8 @@ const KINDS: { kind: ItemKind; label: string }[] = [
   { kind: 'skill', label: 'Skills' },
   { kind: 'recipe', label: 'Alchemy recipes' },
   { kind: 'plan', label: 'Refining plans' },
+  { kind: 'talisman', label: 'Talismans & scrolls' },
+  { kind: 'pattern', label: 'Talisman patterns & scroll texts' },
   { kind: 'treasure', label: 'Sect treasures' },
 ];
 const n = (x: number) => Math.round(x).toLocaleString();

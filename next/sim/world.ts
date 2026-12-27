@@ -1,7 +1,7 @@
 // The calendar and the world: stipend day, recruits, the jobs board, the market, auctions,
 // secret realms, the tournament, rival sects and raids.
 import {
-  ALLIANCE, ANNOUNCE_DAYS, AUCTION_EVERY, BANKRUPT_AFTER, DILEMMA_CHANCE, GRUDGE, COVET, SACK_RATIO, DISASTER_CHANCE, RUIN_AFTER, TIDE, UPKEEP, AUCTION_FIRST, AUCTION_POOL, BUILDINGS, DAYS_PER_MONTH, DAYS_PER_YEAR, HOSTILE, ITEMS,
+  ALLIANCE, ANNOUNCE_DAYS, RAID_GRACE, SACK_GRACE, AUCTION_EVERY, BANKRUPT_AFTER, DILEMMA_CHANCE, GRUDGE, COVET, SACK_RATIO, DISASTER_CHANCE, RUIN_AFTER, TIDE, UPKEEP, AUCTION_FIRST, AUCTION_POOL, BUILDINGS, DAYS_PER_MONTH, DAYS_PER_YEAR, HOSTILE, ITEMS,
   JOB_TEMPLATES, JOBS_ON_BOARD, MARKET_POOL, MARKET_SIZE, RAID_CHANCE, SECRET_REALMS, STIPEND_EXPECTED, TOURNAMENT_DAY,
   TOURNAMENT_PRIZES,
 } from './data';
@@ -12,7 +12,7 @@ import { readyFor } from './techniques';
 import { fallSect } from './fall';
 import { sig } from './persona';
 import { gain, pay } from './stones';
-import { addItem, injure, log, makeDisciple, newId, ruinBuilding } from './state';
+import { addItem, injure, log, makeDisciple, newId, ruinBuilding, throwThunder } from './state';
 import type { GameState } from './types';
 
 export function worldDay(s: GameState, offline: boolean): void {
@@ -39,7 +39,7 @@ export function worldDay(s: GameState, offline: boolean): void {
   // Rivals grow; relations drift back to each sect's nature.
   for (const r of s.rivals) r.strength += r.growth;
   // Raids, with warning.
-  if (s.day > 90 && !s.events.some((e) => e.kind === 'raid')) {
+  if (s.day > RAID_GRACE && s.day > (s.truceUntil ?? 0) && !s.events.some((e) => e.kind === 'raid')) {
     for (const r of s.rivals) {
       if (r.relation > HOSTILE || !chance(s, RAID_CHANCE * (1 + (r.grudge ?? 0) / 50) * (r.temper === 'ruthless' ? 1.3 : 1))) continue;
       const warned = onPost(s, 'scout').length || onPost(s, 'gate').length ? 4 : 1;
@@ -256,7 +256,7 @@ function runTide(s: GameState, offline: boolean): void {
   const home = s.disciples.filter(isAvailable);
   for (const d of home) readyFor(s, d, 'raid');
   const horde = tideStrength(s, s.day) * (0.8 + rand(s) * 0.4);
-  const def = defence(s) * (0.8 + rand(s) * 0.4);
+  const def = (defence(s) + throwThunder(s)) * (0.8 + rand(s) * 0.4);
   if (def >= horde) {
     const cores = randInt(s, 2, 5);
     addItem(s, 'demonCore', cores);
@@ -271,7 +271,7 @@ function runTide(s: GameState, offline: boolean): void {
     for (const d of home) if (chance(s, 0.15)) injure(d, randInt(s, 4, 10));
     return;
   }
-  if (def < horde * SACK_RATIO && !offline) {
+  if (def < horde * SACK_RATIO && !offline && s.day > Math.max(SACK_GRACE, s.truceUntil ?? 0)) {
     fallSect(s, 'tide');
     return;
   }

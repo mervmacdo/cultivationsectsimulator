@@ -1,6 +1,6 @@
 // When the sect falls (sacked by raiders or a beast tide, bankrupt, or emptied of disciples) the
 // game does not end. The survivors rebuild from the ashes on the same save.
-import { EVENT_DAYS, FALL, ITEMS } from './data';
+import { EVENT_DAYS, FALL, ITEMS, TRUCE_DAYS } from './data';
 import { pick } from './rng';
 import { log, makeDisciple, newId } from './state';
 import type { GameState } from './types';
@@ -36,6 +36,7 @@ export function fallSect(s: GameState, cause: FallCause, by?: string): void {
   if (lostTreasure) s.items[lostTreasure]--;
   s.renown = Math.floor(s.renown * FALL.keepRenown);
   s.debt = 0;
+  s.truceUntil = s.day + TRUCE_DAYS;
   s.tribulation = null;
   s.events = s.events.filter((e) => e.kind !== 'raid' && e.kind !== 'tribulation');
   for (const r of s.rivals) {

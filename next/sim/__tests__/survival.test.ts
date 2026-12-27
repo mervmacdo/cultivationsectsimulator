@@ -90,6 +90,7 @@ it('even a heavenly root needs over four months to reach the peak of Qi Condensa
 describe('a fallen sect rebuilds', () => {
   it('a crushing raid sacks the sect, but survivors and knowledge remain and time goes on', () => {
     let s = newGame(20);
+    s.day = 400; // past the first year's grace
     s.buildings.wall = 4;
     s.buildings.hall = 3;
     for (const d of s.disciples) d.loyalty = 90;

@@ -102,6 +102,11 @@ function fight(s: GameState, p: Party, members: Disciple[], offline: boolean): v
     if (o.loot >= 1) progressAmbition(s, d, 'glory');
     const deathChance = o.death * (isActive(d, 'cloudStep') || sig(d, 'evasion') ? 0 : 1) * (1.2 - d.constitution * 0.04);
     if (deathChance > 0 && chance(s, deathChance)) {
+      if (takeItem(s, 'escapeTalisman')) {
+        injure(d, 10);
+        log(s, `An Escape Talisman flares and whisks ${d.name} out of ${label} a moment before death.`, 'good');
+        continue;
+      }
       if (PERMADEATH && !offline) {
         s.disciples = s.disciples.filter((x) => x !== d);
         log(s, `${d.name} fell in ${label}.`, 'bad');

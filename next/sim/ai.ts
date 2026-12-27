@@ -1,7 +1,7 @@
 // Each disciple's own day: rest, learn, cultivate, work their post, and decide what they want.
 // The patriarch sets posts and policies; everything below happens without a click.
 import {
-  BOON, BOOST_DAYS, GRUDGE, DISCOVER_CHANCE, DROP_CHANCE, DEFAULT_HUNT, HUNT, HUNT_CLASH, HUNT_GROUNDS, HOSTILE, ITEMS, LEARN_DAYS, POST_CONTRIBUTION, POSTS, PURSE_BURN, REALMS,
+  BOON, BOOST_DAYS, GRUDGE, TECH_LEVEL, DISCOVER_CHANCE, DROP_CHANCE, DEFAULT_HUNT, HUNT, HUNT_CLASH, HUNT_GROUNDS, HOSTILE, ITEMS, LEARN_DAYS, POST_CONTRIBUTION, POSTS, PURSE_BURN, REALMS,
 } from './data';
 import { pushEvent } from './events';
 import { chance, pick, randInt } from './rng';
@@ -11,10 +11,10 @@ import {
 import { affinity, learnSpeed, sig } from './persona';
 import { gain } from './stones';
 import { desire, foundStones, payOwn, shareTreasures, studyOwn, takePill, useOwn } from './spoils';
-import { isActive, readyFor, techDay } from './techniques';
+import { isActive, readyFor, techDay, techIds, techLevel, techName } from './techniques';
 import { addItem, injure, log, takeItem } from './state';
 import type { HuntGround } from './data';
-import type { Disciple, GameState } from './types';
+import type { Disciple, GameState, PostId } from './types';
 
 export function discipleDay(s: GameState, d: Disciple, offline: boolean): void {
   d.ageDays++;
@@ -141,15 +141,10 @@ function work(s: GameState, d: Disciple): void {
       craftToward(s, d, 'plan', s.policies.forgeTargets, speed * (1 + 0.25 * (s.buildings.forge - 1)));
       return;
     case 'talisman':
-      d.craft += speed;
-      if (d.craft >= 4) {
-        d.craft -= 4;
-        addItem(s, 'talismanCharge');
-        d.fx!.push('+1 📜');
-      }
-      d.thought = 'Brushing talismans in cinnabar.';
+      craftToward(s, d, 'pattern', s.policies.forgeTargets, speed * (1 + 0.25 * (s.buildings.talismanRoom - 1)), 'talisman');
       return;
     case 'scripture':
+      if (craftToward(s, d, 'pattern', s.policies.forgeTargets, speed, 'scripture')) return;
       d.craft += speed;
       if (d.craft >= 15) {
         d.craft -= 15;
@@ -206,9 +201,10 @@ function work(s: GameState, d: Disciple): void {
 }
 
 /** Alchemists and blacksmiths: work on whatever known product is furthest below target. */
-function craftToward(s: GameState, d: Disciple, kind: 'recipe' | 'plan', targets: Record<string, number>, speed: number): void {
+function craftToward(s: GameState, d: Disciple, kind: 'recipe' | 'plan' | 'pattern', targets: Record<string, number>, speed: number, post?: PostId): boolean {
+  const mine = (id: string) => !post || ITEMS[id].by === post;
   // New ingredients in the stores: experiment and work out a recipe or plan nobody taught them.
-  const unknown = Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind && !(s.items[id] ?? 0)
+  const unknown = Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind && mine(id) && !(s.items[id] ?? 0)
     && Object.entries(ITEMS[id].inputs ?? {}).every(([m, q]) => (s.items[m] ?? 0) >= q));
   for (const id of unknown) {
     if (!chance(s, DISCOVER_CHANCE * speed * (300 / Math.max(300, ITEMS[id].value)))) continue;
@@ -216,26 +212,27 @@ function craftToward(s: GameState, d: Disciple, kind: 'recipe' | 'plan', targets
     log(s, `${d.name} experiments with the new ingredients and works out the ${ITEMS[id].label.replace(/^(Recipe|Plan): /, '')}!`, 'big');
     break;
   }
-  const known = Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind && (s.items[id] ?? 0) > 0);
+  const known = Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind && mine(id) && (s.items[id] ?? 0) > 0);
   const options = known
     .map((id) => ITEMS[id])
     .filter((r) => r.makes && (s.items[r.makes] ?? 0) < (targets[r.makes] ?? 0))
     .filter((r) => Object.entries(r.inputs ?? {}).every(([m, q]) => (s.items[m] ?? 0) >= q));
   const r = options.sort((a, b) => (s.items[a.makes!] ?? 0) - (targets[a.makes!] ?? 0) - ((s.items[b.makes!] ?? 0) - (targets[b.makes!] ?? 0)))[0];
   if (!r) {
-    d.thought = kind === 'recipe' ? 'Stocks are full, or I lack herbs.' : 'Nothing to forge, or no ore.';
-    return;
+    d.thought = kind === 'recipe' ? 'Stocks are full, or I lack herbs.' : kind === 'plan' ? 'Nothing to forge, or no ore.' : 'Nothing to write, or no ingredients for the ink.';
+    return false;
   }
   d.craft += speed;
   d.thought = `Working on a ${ITEMS[r.makes!].label} (${Math.min(99, Math.floor((d.craft / r.days!) * 100))}%).`;
-  if (d.craft < r.days!) return;
+  if (d.craft < r.days!) return true;
   d.craft = 0;
   for (const [m, q] of Object.entries(r.inputs ?? {})) takeItem(s, m, q);
   const twin = chance(s, sig(d, 'doubleCraft') / 100);
   addItem(s, r.makes!, twin ? 2 : 1);
   d.fx!.push(`+${twin ? 2 : 1} ${ITEMS[r.makes!].icon}`);
   const big = ITEMS[r.makes!].value >= 300;
-  log(s, `${d.name} ${kind === 'recipe' ? 'brews' : 'forges'} a ${ITEMS[r.makes!].label}.`, big ? 'good' : 'info');
+  log(s, `${d.name} ${kind === 'recipe' ? 'brews' : kind === 'plan' ? 'forges' : 'writes'} a ${ITEMS[r.makes!].label}.`, big ? 'good' : 'info');
+  return true;
 }
 
 function buyFromHall(s: GameState, d: Disciple, item: string, want: () => boolean, apply: () => void): boolean {
@@ -277,6 +274,15 @@ function decide(s: GameState, d: Disciple, offline: boolean): void {
   }
   buyFromHall(s, d, 'marrowPill', () => d.constitution < 10, () => takePill(d, 'marrowPill'));
   buyFromHall(s, d, 'lotusPill', () => d.comprehension < 10, () => takePill(d, 'lotusPill'));
+  // A scroll of insight for their best technique.
+  const tech = techIds(d)[0];
+  if (tech) {
+    buyFromHall(s, d, 'insightScroll', () => techLevel(d, tech) < TECH_LEVEL.max, () => {
+      d.tech[tech] ??= { lvl: 1, uses: 0, left: 0 };
+      d.tech[tech].lvl++;
+      log(s, `${d.name} studies a Scroll of Insight: their ${techName(d, tech)} reaches level ${d.tech[tech].lvl}.`, 'good');
+    });
+  }
   for (const w of ['boneSaber', 'demonBlade', 'starSword', 'jadeSword', 'fangSword', 'ironSword']) {
     const better = (ITEMS[w].power ?? 0) > (d.weapon ? ITEMS[d.weapon].power ?? 0 : 0);
     if (buyFromHall(s, d, w, () => better, () => (d.weapon = w))) {

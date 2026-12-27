@@ -10,6 +10,9 @@ const GROUPS: { kind: ItemKind; label: string }[] = [
   { kind: 'skill', label: 'Skills (library)' },
   { kind: 'recipe', label: 'Alchemy recipes' },
   { kind: 'plan', label: 'Refining plans' },
+  { kind: 'talisman', label: 'Talismans and scrolls' },
+  { kind: 'pattern', label: 'Talisman patterns and scroll texts' },
+  { kind: 'treasure', label: 'Sect treasures' },
 ];
 
 export function StoresPanel({ state, run }: PanelProps) {
@@ -37,7 +40,7 @@ export function StoresPanel({ state, run }: PanelProps) {
             <ul className="list">
               {ids.map((id) => {
                 const it = ITEMS[id];
-                const consumable = g.kind === 'pill' || g.kind === 'artifact' || g.kind === 'material';
+                const consumable = g.kind === 'pill' || g.kind === 'artifact' || g.kind === 'material' || g.kind === 'talisman';
                 return (
                   <li key={id} className="storeRow">
                     <span>{it.icon} <strong>{it.label}</strong> {consumable && <>× {state.items[id]}</>} <span className="muted small">{it.text}</span></span>
@@ -60,9 +63,9 @@ export function StoresPanel({ state, run }: PanelProps) {
       })}
 
       <h3>Production targets</h3>
-      <p className="muted small">Alchemists and blacksmiths work toward these on their own, using known recipes and plans.</p>
+      <p className="muted small">Alchemists, blacksmiths, talisman masters and scripture keepers work toward these on their own, using known recipes, plans and patterns.</p>
       <div className="targets">
-        {Object.keys(ITEMS).filter((id) => ITEMS[id].kind === 'recipe' || ITEMS[id].kind === 'plan').filter((id) => (state.items[id] ?? 0) > 0).map((id) => {
+        {Object.keys(ITEMS).filter((id) => ITEMS[id].kind === 'recipe' || ITEMS[id].kind === 'plan' || ITEMS[id].kind === 'pattern').filter((id) => (state.items[id] ?? 0) > 0).map((id) => {
           const r = ITEMS[id];
           const key = r.kind === 'recipe' ? 'pillTargets' : 'forgeTargets';
           const cur = state.policies[key][r.makes!] ?? 0;

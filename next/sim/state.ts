@@ -1,6 +1,6 @@
 // New games, new disciples, and small helpers every module shares.
 import {
-  BACKGROUNDS, BUILDINGS, GIVEN, LOG_LIMIT, NEW_FORGE_TARGETS, NEW_HALL, NEW_PILL_TARGETS, SPIRIT, RIVALS, ROOT_WEIGHTS, SAVE_VERSION, STARTING_ITEMS, SURNAMES, TALENTS, TRAITS,
+  BACKGROUNDS, BUILDINGS, GIVEN, THUNDER, LOG_LIMIT, NEW_FORGE_TARGETS, NEW_HALL, NEW_PILL_TARGETS, SPIRIT, RIVALS, ROOT_WEIGHTS, SAVE_VERSION, STARTING_ITEMS, SURNAMES, TALENTS, TRAITS,
 } from './data';
 import { chance, pick, randInt, weighted } from './rng';
 import { rollPersona } from './persona';
@@ -129,6 +129,13 @@ export function ruinBuilding(s: GameState): string | null {
   s.buildings[b]--;
   if (s.construction?.building === b) s.construction = null;
   return `${BUILDINGS[b].label} (now level ${s.buildings[b]})`;
+}
+
+/** Thunder talismans hurled from the walls in a battle at the sect: used up, returns the extra defence. */
+export function throwThunder(s: GameState): number {
+  const n = Math.min(THUNDER.max, s.items.thunderTalisman ?? 0);
+  if (n) takeItem(s, 'thunderTalisman', n);
+  return n * THUNDER.defence;
 }
 
 export function addItem(s: GameState, id: string, qty = 1): void {

@@ -56,6 +56,14 @@ export const MIGRATIONS: Record<number, Migration> = {
     }
     return { ...save, version: 5 };
   },
+  // v6: talismans and scrolls need ingredients and are written from patterns.
+  5: (save) => {
+    const st = save.state;
+    st.items.talismanPattern = Math.max(1, st.items.talismanPattern ?? 0);
+    st.policies.hall = { insightScroll: NEW_HALL.insightScroll, ...st.policies.hall };
+    st.policies.forgeTargets = { ...NEW_FORGE_TARGETS, ...st.policies.forgeTargets };
+    return { ...save, version: 6 };
+  },
 };
 
 export function serialize(state: GameState, speed: Speed): string {
