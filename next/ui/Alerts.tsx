@@ -41,6 +41,7 @@ function candidates(s: GameState): Omit<Alert, 'at'>[] {
   const monthly = upkeep(s) + s.disciples.reduce((t, d) => t + s.policies.stipend[rankOf(d)], 0);
   if (s.day % 30 >= 25 && stonesValue(s) < monthly) out.push({ key: `broke-${Math.floor(s.day / 30)}`, icon: '💸', text: `The treasury can't cover next month's costs (${monthly}). Unpaid upkeep ruins buildings.`, target: 'calendar', urgent: true });
   for (const d of s.disciples) {
+    if (d.bottleneck) out.push({ key: `bn-${d.id}-${d.bottleneck.since}`, icon: '🧱', text: `${d.name} hits a ${d.bottleneck.kind === 'major' ? 'great ' : ''}bottleneck. Their cultivation has stopped.`, target: 'disciple', ref: d.id, urgent: false });
     if (d.realm !== 'qi' && d.signature && d.signature.value === undefined) out.push({ key: `resig-${d.id}`, icon: '✴️', text: `${d.name} can choose their signature path again, from paths of their own.`, target: 'disciple', ref: d.id, urgent: false });
     if (d.realm !== 'qi' && !d.signature) out.push({ key: `sig-${d.id}`, icon: '✴️', text: `${d.name} can now form a signature skill.`, target: 'disciple', ref: d.id, urgent: false });
   }

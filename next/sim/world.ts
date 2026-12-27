@@ -1,7 +1,7 @@
 // The calendar and the world: stipend day, recruits, the jobs board, the market, auctions,
 // secret realms, the tournament, rival sects and raids.
 import {
-  ALLIANCE, ANNOUNCE_DAYS, RAID_GRACE, SACK_GRACE, AUCTION_EVERY, BANKRUPT_AFTER, DILEMMA_CHANCE, GRUDGE, COVET, SACK_RATIO, DISASTER_CHANCE, RUIN_AFTER, TIDE, UPKEEP, AUCTION_FIRST, AUCTION_POOL, BUILDINGS, DAYS_PER_MONTH, DAYS_PER_YEAR, HOSTILE, ITEMS,
+  ALLIANCE, ANNOUNCE_DAYS, BOTTLENECK, RAID_GRACE, SACK_GRACE, AUCTION_EVERY, BANKRUPT_AFTER, DILEMMA_CHANCE, GRUDGE, COVET, SACK_RATIO, DISASTER_CHANCE, RUIN_AFTER, TIDE, UPKEEP, AUCTION_FIRST, AUCTION_POOL, BUILDINGS, DAYS_PER_MONTH, DAYS_PER_YEAR, HOSTILE, ITEMS,
   JOB_TEMPLATES, JOBS_ON_BOARD, MARKET_POOL, MARKET_SIZE, RAID_CHANCE, SECRET_REALMS, STIPEND_EXPECTED, TOURNAMENT_DAY,
   TOURNAMENT_PRIZES,
 } from './data';
@@ -10,6 +10,7 @@ import { chance, pick, rand, randInt } from './rng';
 import { defence, isAvailable, onPost, partyPower, power, rankOf } from './rules';
 import { readyFor } from './techniques';
 import { fallSect } from './fall';
+import { tryBreak } from './bottleneck';
 import { sig } from './persona';
 import { gain, pay } from './stones';
 import { addItem, injure, log, makeDisciple, newId, ruinBuilding, throwThunder } from './state';
@@ -268,6 +269,7 @@ function runTide(s: GameState, offline: boolean): void {
       extra = ` In the beast king's lair they find a ${ITEMS[t].label}!`;
     }
     log(s, `The demon beast tide breaks against the sect. ${cores} demon cores, +15 renown.${extra}`, 'big');
+    for (const d of home) tryBreak(s, d, BOTTLENECK.battle, 'in the fury of the battle against the beast tide');
     for (const d of home) if (chance(s, 0.15)) injure(d, randInt(s, 4, 10));
     return;
   }

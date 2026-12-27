@@ -1,16 +1,17 @@
 // Each disciple's own day: rest, learn, cultivate, work their post, and decide what they want.
 // The patriarch sets posts and policies; everything below happens without a click.
 import {
-  BOON, BOOST_DAYS, GRUDGE, TECH_LEVEL, DISCOVER_CHANCE, DROP_CHANCE, DEFAULT_HUNT, HUNT, HUNT_CLASH, HUNT_GROUNDS, HOSTILE, ITEMS, LEARN_DAYS, POST_CONTRIBUTION, POSTS, PURSE_BURN, REALMS,
+  BOON, BOOST_DAYS, BOTTLENECK, CRAFT_GAIN, CRAFT_TIER, GRUDGE, NEXT_REALM, TECH_LEVEL, DISCOVER_CHANCE, DROP_CHANCE, DEFAULT_HUNT, HUNT, HUNT_CLASH, HUNT_GROUNDS, HOSTILE, ITEMS, LEARN_DAYS, POST_CONTRIBUTION, POSTS, PURSE_BURN, REALMS,
 } from './data';
 import { pushEvent } from './events';
 import { chance, pick, randInt } from './rng';
 import {
-  atPeak, dailyQi, power, nextRealmAllowed, onPost, postSpeed, qiFor, realmIndex,
+  atPeak, dailyQi, lifespanDays, power, nextRealmAllowed, onPost, postSpeed, qiFor, realmIndex,
 } from './rules';
 import { affinity, learnSpeed, sig } from './persona';
 import { gain } from './stones';
 import { desire, foundStones, payOwn, shareTreasures, studyOwn, takePill, useOwn } from './spoils';
+import { breakBottleneck, breakerFor, epiphany, rollBottleneck } from './bottleneck';
 import { isActive, readyFor, techDay, techIds, techLevel, techName } from './techniques';
 import { addItem, injure, log, takeItem } from './state';
 import type { HuntGround } from './data';
@@ -51,6 +52,7 @@ export function discipleDay(s: GameState, d: Disciple, offline: boolean): void {
   }
 
   learn(s, d);
+  epiphany(s, d);
   cultivate(s, d);
   if (d.post !== 'none') work(s, d);
   else {
@@ -77,14 +79,23 @@ function cultivate(s: GameState, d: Disciple): void {
   const before = atPeak(d);
   const qi = dailyQi(s, d);
   if (d.purse >= PURSE_BURN[d.realm]) d.purse -= PURSE_BURN[d.realm];
+  if (d.bottleneck) {
+    d.qi = Math.min(d.qi, qiFor(d));
+    return; // stalled until something breaks it
+  }
   d.qi += qi;
   while (d.layer < 9 && d.qi >= qiFor(d)) {
+    if (BOTTLENECK.minorAt.includes(d.layer) && rollBottleneck(s, d, 'minor')) {
+      d.qi = qiFor(d);
+      return;
+    }
     d.qi -= qiFor(d);
     d.layer++;
     if (d.layer === 6 && d.realm === 'qi') log(s, `${d.name} reaches Qi Condensation 6 and becomes an inner disciple.`, 'good');
   }
   if (d.layer === 9 && d.qi >= qiFor(d)) {
     d.qi = qiFor(d);
+    if (NEXT_REALM[d.realm] && rollBottleneck(s, d, 'major')) return;
     if (!before) log(s, `${d.name} reaches the peak of ${REALMS[d.realm].label}.`, 'good');
   }
 }
@@ -202,7 +213,9 @@ function work(s: GameState, d: Disciple): void {
 
 /** Alchemists and blacksmiths: work on whatever known product is furthest below target. */
 function craftToward(s: GameState, d: Disciple, kind: 'recipe' | 'plan' | 'pattern', targets: Record<string, number>, speed: number, post?: PostId): boolean {
-  const mine = (id: string) => !post || ITEMS[id].by === post;
+  const skill = d.craftSkill ?? 0;
+  const mine = (id: string) => (!post || ITEMS[id].by === post) && CRAFT_TIER[ITEMS[id].tier ?? 1] <= skill;
+  speed *= 1 + skill / 100;
   // New ingredients in the stores: experiment and work out a recipe or plan nobody taught them.
   const unknown = Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind && mine(id) && !(s.items[id] ?? 0)
     && Object.entries(ITEMS[id].inputs ?? {}).every(([m, q]) => (s.items[m] ?? 0) >= q));
@@ -227,6 +240,11 @@ function craftToward(s: GameState, d: Disciple, kind: 'recipe' | 'plan' | 'patte
   if (d.craft < r.days!) return true;
   d.craft = 0;
   for (const [m, q] of Object.entries(r.inputs ?? {})) takeItem(s, m, q);
+  const before = Math.floor(skill / 5);
+  d.craftSkill = Math.min(50, skill + CRAFT_GAIN * (r.tier ?? 1));
+  if (Math.floor(d.craftSkill / 5) > before && Object.values(CRAFT_TIER).includes(Math.floor(d.craftSkill / 5) * 5)) {
+    log(s, `${d.name}'s craft reaches mastery ${Math.floor(d.craftSkill)}: harder recipes are now within reach.`, 'good');
+  }
   const twin = chance(s, sig(d, 'doubleCraft') / 100);
   addItem(s, r.makes!, twin ? 2 : 1);
   d.fx!.push(`+${twin ? 2 : 1} ${ITEMS[r.makes!].icon}`);
@@ -249,8 +267,24 @@ function useOwnPill(d: Disciple, id: string): boolean {
 
 /** Wants and requests: the part that makes them feel alive. */
 function decide(s: GameState, d: Disciple, offline: boolean): void {
+  // Stuck: try their own pills, then the hall; or ask to wander in search of enlightenment.
+  if (d.bottleneck) {
+    for (const id of breakerFor(d)) {
+      if (useOwn(d, id) || buyFromHall(s, d, id, () => true, () => {})) {
+        breakBottleneck(s, d, `with a ${ITEMS[id].label}`);
+        break;
+      }
+    }
+    if (d.bottleneck && !s.events.some((e) => e.kind === 'wander' && e.a === d.id) && chance(s, BOTTLENECK.wander)) {
+      pushEvent(s, { kind: 'wander', a: d.id }, offline);
+    }
+  }
+  if (atPeak(d) && !d.bottleneck && !d.bag?.includes('thunderWardPill')) {
+    buyFromHall(s, d, 'thunderWardPill', () => true, () => d.bag.push('thunderWardPill'));
+  }
+  buyFromHall(s, d, 'longevityPill', () => d.ageDays > lifespanDays(d) * 0.6, () => (d.ageDays = Math.max(0, d.ageDays - 3600)));
   // Ready for the next realm?
-  if (atPeak(d)) {
+  if (atPeak(d) && !d.bottleneck) {
     const next = nextRealmAllowed(d);
     if (!next) {
       d.thought = 'My method can take me no further. I need a better one.';

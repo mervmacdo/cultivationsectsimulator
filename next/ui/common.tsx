@@ -81,6 +81,8 @@ export function Kit({ d }: { d: Disciple }) {
       {d.signature && <span className="sig">✴️ {d.signature.name}</span>}
       {(d.boosts?.wolfBlood ?? 0) > 0 && <span>🔴 Wolf blood {d.boosts!.wolfBlood}d</span>}
       {(d.boosts?.mushroom ?? 0) > 0 && <span>🟢 Mushroom pill {d.boosts!.mushroom}d</span>}
+      {d.bottleneck && <span className="bad">🧱 {d.bottleneck.kind === 'major' ? 'Great bottleneck' : 'Bottleneck'}: cultivation stalled. {d.bottleneck.kind === 'major' ? 'Meridian Opening Pill or Dao Fruit' : 'Heart Clarity Pill'}, a won battle or expedition, your guidance (boon) or a flash of insight can break it.</span>}
+      {['alchemist', 'smith', 'talisman', 'scripture'].includes(d.post) && <span>⚒️ Craft mastery {Math.floor(d.craftSkill ?? 0)}/50</span>}
       {d.partyId === 'captive' && <span className="bad">⛓️ held captive</span>}
       {d.learning && <span>📖 learning {ITEMS[d.learning.item].label} ({Math.ceil(d.learning.days)}d)</span>}
       {d.ambition && <span>🎯 wants to {ambitionText(d)}</span>}

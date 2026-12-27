@@ -96,6 +96,12 @@ export interface Disciple {
   /** Pill effects still running: wolfBlood (power), mushroom (strong cultivation), in days. */
   boosts?: Record<string, number>;
   mastery: number; // 0-50 from practice
+  /** 0-50: skill at their craft (alchemy, forging, talismans, scrolls), from brewing and forging. */
+  craftSkill?: number;
+  /** Cultivation has stalled at a layer (minor) or a realm's peak (major) until something breaks it. */
+  bottleneck?: { kind: 'minor' | 'major'; since: number } | null;
+  /** The last layer checked for a bottleneck, so each layer is checked once. */
+  btChecked?: string;
   craft: number; // post progress
   ambition: Ambition | null;
   partyId: string | null;

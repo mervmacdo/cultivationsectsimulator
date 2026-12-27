@@ -1,8 +1,9 @@
 // Parties away from the sect: secret realms, jobs, steward errands. Resolved when they return.
-import { GRUDGE, ITEMS, OUTCOMES, PERMADEATH, REALM_RIVALRY, SECRET_REALMS } from './data';
+import { BOTTLENECK, GRUDGE, ITEMS, OUTCOMES, PERMADEATH, REALM_RIVALRY, SECRET_REALMS } from './data';
 import { chance, pick, rand, randInt } from './rng';
 import { partyPower } from './rules';
 import { foundStones, shareTreasures } from './spoils';
+import { breakBottleneck, tryBreak } from './bottleneck';
 import { isActive, readyFor } from './techniques';
 import { gain, pay } from './stones';
 import { addItem, injure, log, takeItem } from './state';
@@ -98,6 +99,9 @@ function fight(s: GameState, p: Party, members: Disciple[], offline: boolean): v
   log(s, `${o.label} at ${label}: ${members.map((d) => d.name).join(', ')}. ${found.length ? `Brought back ${found.join(', ')}.` : 'Nothing gained.'}`, o.loot >= 1 ? (realm ? 'big' : 'good') : 'bad');
 
   for (const d of members) {
+    if (p.target === 'wander') {
+      if (o.loot >= 0.5) breakBottleneck(s, d, 'on their journey through the wilds');
+    } else if (o.loot >= 1) tryBreak(s, d, BOTTLENECK.expedition, `after the trials of ${label}`);
     d.contribution += realm ? 20 : 5;
     if (o.loot >= 1) progressAmbition(s, d, 'glory');
     const deathChance = o.death * (isActive(d, 'cloudStep') || sig(d, 'evasion') ? 0 : 1) * (1.2 - d.constitution * 0.04);

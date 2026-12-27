@@ -2,7 +2,7 @@
 import type { BackgroundId, BuildingId, Element, SignatureKind, Grade, ItemKind, PostId, Rank, RealmId, Root, Talent, Trait } from './types';
 
 export const GAME_TITLE = 'Sect Patriarch';
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 export const STORAGE_KEY = 'sect-patriarch-next';
 export const DAYS_PER_MONTH = 30;
 export const DAYS_PER_YEAR = 360;
@@ -145,6 +145,8 @@ export interface ItemInfo {
   days?: number; // craft days
   /** Pills and methods: works best on a matching root. */
   element?: Element;
+  /** Recipes, plans and patterns: 1-4, how skilled the crafter must be (see CRAFT_TIER). */
+  tier?: number;
   /** Patterns: which post writes it. */
   by?: PostId;
   /** Methods: highest realm it can carry you to. */
@@ -159,6 +161,11 @@ export const ITEMS: Record<string, ItemInfo> = {
   serpentElixir: { label: 'Serpent Bile Elixir', kind: 'pill', icon: '🟣', value: 70, element: 'water', text: 'Heals any injury at once.' },
   marrowPill: { label: 'Marrow Cleansing Pill', kind: 'pill', icon: '⚪', value: 300, element: 'earth', text: 'Permanently +1 constitution (to 10).' },
   lotusPill: { label: 'Fire Lotus Insight Pill', kind: 'pill', icon: '🟠', value: 900, element: 'fire', text: 'Permanently +1 comprehension (to 10).' },
+  clarityPill: { label: 'Heart Clarity Pill', kind: 'pill', icon: '💠', value: 120, element: 'water', text: 'Clears the mind: breaks a minor bottleneck.' },
+  meridianPill: { label: 'Meridian Opening Pill', kind: 'pill', icon: '🔵', value: 800, element: 'water', text: 'Forces the meridians open: breaks any bottleneck.' },
+  thunderWardPill: { label: 'Thunder-Warding Pill', kind: 'pill', icon: '🟡', value: 500, element: 'metal', text: 'Kept for their own tribulation: absorbs another 15% of the lightning.' },
+  longevityPill: { label: 'Longevity Pill', kind: 'pill', icon: '🍑', value: 3000, element: 'wood', text: 'Adds ten years to their lifespan.' },
+  daoFruit: { label: 'Dao Enlightenment Fruit', kind: 'pill', icon: '🍐', value: 2000, element: 'wood', text: 'A heaven-grown fruit found in secret realms: breaks any bottleneck at once.' },
   foundationPill: { label: 'Foundation Pill', kind: 'pill', icon: '🌕', value: 400, element: 'earth', text: 'Absorbs 30% of Foundation tribulation lightning.' },
   corePill: { label: 'Golden Core Pill', kind: 'pill', icon: '🌟', value: 6000, element: 'fire', text: 'Absorbs 30% of Core tribulation lightning.' },
   // Materials
@@ -199,22 +206,26 @@ export const ITEMS: Record<string, ItemInfo> = {
   // Recipes and plans
   qiPillRecipe: { label: 'Recipe: Qi Gathering Pill', kind: 'recipe', icon: '📜', value: 60, makes: 'qiPill', inputs: { herb: 3 }, days: 2, text: 'Teaches alchemists the Qi Gathering Pill.' },
   healPillRecipe: { label: 'Recipe: Healing Pill', kind: 'recipe', icon: '📜', value: 60, makes: 'healPill', inputs: { herb: 2 }, days: 2, text: 'Teaches alchemists the Healing Pill.' },
-  foundationRecipe: { label: 'Recipe: Foundation Pill', kind: 'recipe', icon: '📜', value: 1500, makes: 'foundationPill', inputs: { herb: 10, rareHerb: 3 }, days: 12, text: 'Teaches alchemists the Foundation Pill.' },
-  coreRecipe: { label: 'Recipe: Golden Core Pill', kind: 'recipe', icon: '📜', value: 20000, makes: 'corePill', inputs: { rareHerb: 12, demonCore: 6 }, days: 30, text: 'Teaches alchemists the Golden Core Pill.' },
+  foundationRecipe: { label: 'Recipe: Foundation Pill', kind: 'recipe', icon: '📜', value: 1500, tier: 2, makes: 'foundationPill', inputs: { herb: 10, rareHerb: 3 }, days: 12, text: 'Teaches alchemists the Foundation Pill.' },
+  coreRecipe: { label: 'Recipe: Golden Core Pill', kind: 'recipe', icon: '📜', value: 20000, tier: 4, makes: 'corePill', inputs: { rareHerb: 12, demonCore: 6 }, days: 30, text: 'Teaches alchemists the Golden Core Pill.' },
   mushroomRecipe: { label: 'Recipe: Spirit Mushroom Pill', kind: 'recipe', icon: '📜', value: 200, makes: 'mushroomPill', inputs: { spiritMushroom: 2, herb: 2 }, days: 3, text: 'Teaches alchemists the Spirit Mushroom Pill.' },
   wolfBloodRecipe: { label: 'Recipe: Wolf Blood Pill', kind: 'recipe', icon: '📜', value: 250, makes: 'wolfBloodPill', inputs: { wolfFang: 2, herb: 2 }, days: 3, text: 'Teaches alchemists the Wolf Blood Pill.' },
-  serpentRecipe: { label: 'Recipe: Serpent Bile Elixir', kind: 'recipe', icon: '📜', value: 400, makes: 'serpentElixir', inputs: { serpentBile: 1, herb: 3 }, days: 4, text: 'Teaches alchemists the Serpent Bile Elixir.' },
-  marrowRecipe: { label: 'Recipe: Marrow Cleansing Pill', kind: 'recipe', icon: '📜', value: 1500, makes: 'marrowPill', inputs: { boneMarrow: 3, rareHerb: 1 }, days: 8, text: 'Teaches alchemists the Marrow Cleansing Pill.' },
-  lotusRecipe: { label: 'Recipe: Fire Lotus Insight Pill', kind: 'recipe', icon: '📜', value: 4000, makes: 'lotusPill', inputs: { fireLotus: 1, rareHerb: 2 }, days: 12, text: 'Teaches alchemists the Fire Lotus Insight Pill.' },
+  serpentRecipe: { label: 'Recipe: Serpent Bile Elixir', kind: 'recipe', icon: '📜', value: 400, tier: 2, makes: 'serpentElixir', inputs: { serpentBile: 1, herb: 3 }, days: 4, text: 'Teaches alchemists the Serpent Bile Elixir.' },
+  marrowRecipe: { label: 'Recipe: Marrow Cleansing Pill', kind: 'recipe', icon: '📜', value: 1500, tier: 2, makes: 'marrowPill', inputs: { boneMarrow: 3, rareHerb: 1 }, days: 8, text: 'Teaches alchemists the Marrow Cleansing Pill.' },
+  lotusRecipe: { label: 'Recipe: Fire Lotus Insight Pill', kind: 'recipe', icon: '📜', value: 4000, tier: 3, makes: 'lotusPill', inputs: { fireLotus: 1, rareHerb: 2 }, days: 12, text: 'Teaches alchemists the Fire Lotus Insight Pill.' },
+  clarityRecipe: { label: 'Recipe: Heart Clarity Pill', kind: 'recipe', icon: '📜', value: 500, tier: 2, makes: 'clarityPill', inputs: { spiritMushroom: 3, rareHerb: 1 }, days: 5, text: 'Teaches alchemists the Heart Clarity Pill.' },
+  meridianRecipe: { label: 'Recipe: Meridian Opening Pill', kind: 'recipe', icon: '📜', value: 2500, tier: 3, makes: 'meridianPill', inputs: { serpentBile: 2, boneMarrow: 1, rareHerb: 2 }, days: 10, text: 'Teaches alchemists the Meridian Opening Pill.' },
+  thunderWardRecipe: { label: 'Recipe: Thunder-Warding Pill', kind: 'recipe', icon: '📜', value: 1800, tier: 3, makes: 'thunderWardPill', inputs: { wolfFang: 2, starIron: 1, herb: 4 }, days: 8, text: 'Teaches alchemists the Thunder-Warding Pill.' },
+  longevityRecipe: { label: 'Recipe: Longevity Pill', kind: 'recipe', icon: '📜', value: 8000, tier: 4, makes: 'longevityPill', inputs: { fireLotus: 1, boneMarrow: 2, rareHerb: 3 }, days: 20, text: 'Teaches alchemists the Longevity Pill.' },
   fangSwordPlan: { label: 'Plan: Wolf-fang Sword', kind: 'plan', icon: '📐', value: 300, makes: 'fangSword', inputs: { ore: 5, wolfFang: 3 }, days: 8, text: 'Teaches blacksmiths the Wolf-fang Sword.' },
-  starSwordPlan: { label: 'Plan: Star Iron Sword', kind: 'plan', icon: '📐', value: 1500, makes: 'starSword', inputs: { ore: 6, starIron: 3 }, days: 14, text: 'Teaches blacksmiths the Star Iron Sword.' },
-  boneSaberPlan: { label: 'Plan: Bone King Saber', kind: 'plan', icon: '📐', value: 5000, makes: 'boneSaber', inputs: { boneMarrow: 4, starIron: 2, demonCore: 3 }, days: 24, text: 'Teaches blacksmiths the Bone King Saber.' },
+  starSwordPlan: { label: 'Plan: Star Iron Sword', kind: 'plan', icon: '📐', value: 1500, tier: 2, makes: 'starSword', inputs: { ore: 6, starIron: 3 }, days: 14, text: 'Teaches blacksmiths the Star Iron Sword.' },
+  boneSaberPlan: { label: 'Plan: Bone King Saber', kind: 'plan', icon: '📐', value: 5000, tier: 3, makes: 'boneSaber', inputs: { boneMarrow: 4, starIron: 2, demonCore: 3 }, days: 24, text: 'Teaches blacksmiths the Bone King Saber.' },
   talismanPattern: { label: 'Pattern: Talisman', kind: 'pattern', icon: '🖌️', value: 40, makes: 'talismanCharge', inputs: { herb: 1 }, days: 3, by: 'talisman', text: 'The basic warding talisman, inked with spirit herb.' },
   thunderPattern: { label: 'Pattern: Thunder Talisman', kind: 'pattern', icon: '🖌️', value: 400, makes: 'thunderTalisman', inputs: { wolfFang: 1, demonCore: 1 }, days: 5, by: 'talisman', text: 'Teaches talisman masters the Thunder Talisman.' },
-  escapePattern: { label: 'Pattern: Escape Talisman', kind: 'pattern', icon: '🖌️', value: 600, makes: 'escapeTalisman', inputs: { serpentBile: 1, spiritMushroom: 2 }, days: 6, by: 'talisman', text: 'Teaches talisman masters the Escape Talisman.' },
-  insightText: { label: 'Text: Scroll of Insight', kind: 'pattern', icon: '🖌️', value: 1200, makes: 'insightScroll', inputs: { boneMarrow: 1, demonCore: 1 }, days: 10, by: 'scripture', text: 'Teaches scripture keepers to write the Scroll of Insight.' },
+  escapePattern: { label: 'Pattern: Escape Talisman', kind: 'pattern', icon: '🖌️', value: 600, tier: 2, makes: 'escapeTalisman', inputs: { serpentBile: 1, spiritMushroom: 2 }, days: 6, by: 'talisman', text: 'Teaches talisman masters the Escape Talisman.' },
+  insightText: { label: 'Text: Scroll of Insight', kind: 'pattern', icon: '🖌️', value: 1200, tier: 2, makes: 'insightScroll', inputs: { boneMarrow: 1, demonCore: 1 }, days: 10, by: 'scripture', text: 'Teaches scripture keepers to write the Scroll of Insight.' },
   ironSwordPlan: { label: 'Plan: Iron Spirit Sword', kind: 'plan', icon: '📐', value: 80, makes: 'ironSword', inputs: { ore: 5 }, days: 6, text: 'Teaches blacksmiths the Iron Spirit Sword.' },
-  jadeSwordPlan: { label: 'Plan: Jade Flying Sword', kind: 'plan', icon: '📐', value: 900, makes: 'jadeSword', inputs: { ore: 12, demonCore: 2 }, days: 15, text: 'Teaches blacksmiths the Jade Flying Sword.' },
+  jadeSwordPlan: { label: 'Plan: Jade Flying Sword', kind: 'plan', icon: '📐', value: 900, tier: 2, makes: 'jadeSword', inputs: { ore: 12, demonCore: 2 }, days: 15, text: 'Teaches blacksmiths the Jade Flying Sword.' },
 };
 export const STARTING_ITEMS: Record<string, number> = {
   basicBreath: 1, talismanPattern: 1, qiPillRecipe: 1, healPillRecipe: 1, ironSwordPlan: 1, herb: 20, ore: 10, qiPill: 3, healPill: 2,
@@ -246,22 +257,22 @@ export const SECRET_REALMS: Record<string, RealmDef> = {
   mistyRemnant: {
     label: 'Misty Valley Remnant', every: 360, firstDay: 60, maxRealm: 'qi', party: 5, days: 10, danger: [40, 90], element: 'water',
     text: 'A small pocket world that surfaces in the valley mist each spring. Only Qi Condensation cultivators can pass its barrier.',
-    loot: { stones: [80, 200], grade: 'low', items: ['qiPill', 'healPill', 'rareHerb', 'ironSword', 'ore', 'flyingSword', 'spiritVein', 'spiritMushroom', 'mushroomRecipe'], picks: 3 },
+    loot: { stones: [80, 200], grade: 'low', items: ['qiPill', 'healPill', 'rareHerb', 'ironSword', 'ore', 'flyingSword', 'spiritVein', 'spiritMushroom', 'mushroomRecipe', 'clarityRecipe', 'daoFruit'], picks: 3 },
   },
   swordTomb: {
     label: 'Fallen Sword Tomb', every: null, firstDay: 300, maxRealm: 'qi', party: 4, days: 14, danger: [120, 220], element: 'metal',
     text: 'The tomb of a sword immortal, opened once by an earthquake. It will seal itself forever after.',
-    loot: { stones: [200, 500], grade: 'low', items: ['jadeSword', 'flyingSword', 'azureCloud', 'jadeSwordPlan', 'foundationRecipe', 'formationDisk', 'starIron', 'starIron', 'starSwordPlan'], picks: 2 },
+    loot: { stones: [200, 500], grade: 'low', items: ['jadeSword', 'flyingSword', 'azureCloud', 'jadeSwordPlan', 'foundationRecipe', 'formationDisk', 'starIron', 'starIron', 'starSwordPlan', 'thunderWardRecipe', 'daoFruit'], picks: 2 },
   },
   crimsonPalace: {
     label: 'Crimson Flame Palace', every: 1080, firstDay: 720, maxRealm: 'foundation', party: 3, days: 20, danger: [400, 800], element: 'fire',
     text: 'A palace of a fire sect wiped out ten thousand years ago. Opens every three years. Foundation cultivators and below.',
-    loot: { stones: [5, 15], grade: 'mid', items: ['nineSuns', 'corePill', 'coreRecipe', 'demonBlade', 'goldenBell', 'cloudStep', 'beastEgg', 'spiritVein', 'fireLotus', 'fireLotus', 'lotusRecipe'], picks: 2 },
+    loot: { stones: [5, 15], grade: 'mid', items: ['nineSuns', 'corePill', 'coreRecipe', 'demonBlade', 'goldenBell', 'cloudStep', 'beastEgg', 'spiritVein', 'fireLotus', 'fireLotus', 'lotusRecipe', 'longevityRecipe', 'daoFruit', 'meridianRecipe'], picks: 2 },
   },
   lotusRealm: {
     label: 'Sunken Lotus Realm', every: null, firstDay: 540, maxRealm: 'foundation', party: 5, days: 16, danger: [250, 500], element: 'wood',
     text: 'A drowned garden realm rich in herbs, found once in a generation.',
-    loot: { stones: [300, 800], grade: 'low', items: ['rareHerb', 'rareHerb', 'foundationPill', 'foundationRecipe', 'goldenBell', 'spiritVein', 'serpentBile', 'serpentRecipe', 'escapePattern'], picks: 3 },
+    loot: { stones: [300, 800], grade: 'low', items: ['rareHerb', 'rareHerb', 'foundationPill', 'foundationRecipe', 'goldenBell', 'spiritVein', 'serpentBile', 'serpentRecipe', 'escapePattern', 'meridianRecipe', 'daoFruit'], picks: 3 },
   },
 };
 export const ANNOUNCE_DAYS = 25; // notice before a realm opens
@@ -281,8 +292,8 @@ export const JOBS_ON_BOARD = 4;
 // ---- Auctions and the market ----
 export const AUCTION_EVERY = 180;
 export const AUCTION_FIRST = 150;
-export const AUCTION_POOL = ['azureCloud', 'flyingSword', 'goldenBell', 'cloudStep', 'jadeSword', 'foundationRecipe', 'foundationPill', 'jadeSwordPlan', 'nineSuns', 'spiritVein', 'formationDisk', 'marrowRecipe', 'boneSaberPlan', 'starSwordPlan', 'insightText', 'escapePattern'];
-export const MARKET_POOL = ['herb', 'ore', 'rareHerb', 'qiPill', 'healPill', 'ironSword', 'talismanCharge', 'flyingSword', 'azureCloud', 'demonCore', 'wolfFang', 'spiritMushroom', 'wolfBloodRecipe', 'fangSwordPlan', 'mushroomRecipe', 'thunderPattern'];
+export const AUCTION_POOL = ['azureCloud', 'flyingSword', 'goldenBell', 'cloudStep', 'jadeSword', 'foundationRecipe', 'foundationPill', 'jadeSwordPlan', 'nineSuns', 'spiritVein', 'formationDisk', 'marrowRecipe', 'boneSaberPlan', 'starSwordPlan', 'insightText', 'escapePattern', 'daoFruit', 'meridianRecipe', 'thunderWardRecipe'];
+export const MARKET_POOL = ['herb', 'ore', 'rareHerb', 'qiPill', 'healPill', 'ironSword', 'talismanCharge', 'flyingSword', 'azureCloud', 'demonCore', 'wolfFang', 'spiritMushroom', 'wolfBloodRecipe', 'fangSwordPlan', 'mushroomRecipe', 'thunderPattern', 'clarityRecipe'];
 export const MARKET_SIZE = 6;
 export const ERRAND_DAYS = 6;
 export const SELL_RATE = 0.6;
@@ -547,8 +558,8 @@ export const DROP_CHANCE = 0.35;
 /** Days a power or strong-qi pill lasts. */
 export const BOOST_DAYS = { wolfBlood: 15, mushroom: 10 };
 /** Hall prices and stock targets for the crafted goods, for new games and upgraded saves. */
-export const NEW_HALL: Record<string, number> = { insightScroll: 450, mushroomPill: 30, wolfBloodPill: 35, serpentElixir: 50, marrowPill: 220, lotusPill: 700, fangSword: 110, starSword: 500, boneSaber: 1600 };
-export const NEW_PILL_TARGETS: Record<string, number> = { mushroomPill: 4, wolfBloodPill: 3, serpentElixir: 2, marrowPill: 1, lotusPill: 1 };
+export const NEW_HALL: Record<string, number> = { clarityPill: 90, meridianPill: 600, thunderWardPill: 380, longevityPill: 2200, daoFruit: 1500, insightScroll: 450, mushroomPill: 30, wolfBloodPill: 35, serpentElixir: 50, marrowPill: 220, lotusPill: 700, fangSword: 110, starSword: 500, boneSaber: 1600 };
+export const NEW_PILL_TARGETS: Record<string, number> = { clarityPill: 2, meridianPill: 1, thunderWardPill: 1, longevityPill: 1, mushroomPill: 4, wolfBloodPill: 3, serpentElixir: 2, marrowPill: 1, lotusPill: 1 };
 export const NEW_FORGE_TARGETS: Record<string, number> = { fangSword: 2, starSword: 1, boneSaber: 1, talismanCharge: 8, thunderTalisman: 4, escapeTalisman: 2, insightScroll: 1 };
 export const THUNDER = { defence: 20, max: 4 };
 
@@ -565,3 +576,22 @@ export const ALLIANCE = { relation: 60, help: 0.25 };
 export const DILEMMA_CHANCE = 0.3;
 /** Chance another sect's party is in the same secret realm. */
 export const REALM_RIVALRY = 0.5;
+
+// ---- Craft mastery and bottlenecks ----
+/** Craft skill a crafter needs for each recipe tier. */
+export const CRAFT_TIER: Record<number, number> = { 1: 0, 2: 10, 3: 25, 4: 40 };
+/** Skill gained per item made, times its tier. */
+export const CRAFT_GAIN = 0.6;
+/** Bottlenecks: chance at layers 3 and 6 (minor) and at a realm's peak (major), less with high comprehension. */
+export const BOTTLENECK = {
+  minorAt: [3, 6],
+  minor: 0.3,
+  major: 0.6,
+  /** Daily chance of a sudden epiphany that breaks it. */
+  epiphany: { minor: 1 / 150, major: 1 / 500 },
+  /** Chance a successful expedition breaks it. */
+  expedition: { minor: 1, major: 0.5 },
+  battle: { minor: 0.5, major: 0.15 },
+  /** Daily chance a stuck disciple asks to wander in search of enlightenment. */
+  wander: 1 / 90,
+};

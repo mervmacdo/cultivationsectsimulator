@@ -1,6 +1,6 @@
 // Moments that need the patriarch: each has options, and a cautious fallback taken if you
 // don't answer in time or are away.
-import { ALLIANCE, SACK_GRACE, AUCTION_POOL, BOON, DROUGHT, GRUDGE, SACK_RATIO, EVENT_DAYS, RAID_FORCE, HOME_EVENT_CHANCE, HOSTILE, ITEMS, NEXT_REALM, REALMS, TRIBULATION } from './data';
+import { ALLIANCE, BOTTLENECK, SACK_GRACE, AUCTION_POOL, BOON, DROUGHT, GRUDGE, SACK_RATIO, EVENT_DAYS, RAID_FORCE, HOME_EVENT_CHANCE, HOSTILE, ITEMS, NEXT_REALM, REALMS, TRIBULATION } from './data';
 import { chance, pick, rand, randInt } from './rng';
 import { capacity, defence, isAvailable, partyPower, power, qiFor } from './rules';
 import { receive } from './spoils';
@@ -8,6 +8,7 @@ import { canAfford, pay, stonesValue } from './stones';
 import { addItem, injure, log, makeDisciple, newId, ruinBuilding, takeItem, throwThunder } from './state';
 import { readyFor } from './techniques';
 import { fallSect } from './fall';
+import { breakBottleneck, tryBreak } from './bottleneck';
 import type { GameState, PendingEvent } from './types';
 
 export interface EventOption {
@@ -71,6 +72,10 @@ export const EVENTS: Record<string, EventDef> = {
         log(s, `You grant ${d.name} the ${ITEMS[e.ref!].label} for ${BOON.cost} contribution.`, 'good');
         return;
       }
+      if (d.bottleneck) {
+        breakBottleneck(s, d, "under the patriarch's personal guidance");
+        return;
+      }
       d.qi += Math.round(BOON.guidance * qiFor(d));
       d.thought = "The patriarch's words opened my meridians.";
       log(s, `You guide ${d.name}'s cultivation in person for ${BOON.cost} contribution. Their qi surges.`, 'good');
@@ -130,6 +135,7 @@ export const EVENTS: Record<string, EventDef> = {
         r.strength *= 0.95;
         r.grudge = Math.min(100, (r.grudge ?? 0) + GRUDGE.raidRepelled);
         log(s, `${r.name}'s raid breaks against your walls. +12 renown.`, 'good');
+        for (const d of s.disciples.filter(isAvailable)) tryBreak(s, d, BOTTLENECK.battle, 'in the heat of defending the sect');
         return;
       }
       const lost = Math.floor(stonesValue(s) * 0.3);
@@ -315,6 +321,27 @@ export const EVENTS: Record<string, EventDef> = {
       r.relation -= 25;
       r.grudge = Math.min(100, (r.grudge ?? 0) + 10);
       log(s, `You refuse the ${r.name}'s call. Trust between the sects frays.`, 'bad');
+    },
+  },
+  wander: {
+    title: (s, e) => `${who(s, e.a)?.name ?? 'A disciple'} asks to wander in search of enlightenment`,
+    text: (s, e) => {
+      const d = who(s, e.a);
+      return d ? `${d.name}'s cultivation has been stuck since ${Math.max(0, s.day - (d.bottleneck?.since ?? s.day))} days ago. They want to leave the sect for 30 days, alone, to seek insight in the wilds. The road is dangerous, but a hard journey often breaks a bottleneck.` : 'They are gone.';
+    },
+    options: (s, e) => [{ label: 'Let them go (30 days)', disabled: who(s, e.a) && isAvailable(who(s, e.a)!) ? undefined : 'They are not at home' }, { label: 'Keep them home' }],
+    fallback: 1,
+    resolve(s, e, c) {
+      const d = who(s, e.a);
+      if (!d) return;
+      if (c === 1 || !isAvailable(d)) {
+        d.thought = 'The patriarch wants me here. I will keep meditating.';
+        return;
+      }
+      const p = { id: newId(s, 'p'), target: 'wander', kind: 'job' as const, memberIds: [d.id], daysLeft: 30, totalDays: 30, title: 'a journey of enlightenment', danger: Math.round(power(s, d) * 0.9), reward: 0 };
+      s.parties.push(p);
+      d.partyId = p.id;
+      log(s, `${d.name} sets out alone in search of enlightenment.`, 'info');
     },
   },
   fallen: {

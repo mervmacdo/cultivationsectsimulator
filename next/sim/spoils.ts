@@ -30,6 +30,9 @@ export function desire(d: Disciple, id: string): number {
   if (it.kind === 'skill') return !d.skills.includes(id) && d.skills.length < 3 && d.learning?.item !== id ? it.value * 2 : 0;
   if (it.kind === 'method') return (it.qiMult ?? 0) > (ITEMS[d.method].qiMult ?? 0) && d.learning?.item !== id ? it.value * 2 : 0;
   if (NEXT_REALM[d.realm] && id === TRIBULATION_PILL[d.realm] && !d.bag.includes(id)) return it.value * 2;
+  if (['clarityPill', 'meridianPill', 'daoFruit'].includes(id)) return d.bottleneck ? it.value * 2 : it.value * 1.2;
+  if (id === 'thunderWardPill') return NEXT_REALM[d.realm] && !d.bag?.includes(id) ? it.value * 1.5 : 0;
+  if (id === 'longevityPill') return it.value * 1.5;
   if (id === 'marrowPill') return d.constitution < 10 ? it.value * 2 : 0;
   if (id === 'lotusPill') return d.comprehension < 10 ? it.value * 2 : 0;
   if (['qiPill', 'healPill', 'talismanCharge', 'mushroomPill', 'wolfBloodPill', 'serpentElixir'].includes(id)) return it.value * 1.2;
@@ -99,6 +102,7 @@ export function takePill(d: Disciple, id: string): boolean {
   else if (id === 'mushroomPill') d.boosts.mushroom = (d.boosts.mushroom ?? 0) + BOOST_DAYS.mushroom;
   else if (id === 'marrowPill') d.constitution = Math.min(10, d.constitution + 1);
   else if (id === 'lotusPill') d.comprehension = Math.min(10, d.comprehension + 1);
+  else if (id === 'longevityPill') d.ageDays = Math.max(0, d.ageDays - 3600);
   else return false;
   return true;
 }

@@ -53,6 +53,8 @@ export function survivalOdds(s: GameState, t: Tribulation): number {
 function prepare(s: GameState, t: Tribulation, d: Disciple): number {
   const before = d.spirit;
   readyFor(s, d, 'trib', false);
+  const ward = useOwn(d, 'thunderWardPill') ? 0.15 : 0;
+  if (ward) log(s, `${d.name} swallows a Thunder-Warding Pill.`, 'good');
   if (d.spirit < before) log(s, `${d.name} pours their qi into their techniques to meet the lightning (${Math.round(before - d.spirit)} qi).`, 'info');
   const pill = TRIBULATION_PILL[d.realm];
   if (!(t.usePill && (s.items[pill] ?? 0) > 0) && useOwn(d, pill)) {
@@ -60,7 +62,7 @@ function prepare(s: GameState, t: Tribulation, d: Disciple): number {
     t.usePill = true;
     log(s, `${d.name} swallows the ${ITEMS[pill].label} they kept from their own share.`, 'good');
   }
-  const shield = tribulationShield(s, t);
+  const shield = tribulationShield(s, t) + ward;
   if (t.usePill) takeItem(s, TRIBULATION_PILL[d.realm]);
   takeItem(s, 'talismanCharge', Math.min(4, t.talismans, s.items.talismanCharge ?? 0));
   return shield;

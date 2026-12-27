@@ -64,6 +64,14 @@ export const MIGRATIONS: Record<number, Migration> = {
     st.policies.forgeTargets = { ...NEW_FORGE_TARGETS, ...st.policies.forgeTargets };
     return { ...save, version: 6 };
   },
+  // v7: crafting mastery and bottlenecks; new pills in the hall and stock targets.
+  6: (save) => {
+    const p = save.state.policies;
+    p.hall = { ...NEW_HALL, ...p.hall };
+    p.pillTargets = { ...NEW_PILL_TARGETS, ...p.pillTargets };
+    for (const d of save.state.disciples) d.craftSkill ??= 0;
+    return { ...save, version: 7 };
+  },
 };
 
 export function serialize(state: GameState, speed: Speed): string {

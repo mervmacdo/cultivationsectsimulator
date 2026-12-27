@@ -52,7 +52,7 @@ describe('disciples run their own day', () => {
   it('a disciple at the peak asks for their tribulation', () => {
     const s = newGame(7);
     const d = s.disciples[2];
-    d.layer = 9; d.qi = 1e9;
+    d.layer = 9; d.qi = 1e9; d.btChecked = 'qi9';
     const later = advanceDays(s, 1);
     expect(later.events.some((e) => e.kind === 'tribulation' && e.a === d.id)).toBe(true);
   });
@@ -63,7 +63,7 @@ describe('tribulations', () => {
   it('support raises the odds and a prepared tribulation resolves on its day', () => {
     let s = newGame(8);
     const d = s.disciples[2];
-    d.layer = 9; d.qi = 1e9;
+    d.layer = 9; d.qi = 1e9; d.btChecked = 'qi9';
     s = advanceDays(s, 1);
     const ev = s.events.find((e) => e.kind === 'tribulation')!;
     s = ok(chooseEvent(s, ev.id, 0));
