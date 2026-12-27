@@ -1,5 +1,5 @@
 // The sect's rank: where it stands, what it must do to rise, and the promotion trial.
-import { BUILDINGS, HUNT_GROUNDS, SECT_RANKS, TRIAL, beginTrial, rankGoals, trialFor, trialOdds } from '../../sim';
+import { BUILDINGS, ELDER_SEATS, HUNT_GROUNDS, SECT_RANKS, TRIAL, beginTrial, legacyGoals, rankGoals, trialFor, trialOdds, type Goal } from '../../sim';
 import { type PanelProps } from '../common';
 
 export function RankCard({ state, run }: PanelProps) {
@@ -20,18 +20,17 @@ export function RankCard({ state, run }: PanelProps) {
           <div className="small muted">{info.aim}</div>
         </div>
       </div>
+      {(ELDER_SEATS[r] ?? 0) > 0 && (
+        <div className="small">
+          🏛️ Hall elders ({state.disciples.filter((d) => d.hallElder).length}/{ELDER_SEATS[r]}):{' '}
+          {state.disciples.filter((d) => d.hallElder).map((d) => `${d.name} (${BUILDINGS[d.hallElder!].label})`).join(', ') || 'none yet. Appoint Foundation disciples from their page.'}
+          {state.heir && <> · 👑 Heir: {state.disciples.find((d) => d.id === state.heir)?.name}</>}
+        </div>
+      )}
       {next ? (
         <>
           <div className="small"><b>To become a {next.label}:</b></div>
-          <ul className="goals">
-            {goals.map((g) => (
-              <li key={g.text} className={g.done ? 'done' : ''}>
-                <span>{g.done ? '✓' : '○'} {g.text}</span>
-                <span className="gnum">{Math.min(g.have, g.need)}/{g.need}</span>
-                <span className="gbar"><span style={{ width: `${Math.min(100, (100 * g.have) / g.need)}%` }} /></span>
-              </li>
-            ))}
-          </ul>
+          <Goals goals={goals} />
           {trial && (
             <div className="small trialBox">
               <b>Promotion trial: {trial.label}.</b> {trial.text} Now {Math.round(trial.score)} against {trial.need}: <b>{odds}% to pass</b>.
@@ -50,8 +49,26 @@ export function RankCard({ state, run }: PanelProps) {
           </div>
         </>
       ) : (
-        <p className="small">The highest rank in the region. A branch sect on the continent comes with the continent itself.</p>
+        <>
+          <div className="small"><b>Legacy:</b> hand the halls to elders and name an heir, from each disciple's page.</div>
+          <Goals goals={legacyGoals(state)} />
+          <p className="small muted">A branch sect on the continent comes with the continent itself.</p>
+        </>
       )}
     </div>
+  );
+}
+
+function Goals({ goals }: { goals: Goal[] }) {
+  return (
+    <ul className="goals">
+      {goals.map((g) => (
+        <li key={g.text} className={g.done ? 'done' : ''}>
+          <span>{g.done ? '✓' : '○'} {g.text}</span>
+          <span className="gnum">{Math.min(g.have, g.need)}/{g.need}</span>
+          <span className="gbar"><span style={{ width: `${Math.min(100, (100 * g.have) / g.need)}%` }} /></span>
+        </li>
+      ))}
+    </ul>
   );
 }

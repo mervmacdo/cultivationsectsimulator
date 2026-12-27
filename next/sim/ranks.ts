@@ -1,6 +1,6 @@
 // Sect ranks: the slow climb. Each rank has goals; when all are met the patriarch can call a promotion
 // trial. Passing it raises the rank, which unlocks buildings, Main Hall levels and hunting grounds.
-import { BUILDINGS, HUNT_GROUNDS } from './data';
+import { BUILDINGS, ELDER_SEATS, HEIR, HUNT_GROUNDS } from './data';
 import { defence, power, rankOf } from './rules';
 import { chance } from './rng';
 import { gain, stonesValue } from './stones';
@@ -64,6 +64,7 @@ export function rankGoals(s: GameState): Goal[] {
       ];
     case 3:
       return [
+        g('Halls run by elders', s.disciples.filter((d) => d.hallElder).length, 2),
         g('Allied sects', s.rivals.filter((r) => r.ally).length, 1),
         g('Hunting in the Black Serpent Marsh or beyond', ['serpentMarsh', 'boneCanyon'].includes(s.policies.huntGround ?? '') ? 1 : 0, 1),
         g('Disciples at Foundation or higher', s.disciples.filter((d) => d.realm !== 'qi').length, 3),
@@ -74,6 +75,14 @@ export function rankGoals(s: GameState): Goal[] {
     default:
       return [];
   }
+}
+
+/** A Great Sect's legacy: what it can still do at the top. */
+export function legacyGoals(s: GameState): Goal[] {
+  return [
+    g('Halls run by elders', s.disciples.filter((d) => d.hallElder).length, ELDER_SEATS[4]),
+    g('An heir named', s.heir ? 1 : 0, 1),
+  ];
 }
 
 /** The promotion trial for the current rank, with the sect's score against what it needs. */
@@ -117,6 +126,7 @@ export function canHunt(s: GameState, id: string): string | null {
 
 /** Called once a day: a running trial ends and is judged. */
 export function trialDay(s: GameState): void {
+  heirDay(s);
   if (!s.trial || s.day < s.trial.ends) return;
   const t = trialFor(s)!;
   const odds = trialOdds(t);
@@ -130,6 +140,22 @@ export function trialDay(s: GameState): void {
     log(s, `${t.label} is lost (${Math.round(t.score)} against ${t.need}). The sect loses face and stones. It may try again in ${TRIAL.cooldown} days.`, 'bad');
     pushNews(s, '🏳️', `${t.label} failed: ${Math.round(t.score)} against ${t.need}. −${lost} stones, −${TRIAL.failRenown} renown. Try again in ${TRIAL.cooldown} days.`);
   }
+}
+
+/** The heir brings renown each month; losing one shakes the whole sect. Elders who left free their seat. */
+function heirDay(s: GameState): void {
+  // Elders who fell back below Foundation, or seats lost with a rank, free their halls.
+  let seats = ELDER_SEATS[s.sectRank ?? 0] ?? 0;
+  for (const d of s.disciples) if (d.hallElder && (d.realm === 'qi' || seats-- <= 0)) d.hallElder = undefined;
+  if (!s.heir) return;
+  if (!s.disciples.some((d) => d.id === s.heir) && !s.parties.some((p) => p.memberIds.includes(s.heir!))) {
+    s.heir = undefined;
+    for (const o of s.disciples) o.mood = Math.max(0, o.mood - HEIR.lossMood);
+    log(s, 'The heir is gone. The sect mourns and whispers about who comes next. Name a new heir.', 'bad');
+    pushNews(s, '🕯️', `The heir is lost. Every disciple's mood −${HEIR.lossMood}. Name a new heir from the disciple page.`);
+    return;
+  }
+  if (s.day % 30 === 1) s.renown += HEIR.renown;
 }
 
 function promote(s: GameState, t: Trial): void {

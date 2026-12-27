@@ -1,5 +1,5 @@
 // The patriarch's decisions. Each returns a new state or a reason it can't happen.
-import { BUILDINGS, ERRAND_DAYS, HUNT_GROUNDS, ITEMS, NEXT_REALM, POSTS, RECRUIT_COST, SECRET_REALMS, SELL_RATE, TRIBULATION, TRIBULATION_PILL } from './data';
+import { ELDER_SEATS, HALL_ELDER, HEIR, BUILDINGS, ERRAND_DAYS, HUNT_GROUNDS, ITEMS, NEXT_REALM, POSTS, RECRUIT_COST, SECRET_REALMS, SELL_RATE, TRIBULATION, TRIBULATION_PILL } from './data';
 import { strike } from './tribulation';
 import { chooseEventIn } from './events';
 import { canBuild, canHunt, rankGoals, trialFor, trialOdds, TRIAL } from './ranks';
@@ -88,6 +88,7 @@ function checkParty(s: GameState, ids: string[], max: number): string | null {
     if (!d) return 'No such disciple.';
     if (!isAvailable(d)) return `${d.name} isn't available.`;
     if (POSTS[d.post].staysHome) return `${d.name} is a ${POSTS[d.post].label.toLowerCase()} and stays home. Change their post first.`;
+    if (d.hallElder) return `${d.name} runs the ${BUILDINGS[d.hallElder].label} as its elder and stays home.`;
   }
   return null;
 }
@@ -290,5 +291,50 @@ export function beginTrial(state: GameState): ActionResult {
     if (left.length) return `Not ready: ${left.map((g) => g.text.toLowerCase()).join(', ')}.`;
     s.trial = { ends: s.day + TRIAL.days };
     log(s, `${t.label} begins. In ${TRIAL.days} days the sect will be judged (odds now ${Math.round(trialOdds(t) * 100)}%).`, 'big');
+  });
+}
+
+/** Put a Foundation-or-higher disciple in charge of a hall (or relieve them with null). */
+export function appointElder(state: GameState, id: string, hall: BuildingId | null): ActionResult {
+  return act(state, (s) => {
+    const d = find(s, id);
+    if (!d) return 'No such disciple.';
+    if (!hall) {
+      if (!d.hallElder) return `${d.name} runs no hall.`;
+      log(s, `${d.name} steps down as elder of the ${BUILDINGS[d.hallElder].label}.`, 'info');
+      d.hallElder = undefined;
+      return;
+    }
+    const seats = ELDER_SEATS[s.sectRank ?? 0] ?? 0;
+    if (!seats) return 'Hall elders come with rank 4, Regional Power.';
+    if (!HALL_ELDER[hall]) return 'That building needs no elder.';
+    if (s.buildings[hall] < 1) return `Build the ${BUILDINGS[hall].label} first.`;
+    if (d.realm === 'qi') return 'Only a Foundation cultivator or higher can run a hall.';
+    if (d.partyId) return `${d.name} is away.`;
+    const taken = s.disciples.find((x) => x.hallElder === hall && x !== d);
+    if (taken) return `${taken.name} already runs the ${BUILDINGS[hall].label}.`;
+    if (!d.hallElder && s.disciples.filter((x) => x.hallElder).length >= seats) return `A sect of this rank has ${seats} elder seats, all filled.`;
+    d.hallElder = hall;
+    d.mood = Math.min(100, d.mood + 10);
+    d.fx = [`🏛️ Elder of the ${BUILDINGS[hall].label}`];
+    log(s, `${d.name} is made elder of the ${BUILDINGS[hall].label}. ${HALL_ELDER[hall]!.text}`, 'good');
+  });
+}
+
+/** Name the patriarch's heir (Great Sect). */
+export function chooseHeir(state: GameState, id: string): ActionResult {
+  return act(state, (s) => {
+    const d = find(s, id);
+    if (!d) return 'No such disciple.';
+    if ((s.sectRank ?? 0) < 4) return 'Only a Great Sect names an heir.';
+    if (d.realm === 'qi') return 'The heir must be a Foundation cultivator or higher.';
+    if (s.heir === d.id) return `${d.name} is already your heir.`;
+    const old = s.disciples.find((x) => x.id === s.heir);
+    if (old) old.mood = Math.max(0, old.mood - 25);
+    s.heir = d.id;
+    d.mood = 100;
+    d.fx = ['👑 Named heir'];
+    for (const o of s.disciples) if (o !== d && o.realm === d.realm && o !== old) o.mood = Math.max(0, o.mood - 5);
+    log(s, `${d.name} is named heir to the patriarch.${old ? ` ${old.name} is passed over and takes it hard.` : ''} The heir cultivates ${Math.round(HEIR.qi * 100)}% faster and the sect gains ${HEIR.renown} renown a month.`, 'big');
   });
 }

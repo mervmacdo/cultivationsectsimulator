@@ -3,7 +3,7 @@ import {
   ALLIANCE, DROUGHT, TREASURE_EFFECT,
   ARRAY_DEFENCE, ARRAY_QI, BASE_CAPACITY, BASE_QI, BUILD_DAYS, BUILDINGS, DORM_CAPACITY, FORMATION_QI, GRADE_VALUE,
   INSTRUCTOR_QI, ITEMS, NEXT_REALM, PILL_QI, POST_QI, PURSE_BURN, PURSE_QI, REALMS, ROOT_MULT, SECLUSION_QI,
-  WALL_DEFENCE, BACKGROUNDS, MAP_TIERS,
+  WALL_DEFENCE, BACKGROUNDS, MAP_TIERS, HALL_ELDER, HEIR,
 } from './data';
 import { affinity, postSpeed, rootPurity, sig } from './persona';
 import type { Element } from './types';
@@ -47,6 +47,16 @@ export function isAvailable(d: Disciple): boolean {
   return !d.partyId && d.injuryDays === 0 && d.activity !== 'tribulation';
 }
 
+/** The elder running a hall, if they are at home and able. */
+export function elderOf(s: GameState, b: BuildingId): Disciple | undefined {
+  return s.disciples.find((d) => d.hallElder === b && isAvailable(d));
+}
+
+/** Output multiplier a hall gets from its elder (1 when it has none). */
+export function elderBoost(s: GameState, b: BuildingId): number {
+  return elderOf(s, b) ? 1 + (HALL_ELDER[b]?.work ?? 0) : 1;
+}
+
 export function capacity(s: GameState): number {
   return BASE_CAPACITY + DORM_CAPACITY * s.buildings.dorms;
 }
@@ -69,6 +79,8 @@ export function dailyQi(s: GameState, d: Disciple): number {
     qi *= 1 + aura / 100;
   }
   qi *= 1 + ARRAY_QI * s.buildings.array;
+  qi *= elderBoost(s, 'array');
+  if (s.heir === d.id) qi *= 1 + HEIR.qi;
   qi *= 1 + TREASURE_EFFECT.spiritVein.qi * Math.min(TREASURE_EFFECT.spiritVein.max, s.items.spiritVein ?? 0);
   if ((s.drought ?? 0) > s.day) qi *= DROUGHT.qi;
   qi *= 1 + FORMATION_QI * Math.min(3, onPost(s, 'formation').length);
@@ -112,11 +124,13 @@ const ALLIANCE_HELP = ALLIANCE.help;
 
 export function defence(s: GameState): number {
   let total = s.buildings.wall * WALL_DEFENCE + s.buildings.array * ARRAY_DEFENCE;
+  const wallElder = elderOf(s, 'wall');
+  if (wallElder) total += (HALL_ELDER.wall?.work ?? 0) + power(s, wallElder) * 0.7;
   for (const r of s.rivals) if (r.ally) total += r.strength * ALLIANCE_HELP;
   total += TREASURE_EFFECT.formationDisk.defence * Math.min(TREASURE_EFFECT.formationDisk.max, s.items.formationDisk ?? 0);
   total += TREASURE_EFFECT.beastEgg.defence * Math.min(TREASURE_EFFECT.beastEgg.max, s.items.beastEgg ?? 0);
   for (const d of s.disciples) {
-    if (!isAvailable(d)) continue;
+    if (!isAvailable(d) || d === wallElder) continue;
     const p = power(s, d) * (1 + sig(d, 'bulwark') / 100);
     total += d.post === 'guardian' ? p * 1.5 : d.post === 'gate' ? p : d.post === 'formation' ? p * 0.8 : p * 0.3;
   }

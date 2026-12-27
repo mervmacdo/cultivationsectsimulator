@@ -595,3 +595,18 @@ export const BOTTLENECK = {
   /** Daily chance a stuck disciple asks to wander in search of enlightenment. */
   wander: 1 / 90,
 };
+
+// ---- Hall elders and the heir (top sect ranks) ----
+/** What a hall gains when an elder runs it. Work halls: output x(1 + work). */
+export const HALL_ELDER: Partial<Record<BuildingId, { work?: number; text: string }>> = {
+  garden: { work: 0.25, text: 'Gardeners grow 25% more.' },
+  alchemy: { work: 0.25, text: 'Alchemists brew 25% faster.' },
+  forge: { work: 0.25, text: 'Smiths forge 25% faster.' },
+  talismanRoom: { work: 0.25, text: 'Talisman masters write 25% faster.' },
+  library: { work: 0.5, text: 'Everyone learns manuals 50% faster.' },
+  array: { work: 0.1, text: 'Everyone cultivates 10% faster.' },
+  wall: { work: 40, text: '+40 defence, and the elder fights at full strength.' },
+};
+/** Elder seats by sect rank index. */
+export const ELDER_SEATS = [0, 0, 0, 2, 4];
+export const HEIR = { qi: 0.2, renown: 3, lossMood: 15 };

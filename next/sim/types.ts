@@ -98,6 +98,8 @@ export interface Disciple {
   mastery: number; // 0-50 from practice
   /** 0-50: skill at their craft (alchemy, forging, talismans, scrolls), from brewing and forging. */
   craftSkill?: number;
+  /** The hall this disciple runs as a hall elder (Regional Power and up). They stay home. */
+  hallElder?: BuildingId;
   /** Day their current order was given, and what it has produced since (item id or 'stones' -> count). */
   postDay?: number;
   made?: Record<string, number>;
@@ -281,6 +283,8 @@ export interface GameState {
   craftedTotal?: number;
   /** Sect rank, 0 = Fledgling Sect. Rises by passing promotion trials. */
   sectRank?: number;
+  /** The chosen heir to the patriarch (Great Sect). */
+  heir?: string;
   /** Day the current rank was reached. */
   rankSince?: number;
   /** A promotion trial under way, judged on this day. */

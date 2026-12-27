@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advanceDays, beginTrial, build, newGame, parseSave, rankGoals, serialize, setHuntGround, trialFor, trialOdds, type GameState } from '..';
+import { advanceDays, appointElder, chooseHeir, sendToJob, beginTrial, build, newGame, parseSave, rankGoals, serialize, setHuntGround, trialFor, trialOdds, type GameState } from '..';
 
 function ok(r: { ok: boolean; state?: GameState; error?: string }): GameState {
   if (!r.ok) throw new Error(r.error);
@@ -56,5 +56,64 @@ describe('sect ranks', () => {
     delete raw.state.sectRank;
     const loaded = parseSave(JSON.stringify(raw)).state;
     expect(loaded.sectRank).toBe(2);
+  });
+});
+
+// Why: the top ranks hand the sect to its strongest: elders who run the halls and an heir.
+describe('hall elders and the heir', () => {
+  const strong = (s: GameState) => {
+    const d = s.disciples[0];
+    d.realm = 'foundation';
+    d.layer = 1;
+    return d;
+  };
+
+  it('elders need Regional Power, a Foundation cultivator and a free seat', () => {
+    const s = newGame(60);
+    const d = strong(s);
+    expect(appointElder(s, d.id, 'garden').ok).toBe(false);
+    s.sectRank = 3;
+    expect(appointElder(s, s.disciples[1].id, 'garden').ok).toBe(false);
+    expect(ok(appointElder(s, d.id, 'garden')).disciples[0].hallElder).toBe('garden');
+  });
+
+  it('a garden with an elder grows more herbs', () => {
+    const grow = (elder: boolean) => {
+      let s = newGame(61);
+      s.sectRank = 3;
+      const d = strong(s);
+      s.disciples[1].post = 'gardener';
+      s.disciples[0].post = 'none';
+      if (elder) s = ok(appointElder(s, d.id, 'garden'));
+      const before = s.items.herb ?? 0;
+      s = advanceDays(s, 60);
+      return (s.items.herb ?? 0) - before;
+    };
+    expect(grow(true)).toBeGreaterThan(grow(false));
+  });
+
+  it('an elder stays home: they cannot join a party', () => {
+    let s = newGame(62);
+    s.sectRank = 3;
+    const d = strong(s);
+    s = ok(appointElder(s, d.id, 'garden'));
+    s = advanceDays(s, 3);
+    expect(s.jobs.length).toBeGreaterThan(0);
+    const r = sendToJob(s, s.jobs[0].id, [d.id]);
+    expect(r.ok ? '' : r.error).toContain('elder');
+  });
+
+  it('only a Great Sect names an heir, and losing the heir upsets everyone', () => {
+    let s = newGame(63);
+    const d = strong(s);
+    expect(chooseHeir(s, d.id).ok).toBe(false);
+    s.sectRank = 4;
+    s = ok(chooseHeir(s, d.id));
+    expect(s.heir).toBe(d.id);
+    const moods = s.disciples.slice(1).map((x) => x.mood);
+    s.disciples = s.disciples.slice(1);
+    s = advanceDays(s, 1);
+    expect(s.heir).toBeUndefined();
+    expect(s.disciples[0].mood).toBeLessThan(moods[0]);
   });
 });

@@ -1,6 +1,6 @@
 // Turns "state before" and "state after" a player action into a plain result: what changed, in numbers,
 // and who it is about. Shown in a card at the bottom of the screen wherever the player has scrolled.
-import { BUILDINGS, ITEMS, POSTS, RANK_LABEL, REALMS, defence, rankOf, stonesValue, trialFor, trialOdds, type GameState } from '../sim';
+import { BUILDINGS, HALL_ELDER, dailyQi, ITEMS, POSTS, RANK_LABEL, REALMS, defence, rankOf, stonesValue, trialFor, trialOdds, type GameState } from '../sim';
 
 export interface Result {
   id: number;
@@ -38,6 +38,16 @@ export function describe(a: GameState, b: GameState): Omit<Result, 'id' | 'ok'> 
       title ||= `${d.name} casts a technique`;
       who ??= d.id;
       lines.push(`Qi in their dantian ${Math.round(was.spirit)} → ${Math.round(d.spirit)}.`);
+    }
+    if (was.hallElder !== d.hallElder) {
+      title ||= d.hallElder ? `${d.name}: elder of the ${BUILDINGS[d.hallElder].label}` : `${d.name} steps down`;
+      who ??= d.id;
+      lines.push(d.hallElder ? `${BUILDINGS[d.hallElder].label} now has an elder: ${HALL_ELDER[d.hallElder]?.text ?? ''} ${d.name} stays home from now on. 🏛️ shows above them.` : `The ${BUILDINGS[was.hallElder!].label} loses its elder bonus.`);
+    }
+    if (b.heir === d.id && a.heir !== d.id) {
+      title ||= `👑 ${d.name} named heir`;
+      who ??= d.id;
+      lines.push(`Heir qi ${Math.round(dailyQi(a, was))} → ${Math.round(dailyQi(b, d))} a day. The sect gains renown each month while they live.`);
     }
     if (was.realm !== d.realm || was.layer !== d.layer) lines.push(`${d.name}: ${REALMS[was.realm].label} ${was.layer} → ${REALMS[d.realm].label} ${d.layer}.`);
     if (was.bottleneck && !d.bottleneck) lines.push(`${d.name}'s bottleneck breaks. Cultivation flows again.`);

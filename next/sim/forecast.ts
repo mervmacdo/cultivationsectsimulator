@@ -1,7 +1,7 @@
 // What an order will likely do, in numbers, before the player gives it. Pure: never touches the RNG.
 import { BUILDINGS, CRAFT_TIER, DEFAULT_HUNT, HUNT, HUNT_GROUNDS, ITEMS, POSTS, TITHE } from './data';
 import { affinity, postSpeed, sigValue } from './persona';
-import { dailyQi, onPost, power, rankOf } from './rules';
+import { dailyQi, elderBoost, onPost, power, rankOf } from './rules';
 import type { Disciple, GameState, PostId } from './types';
 
 export interface Forecast {
@@ -51,7 +51,7 @@ function rawForecast(s: GameState, d: Disciple, post: PostId): Forecast {
     case 'none':
       return { short: `${r(qi)} qi/day`, long: `Cultivates 25% faster (${r(qi)} qi a day) and works no post.`, qi };
     case 'gardener': {
-      const herbs = speed * (1 + 0.5 * (s.buildings.garden - 1)) * (1 + sigValue(d, 'herbWhisper') / 100) * 30;
+      const herbs = speed * (1 + 0.5 * (s.buildings.garden - 1)) * (1 + sigValue(d, 'herbWhisper') / 100) * elderBoost(s, 'garden') * 30;
       return { short: `≈${r(herbs)} 🌿/mo`, long: `About ${r(herbs)} spirit herbs a month, and now and then a rare spirit grass. Safe.`, qi };
     }
     case 'hunter': {
@@ -66,11 +66,11 @@ function rawForecast(s: GameState, d: Disciple, post: PostId): Forecast {
       };
     }
     case 'alchemist': {
-      const what = nextCraft(s, as, 'recipe', s.policies.pillTargets, post, speed * (1 + 0.25 * (s.buildings.alchemy - 1)));
+      const what = nextCraft(s, as, 'recipe', s.policies.pillTargets, post, speed * (1 + 0.25 * (s.buildings.alchemy - 1)) * elderBoost(s, 'alchemy'));
       return { short: what.startsWith('a ') ? `⚗️ ${what.replace(/^a /, '')}` : what, long: `Brews toward your pill targets: ${what}.`, qi };
     }
     case 'smith': {
-      const what = nextCraft(s, as, 'plan', s.policies.forgeTargets, post, speed * (1 + 0.25 * (s.buildings.forge - 1)));
+      const what = nextCraft(s, as, 'plan', s.policies.forgeTargets, post, speed * (1 + 0.25 * (s.buildings.forge - 1)) * elderBoost(s, 'forge'));
       return { short: what.startsWith('a ') ? `🔨 ${what.replace(/^a /, '')}` : what, long: `Forges toward your targets: ${what}.`, qi };
     }
     case 'talisman': {

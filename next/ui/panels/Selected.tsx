@@ -2,7 +2,7 @@
 // An order is a standing order: they repeat it every day until you change it.
 import { useState } from 'react';
 import {
-  BACKGROUNDS, ELEMENTS, ITEMS, POSTS, TALENTS, TECH_LEVEL, TITHE, TRAITS, castTechnique, isActive, maxSpirit, realmLabel, techCost, techDays, techIds, techInfo, techLevel, techName, signatureText, affinityText, aptitude, dismiss, formSignature, power, realmIndex, setPost, signatureOptions, postForecast,
+  BACKGROUNDS, ELEMENTS, ITEMS, POSTS, TALENTS, TECH_LEVEL, TITHE, TRAITS, castTechnique, isActive, maxSpirit, realmLabel, techCost, techDays, techIds, techInfo, techLevel, techName, signatureText, affinityText, aptitude, dismiss, formSignature, power, realmIndex, setPost, signatureOptions, postForecast, appointElder, chooseHeir, BUILDINGS, ELDER_SEATS, HALL_ELDER, HEIR,
   type Disciple, type PostId, type SignatureKind,
 } from '../../sim';
 import { ROBE } from '../art/World';
@@ -41,6 +41,46 @@ export function SelectedPanel({ state, run, id, onSelect }: PanelProps & { id: s
 }
 
 /** What their current order has produced so far: the payoff of the player's choice, in numbers. */
+/** Hall elder and heir: the top ranks' way of handing the sect to its strongest. */
+function SectRoles({ d, state, run }: PanelProps & { d: Disciple }) {
+  const rank = state.sectRank ?? 0;
+  const seats = ELDER_SEATS[rank] ?? 0;
+  if (!seats && rank < 4) return null;
+  const used = state.disciples.filter((x) => x.hallElder).length;
+  const halls = (Object.keys(HALL_ELDER) as (keyof typeof HALL_ELDER)[]).filter((b) => state.buildings[b] > 0);
+  const low = d.realm === 'qi';
+  return (
+    <div className="roles">
+      <h3>Sect roles</h3>
+      {state.heir === d.id && <p className="small good">👑 Heir to the patriarch: cultivates {Math.round(HEIR.qi * 100)}% faster, +{HEIR.renown} renown a month for the sect. Losing them upsets everyone.</p>}
+      {seats > 0 && (
+        <div className="small">
+          <b>Hall elder</b> ({used}/{seats} seats used){d.hallElder ? `: runs the ${BUILDINGS[d.hallElder].label}. ${HALL_ELDER[d.hallElder]?.text} Stays home.` : low ? ': needs Foundation or higher.' : ':'}
+          {!low && (
+            <div className="elderBtns">
+              {halls.map((b) => {
+                const other = state.disciples.find((x) => x.hallElder === b && x !== d);
+                return (
+                  <button key={b} className={d.hallElder === b ? 'on' : ''} disabled={!!other || !!d.partyId || (!d.hallElder && used >= seats)} title={HALL_ELDER[b]?.text}
+                    onClick={() => run((s) => appointElder(s, d.id, d.hallElder === b ? null : b))}>
+                    {BUILDINGS[b].icon} {d.hallElder === b ? 'Step down' : other ? `${other.name.split(' ')[1] ?? other.name}` : BUILDINGS[b].label}
+                    <span className="fc">{HALL_ELDER[b]?.text}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+      {rank >= 4 && state.heir !== d.id && !low && (
+        <button className="primary small" onClick={() => run((s) => chooseHeir(s, d.id))}>
+          👑 Name {d.name} heir{state.heir ? ` (replaces ${state.disciples.find((x) => x.id === state.heir)?.name ?? 'the current heir'}, who will take it hard)` : ''}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function SinceOrder({ d, day }: { d: Disciple; day: number }) {
   if (d.postDay === undefined) return null;
   const days = day - d.postDay;
@@ -79,6 +119,7 @@ function Detail({ d, state, run }: PanelProps & { d: Disciple }) {
       <SignatureBox d={d} state={state} run={run} />
       <Techniques d={d} state={state} run={run} />
       <Belongings d={d} />
+      <SectRoles d={d} state={state} run={run} />
       <SinceOrder d={d} day={state.day} />
       <h3>Standing order</h3>
       <p className="muted small">

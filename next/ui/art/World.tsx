@@ -197,7 +197,7 @@ const ROOF: Record<BuildingId, string> = {
   forge: '#4a4a4a', talismanRoom: '#8a6a1f', wall: '#777',
 };
 
-function Figure({ x, d, pose, fight, showFx, day, selected, facing }: Placed & { x: Pt; day: number; selected: boolean }) {
+function Figure({ x, d, pose, fight, showFx, day, selected, facing, heir }: Placed & { x: Pt; day: number; selected: boolean; heir?: boolean }) {
   // Robe colour shows cultivation realm; the belt and the carried item show the specialty.
   const col = ROBE[d.realm];
   const belt = TALENTS[d.talent].color;
@@ -206,6 +206,7 @@ function Figure({ x, d, pose, fight, showFx, day, selected, facing }: Placed & {
     <g className={`fig pose-${pose}`} style={{ transform: `translate(${x.x * T}px, ${x.y * T}px)` }}>
       <g transform="scale(1.45)">
       <circle r="16" fill="transparent" />
+      {(heir || d.hallElder) && <text y="-19" textAnchor="middle" fontSize="9">{heir ? '👑' : '🏛️'}</text>}
       {selected && <circle r="15" fill="none" stroke="#b23a2e" strokeWidth="2" strokeDasharray="4 3" className="spin selRing" />}
       {d.postDay !== undefined && day - d.postDay <= 1 && <circle r="12" fill="none" stroke="#3f7d6e" strokeWidth="2.5" className="orderPing" />}
       {d.realm !== 'qi' && <circle r={d.realm === 'core' ? 15 : 13} fill={glow} opacity="0.28" className="aura" />}
@@ -509,7 +510,7 @@ export function WorldView({ state, progress, selected, onSelect }: { state: Game
 
       {placed.map((pl) => (
         <g key={pl.d.id} onClick={(e) => { e.stopPropagation(); onSelect(pl.d.id); }} style={{ cursor: 'pointer' }}>
-          <Figure {...pl} x={pl.p} day={state.day} selected={selected === pl.d.id} />
+          <Figure {...pl} x={pl.p} day={state.day} selected={selected === pl.d.id} heir={state.heir === pl.d.id} />
         </g>
       ))}
       <rect width={W * T} height={H * T} fill={tint.color} opacity={tint.opacity} pointerEvents="none" style={{ transition: 'opacity 1.2s, fill 1.2s' }} />

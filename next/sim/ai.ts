@@ -6,7 +6,7 @@ import {
 import { pushEvent } from './events';
 import { chance, pick, randInt } from './rng';
 import {
-  atPeak, dailyQi, lifespanDays, power, nextRealmAllowed, onPost, postSpeed, qiFor, realmIndex,
+  atPeak, dailyQi, elderBoost, lifespanDays, power, nextRealmAllowed, onPost, postSpeed, qiFor, realmIndex,
 } from './rules';
 import { affinity, learnSpeed, sig } from './persona';
 import { gain } from './stones';
@@ -65,7 +65,7 @@ export function discipleDay(s: GameState, d: Disciple, offline: boolean): void {
 function learn(s: GameState, d: Disciple): void {
   if (!d.learning) return;
   const mentor = Math.max(0, ...s.disciples.filter((o) => o !== d && !o.partyId).map((o) => sig(o, 'mentor')));
-  d.learning.days -= (onPost(s, 'scripture').length ? 2 : 1) * learnSpeed(d) * (1 + mentor / 100);
+  d.learning.days -= (onPost(s, 'scripture').length ? 2 : 1) * learnSpeed(d) * (1 + mentor / 100) * elderBoost(s, 'library');
   if (d.learning.days > 0) return;
   const item = ITEMS[d.learning.item];
   if (item.kind === 'method') d.method = d.learning.item;
@@ -132,7 +132,7 @@ function work(s: GameState, d: Disciple): void {
       d.mastery = Math.min(50, d.mastery + 0.05);
       return;
     case 'gardener': {
-      d.craft += speed * (1 + 0.5 * (s.buildings.garden - 1)) * (1 + sig(d, 'herbWhisper') / 100);
+      d.craft += speed * (1 + 0.5 * (s.buildings.garden - 1)) * (1 + sig(d, 'herbWhisper') / 100) * elderBoost(s, 'garden');
       const herbs = Math.floor(d.craft);
       d.craft -= herbs;
       addItem(s, 'herb', herbs);
@@ -148,13 +148,13 @@ function work(s: GameState, d: Disciple): void {
       return;
     }
     case 'alchemist':
-      craftToward(s, d, 'recipe', s.policies.pillTargets, speed * (1 + 0.25 * (s.buildings.alchemy - 1)));
+      craftToward(s, d, 'recipe', s.policies.pillTargets, speed * (1 + 0.25 * (s.buildings.alchemy - 1)) * elderBoost(s, 'alchemy'));
       return;
     case 'smith':
-      craftToward(s, d, 'plan', s.policies.forgeTargets, speed * (1 + 0.25 * (s.buildings.forge - 1)));
+      craftToward(s, d, 'plan', s.policies.forgeTargets, speed * (1 + 0.25 * (s.buildings.forge - 1)) * elderBoost(s, 'forge'));
       return;
     case 'talisman':
-      craftToward(s, d, 'pattern', s.policies.forgeTargets, speed * (1 + 0.25 * (s.buildings.talismanRoom - 1)), 'talisman');
+      craftToward(s, d, 'pattern', s.policies.forgeTargets, speed * (1 + 0.25 * (s.buildings.talismanRoom - 1)) * elderBoost(s, 'talismanRoom'), 'talisman');
       return;
     case 'scripture':
       if (craftToward(s, d, 'pattern', s.policies.forgeTargets, speed, 'scripture')) return;
