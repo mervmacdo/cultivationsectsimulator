@@ -145,7 +145,7 @@ function Game({ initial }: { initial: Boot }) {
               <button key={s.value} className={speed === s.value ? 'on' : ''} onClick={() => setSpeed(s.value)}>{s.label}</button>
             ))}
           </div>
-          <label className="small autoPause" title="Pause the game when a raid, tribulation or realm needs you">
+          <label className="small autoPause" title="Pause the game when a raid or realm needs you">
             <input type="checkbox" checked={autoPause} onChange={(e) => { setAutoPause(e.target.checked); localStorage.setItem('sect-next-autopause', e.target.checked ? 'on' : 'off'); }} /> Pause on alerts
           </label>
           <details className="menu">
@@ -219,7 +219,7 @@ function Game({ initial }: { initial: Boot }) {
       </div>
       <TribulationScene state={state} run={run} />
       <ItemSheet state={state} run={run} id={sheet} onClose={() => setSheet(null)} onGo={(w) => { setTab(w); if (window.matchMedia('(max-width: 820px)').matches) setTimeout(() => document.querySelector('.side')?.scrollIntoView({ behavior: 'smooth' }), 50); }} />
-      <ResultCard result={game.result} onWatch={watch} onClose={game.dismissResult} />
+      {!state.tribulation?.live && <ResultCard result={game.result} onWatch={watch} onClose={game.dismissResult} />}
       <Toasts alerts={alerts} onOpen={openAlert} onDismiss={dismiss} />
       {openTale && <TaleModal tale={openTale} onClose={() => setTale(null)} />}
       {game.report && <OfflineModal report={game.report} onClose={game.dismissReport} />}

@@ -41,7 +41,7 @@ export function fallSect(s: GameState, cause: FallCause, by?: string): void {
   s.debt = 0;
   s.truceUntil = s.day + TRUCE_DAYS;
   s.tribulation = null;
-  s.events = s.events.filter((e) => e.kind !== 'raid' && e.kind !== 'tribulation');
+  s.events = s.events.filter((e) => e.kind !== 'raid');
   for (const r of s.rivals) {
     if (r.id === by) r.strength *= 1.15;
     r.relation = r.nature ?? r.relation;

@@ -69,7 +69,6 @@ export function makeDisciple(s: GameState): Disciple {
     craft: 0,
     ambition: null,
     partyId: null,
-    askedDay: -999,
     spirit: Math.round(SPIRIT.max.qi * (1 + SPIRIT.perLayer * (layer - 1))),
     tech: {},
     bag: [],

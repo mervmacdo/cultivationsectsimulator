@@ -45,7 +45,7 @@ export function isHome(d: Disciple): boolean {
   return !d.partyId;
 }
 export function isAvailable(d: Disciple): boolean {
-  return !d.partyId && d.injuryDays === 0 && d.activity !== 'tribulation';
+  return !d.partyId && d.injuryDays === 0;
 }
 
 /** The elder running a hall, if they are at home and able. */

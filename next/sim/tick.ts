@@ -6,7 +6,6 @@ import { lifespanDays } from './rules';
 import { log } from './state';
 import { mourn } from './memory';
 import { pillDay, theftDay } from './pillclaim';
-import { resolveTribulation, startTribulation } from './tribulation';
 import { worldDay } from './world';
 import { trialDay } from './ranks';
 import { fallSect } from './fall';
@@ -16,7 +15,7 @@ import type { GameState } from './types';
 export interface TickOptions {
   /** Catching up time away: no deaths, desertions or poaching; events take their cautious option. */
   offline?: boolean;
-  /** A player is watching: tribulations play out live instead of resolving at once. */
+  /** A player is watching: parties that call home wait for an answer. */
   interactive?: boolean;
 }
 
@@ -43,10 +42,8 @@ function step(s: GameState, offline: boolean, interactive: boolean): void {
   partiesDay(s, offline, interactive && !offline);
   pillDay(s, offline);
   theftDay(s, offline);
-  if (s.tribulation && s.day >= s.tribulation.day) {
-    if (interactive && !offline) startTribulation(s);
-    else resolveTribulation(s, offline);
-  }
+  // Preparations end if the disciple is gone. The tribulation itself starts only on the patriarch's word.
+  if (s.tribulation && !s.disciples.some((d) => d.id === s.tribulation!.discipleId)) s.tribulation = null;
   trialDay(s);
   tickEvents(s, offline);
   if (!s.disciples.length && !s.parties.length) fallSect(s, 'empty');

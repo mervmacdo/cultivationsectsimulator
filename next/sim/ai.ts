@@ -25,14 +25,9 @@ export function discipleDay(s: GameState, d: Disciple, offline: boolean): void {
   if (d.pillDays > 0) d.pillDays--;
   if (d.driveDays) d.driveDays--;
   for (const k of Object.keys(d.boosts ?? {})) if (d.boosts![k] > 0) d.boosts![k]--;
-  techDay(s, d, !d.partyId && s.tribulation?.discipleId !== d.id);
+  techDay(s, d, !d.partyId);
   if (d.partyId) {
     d.activity = 'away';
-    return;
-  }
-  if (s.tribulation?.discipleId === d.id) {
-    d.activity = 'tribulation';
-    d.thought = 'Steadying my mind before the heavens strike.';
     return;
   }
   if (d.injuryDays > 0) {
@@ -312,11 +307,7 @@ function decide(s: GameState, d: Disciple, offline: boolean): void {
     if (!next) {
       d.thought = 'My method can take me no further. I need a better one.';
       if (!d.ambition) d.ambition = { kind: 'method', target: 'azureCloud', progress: 0, goal: 1 };
-    } else if (!s.tribulation && s.day - d.askedDay >= 30 && !s.events.some((e) => e.kind === 'tribulation' && e.a === d.id)) {
-      d.askedDay = s.day;
-      d.thought = 'I am ready to face the heavenly tribulation.';
-      pushEvent(s, { kind: 'tribulation', a: d.id }, offline);
-    }
+    } else d.thought = "I stand at the peak. I await the patriarch's word to face the heavens.";
   }
 
   // Contribution Hall: pills, then a weapon.

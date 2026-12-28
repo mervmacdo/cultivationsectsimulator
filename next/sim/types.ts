@@ -45,7 +45,7 @@ export type BuildingId =
   | 'wall';
 export type Grade = 'low' | 'mid' | 'high';
 export type ItemKind = 'pill' | 'artifact' | 'method' | 'skill' | 'recipe' | 'plan' | 'material' | 'treasure' | 'talisman' | 'pattern';
-export type Activity = 'cultivating' | 'working' | 'resting' | 'away' | 'tribulation' | 'idle';
+export type Activity = 'cultivating' | 'working' | 'resting' | 'away' | 'idle';
 
 export interface Stones {
   low: number;
@@ -110,8 +110,6 @@ export interface Disciple {
   craft: number; // post progress
   ambition: Ambition | null;
   partyId: string | null;
-  /** Day they last asked for a breakthrough. */
-  askedDay: number;
   /** What they achieved today, shown floating over them in the sect view. */
   fx?: string[];
   /** They fought a demon today (hunters). */
@@ -238,7 +236,6 @@ export interface AuctionLot {
 
 export interface Tribulation {
   discipleId: string;
-  day: number; // day it strikes
   usePill: boolean;
   protectorId: string | null;
   talismans: number;

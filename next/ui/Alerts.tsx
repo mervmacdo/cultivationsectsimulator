@@ -1,7 +1,7 @@
 // Pop-up alerts in the top-right corner, visible whatever panel is open. They fire once per thing:
-// a new event to decide, a tribulation to prepare, a realm/auction/tournament announced or about to open.
+// a new event to decide, a disciple ready to break through, a realm/auction/tournament announced or about to open.
 import { useEffect, useRef, useState } from 'react';
-import { ITEMS, POSTS, SECRET_REALMS, SECT_RANKS, eventView, rankGoals, rankOf, stonesValue, upkeep, type GameState } from '../sim';
+import { ITEMS, NEXT_REALM, POSTS, REALMS, SECRET_REALMS, atPeak, breakthroughReady, SECT_RANKS, eventView, rankGoals, rankOf, stonesValue, upkeep, type GameState } from '../sim';
 
 export type AlertTarget = 'tale' | 'event' | 'calendar' | 'disciple' | 'news' | 'rank';
 export interface Alert { key: string; icon: string; text: string; target: AlertTarget; ref?: string; urgent: boolean; at: number }
@@ -20,12 +20,8 @@ function calLabel(ref: string, kind: string): string {
 function candidates(s: GameState): Omit<Alert, 'at'>[] {
   const out: Omit<Alert, 'at'>[] = [];
   for (const e of s.events) {
-    const urgent = e.kind === 'raid' || e.kind === 'tribulation' || e.kind === 'fallen' || e.kind === 'call' || e.kind === 'pillClaim' || e.kind === 'theft';
-    out.push({ key: `ev-${e.id}`, icon: e.kind === 'raid' ? '⚔️' : e.kind === 'tribulation' ? '⚡' : e.kind === 'fallen' ? '🔥' : e.kind === 'call' ? '📨' : e.kind === 'pillClaim' ? '🌕' : '❗', text: eventView(s, e).title.replace(/^(📨|🌕) /, ''), target: 'event', urgent });
-  }
-  if (s.tribulation && !s.tribulation.live) {
-    const d = s.disciples.find((x) => x.id === s.tribulation!.discipleId);
-    if (d) out.push({ key: `trib-${d.id}-${s.tribulation.day}`, icon: '⚡', text: `${d.name}'s tribulation strikes in ${s.tribulation.day - s.day} days. Prepare support.`, target: 'event', urgent: true });
+    const urgent = e.kind === 'raid' || e.kind === 'fallen' || e.kind === 'call' || e.kind === 'pillClaim' || e.kind === 'theft';
+    out.push({ key: `ev-${e.id}`, icon: e.kind === 'raid' ? '⚔️' : e.kind === 'fallen' ? '🔥' : e.kind === 'call' ? '📨' : e.kind === 'pillClaim' ? '🌕' : '❗', text: eventView(s, e).title.replace(/^(📨|🌕) /, ''), target: 'event', urgent });
   }
   for (const c of s.calendar) {
     if (s.day < c.announce || s.day >= c.opens) continue;
@@ -41,6 +37,7 @@ function candidates(s: GameState): Omit<Alert, 'at'>[] {
   const monthly = upkeep(s) + s.disciples.reduce((t, d) => t + s.policies.stipend[rankOf(d)], 0);
   if (s.day % 30 >= 25 && stonesValue(s) < monthly) out.push({ key: `broke-${Math.floor(s.day / 30)}`, icon: '💸', text: `The treasury can't cover next month's costs (${monthly}). Unpaid upkeep ruins buildings.`, target: 'calendar', urgent: true });
   for (const d of s.disciples) {
+    if (breakthroughReady(d) && s.tribulation?.discipleId !== d.id) out.push({ key: `ready-${d.id}-${d.realm}`, icon: '⚡', text: `${d.name} is ready to break through to ${REALMS[NEXT_REALM[d.realm]!].label}, whenever you decide.`, target: 'disciple', ref: d.id, urgent: false });
     if (d.bottleneck) out.push({ key: `bn-${d.id}-${d.bottleneck.since}`, icon: '🧱', text: `${d.name} hits a ${d.bottleneck.kind === 'major' ? 'great ' : ''}bottleneck. Their cultivation has stopped.`, target: 'disciple', ref: d.id, urgent: false });
     if (d.realm !== 'qi' && d.signature && d.signature.value === undefined) out.push({ key: `resig-${d.id}`, icon: '✴️', text: `${d.name} can choose their signature path again, from paths of their own.`, target: 'disciple', ref: d.id, urgent: false });
     if (d.realm !== 'qi' && !d.signature) out.push({ key: `sig-${d.id}`, icon: '✴️', text: `${d.name} can now form a signature skill.`, target: 'disciple', ref: d.id, urgent: false });
@@ -77,6 +74,8 @@ export function useAlerts(state: GameState, onUrgent: () => void) {
       const kept = prev.filter((a) => a.target === 'calendar' || live.has(a.key));
       return kept.length === prev.length ? prev : kept;
     });
+    // Failing drops a disciple from their peak; growing ready again is news again. A trip away is not.
+    for (const d of state.disciples) if (!atPeak(d)) seen.current!.delete(`ready-${d.id}-${d.realm}`);
     const fresh = all.filter((a) => !seen.current!.has(a.key));
     if (!fresh.length) return;
     fresh.forEach((a) => seen.current!.add(a.key));

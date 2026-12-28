@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  advanceDays, applyOffline, chooseEvent, newGame, parseSave, sendToJob, sendToRealm, serialize, setPost, setTribulation,
+  beginBreakthrough, prepareBreakthrough, tribulationStrike, advanceDays, applyOffline, newGame, parseSave, sendToJob, sendToRealm, serialize, setPost, setTribulation,
   survivalOdds, type GameState,
 } from '..';
 
@@ -49,31 +49,23 @@ describe('disciples run their own day', () => {
     s = advanceDays(s, 20);
     expect(s.items.herb).toBeGreaterThan(herbs);
   });
-  it('a disciple at the peak asks for their tribulation', () => {
-    const s = newGame(7);
-    const d = s.disciples[2];
-    d.layer = 9; d.qi = 1e9; d.btChecked = 'qi9';
-    const later = advanceDays(s, 1);
-    expect(later.events.some((e) => e.kind === 'tribulation' && e.a === d.id)).toBe(true);
-  });
 });
 
 describe('tribulations', () => {
   // Why: sect support must matter, or preparation is busywork.
-  it('support raises the odds and a prepared tribulation resolves on its day', () => {
+  it('support raises the odds and a prepared tribulation plays to an end', () => {
     let s = newGame(8);
     const d = s.disciples[2];
     d.layer = 9; d.qi = 1e9; d.btChecked = 'qi9';
     s = advanceDays(s, 1);
-    const ev = s.events.find((e) => e.kind === 'tribulation')!;
-    s = ok(chooseEvent(s, ev.id, 0));
+    s = ok(prepareBreakthrough(s, d.id));
     const bare = survivalOdds(s, s.tribulation!);
     s.items.foundationPill = 1;
     s.items.talismanCharge = 4;
     s = ok(setTribulation(s, { usePill: true, talismans: 4 }));
     expect(survivalOdds(s, s.tribulation!)).toBeGreaterThan(bare);
-    s = advanceDays(s, 11);
-    expect(s.tribulation).toBeNull();
+    s = ok(beginBreakthrough(s));
+    while (!s.tribulation!.live!.done) s = ok(tribulationStrike(s));
     const after = s.disciples.find((x) => x.id === d.id);
     expect(!after || after.realm === 'foundation' || after.injuryDays > 0).toBe(true);
   });

@@ -1,6 +1,6 @@
 // The patriarch's decisions. Each returns a new state or a reason it can't happen.
 import { EXPLORE_PARTY, EXPLORE_SITES, ELDER_SEATS, HALL_ELDER, HEIR, BUILDINGS, ERRAND_DAYS, HUNT_GROUNDS, ITEMS, NEXT_REALM, POSTS, RECRUIT_COST, SECRET_REALMS, SELL_RATE, TRIBULATION, TRIBULATION_PILL } from './data';
-import { strike } from './tribulation';
+import { breakthroughNeeds, startTribulation, strike } from './tribulation';
 import { chooseEventIn } from './events';
 import { canBuild, canHunt, rankGoals, trialFor, trialOdds, TRIAL } from './ranks';
 import { mainHallSeats } from './rules';
@@ -220,6 +220,49 @@ export function castTechnique(state: GameState, id: string, tech: string): Actio
 }
 
 export type TribulationAid = 'heal' | 'talisman' | 'stones' | 'patriarch';
+
+/** Open the preparations for a breakthrough. Nothing strikes until beginBreakthrough. */
+export function prepareBreakthrough(state: GameState, id: string): ActionResult {
+  return act(state, (s) => {
+    const d = find(s, id);
+    if (!d) return 'No such disciple.';
+    if (s.tribulation?.live) return 'The lightning is already falling.';
+    const other = s.tribulation && s.tribulation.discipleId !== id ? find(s, s.tribulation.discipleId) : undefined;
+    if (other) return `You are already preparing ${other.name}. Begin or put off theirs first.`;
+    const missing = notReady(s, id);
+    if (missing) return missing;
+    s.tribulation = { discipleId: id, usePill: false, protectorId: null, talismans: 0 };
+  });
+}
+
+/** Put it off. The disciple stays at their peak, ready for whenever you decide. */
+export function cancelBreakthrough(state: GameState): ActionResult {
+  return act(state, (s) => {
+    if (!s.tribulation) return 'No breakthrough is being prepared.';
+    if (s.tribulation.live) return 'The lightning is already falling.';
+    s.tribulation = null;
+  });
+}
+
+/** The patriarch gives the word and the tribulation begins at once. */
+export function beginBreakthrough(state: GameState): ActionResult {
+  return act(state, (s) => {
+    if (!s.tribulation) return 'No breakthrough is being prepared.';
+    if (s.tribulation.live) return 'The lightning is already falling.';
+    const missing = notReady(s, s.tribulation.discipleId);
+    if (missing) return missing;
+    startTribulation(s);
+  });
+}
+
+function notReady(s: GameState, id: string): string | null {
+  const d = find(s, id);
+  if (!d) return 'No such disciple.';
+  const needs = breakthroughNeeds(d);
+  if (!needs.length) return `${d.name} is already at the highest realm.`;
+  const missing = needs.filter((n) => !n.done);
+  return missing.length ? `${d.name} is not ready. Still needed: ${missing.map((n) => n.text.toLowerCase()).join(', ')}.` : null;
+}
 
 /** The next lightning strike of a live tribulation. */
 export function tribulationStrike(state: GameState): ActionResult {

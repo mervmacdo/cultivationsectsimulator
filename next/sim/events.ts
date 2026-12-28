@@ -1,6 +1,6 @@
 // Moments that need the patriarch: each has options, and a cautious fallback taken if you
 // don't answer in time or are away.
-import { ALLIANCE, BOTTLENECK, SACK_GRACE, AUCTION_POOL, BOON, DROUGHT, GRUDGE, SACK_RATIO, EVENT_DAYS, RAID_FORCE, HOME_EVENT_CHANCE, HOSTILE, ITEMS, NEXT_REALM, REALMS, TRIBULATION } from './data';
+import { ALLIANCE, BOTTLENECK, SACK_GRACE, AUCTION_POOL, BOON, DROUGHT, GRUDGE, SACK_RATIO, EVENT_DAYS, RAID_FORCE, HOME_EVENT_CHANCE, HOSTILE, ITEMS } from './data';
 import { chance, pick, rand, randInt } from './rng';
 import { capacity, defence, isAvailable, partyPower, power, qiFor } from './rules';
 import { receive } from './spoils';
@@ -128,30 +128,6 @@ export const EVENTS: Record<string, EventDef> = {
       d.qi += Math.round(BOON.guidance * qiFor(d));
       d.thought = "The patriarch's words opened my meridians.";
       log(s, `You guide ${d.name}'s cultivation in person for ${BOON.cost} contribution. Their qi surges.`, 'good');
-    },
-  },
-  tribulation: {
-    title: (s, e) => `${who(s, e.a)?.name ?? 'A disciple'} asks to face their tribulation`,
-    text: (s, e) => {
-      const d = who(s, e.a);
-      if (!d) return 'They are gone.';
-      const next = NEXT_REALM[d.realm]!;
-      return `${d.name} stands at the peak of ${REALMS[d.realm].label}. To reach ${REALMS[next].label} they must survive ${TRIBULATION.waves[next]} waves of heavenly lightning. If you agree, you have ${TRIBULATION.prepDays} days to prepare the sect's support.`;
-    },
-    options: (s) => [
-      { label: 'Begin preparations', disabled: s.tribulation ? 'Another tribulation is under way' : undefined },
-      { label: 'Tell them to consolidate first' },
-    ],
-    fallback: 1,
-    resolve(s, e, c) {
-      const d = who(s, e.a);
-      if (!d) return;
-      if (c === 1) {
-        d.thought = 'Consolidating, as the patriarch asked.';
-        return;
-      }
-      s.tribulation = { discipleId: d.id, day: s.day + TRIBULATION.prepDays, usePill: false, protectorId: null, talismans: 0 };
-      log(s, `${d.name} enters seclusion. The tribulation will strike in ${TRIBULATION.prepDays} days.`, 'big');
     },
   },
   raid: {

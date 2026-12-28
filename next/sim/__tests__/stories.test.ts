@@ -103,7 +103,7 @@ describe('one pill, several disciples', () => {
   it('the pill they carry counts in their tribulation odds', () => {
     const s = setup();
     const d = s.disciples[0];
-    const t = { discipleId: d.id, day: 9, usePill: false, protectorId: null, talismans: 0 };
+    const t = { discipleId: d.id, usePill: false, protectorId: null, talismans: 0 };
     s.buildings.array = 3;
     const before = survivalOdds(s, t);
     d.bag.push('foundationPill');
@@ -212,7 +212,7 @@ it('a version 8 save with a party already out loads and plays on', () => {
   const raw = JSON.parse(serialize(s, 1));
   raw.version = 8;
   const save = parseSave(JSON.stringify(raw));
-  expect(save.version).toBe(9);
+  expect(save.version).toBe(10);
   expect(save.state.disciples).toHaveLength(s.disciples.length);
   expect(bondKind(save.state.disciples[0], save.state.disciples[1])).toBe('friend');
   const later = advanceDays(save.state, 200, watch);

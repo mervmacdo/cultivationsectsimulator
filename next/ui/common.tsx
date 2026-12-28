@@ -20,7 +20,6 @@ export function activityText(d: Disciple): string {
   switch (d.activity) {
     case 'away': return '🗺️ Away';
     case 'resting': return `🤕 Recovering (${d.injuryDays}d)`;
-    case 'tribulation': return '⚡ Awaiting tribulation';
     case 'idle': return '💤 Idle';
     case 'working': return `${POSTS[d.post].icon} ${POSTS[d.post].label}`;
     default: return '🧘 Cultivating';

@@ -3,13 +3,13 @@ import { ItemLink } from './ItemSheet';
 import { useState } from 'react';
 import {
   NEXT_REALM, REALMS, TRIBULATION, TRIBULATION_PILL, chooseEvent, endurance, eventView, isAvailable, realmIndex,
-  setTribulation, survivalOdds, tribulationShield,
+  beginBreakthrough, breakthroughNeeds, cancelBreakthrough, setTribulation, survivalOdds, tribulationShield,
 } from '../sim';
 import { type PanelProps } from './common';
 import { Portrait } from './art/Portrait';
 
 /** What can't wait comes first: people on the road, raids, the pill. */
-const FIRST = ['call', 'raid', 'theft', 'pillClaim', 'tribulation'];
+const FIRST = ['call', 'raid', 'theft', 'pillClaim'];
 const urgency = (kind: string) => (FIRST.includes(kind) ? FIRST.indexOf(kind) : FIRST.length);
 
 export function Events({ state, run }: PanelProps) {
@@ -60,11 +60,12 @@ export function TribulationCard({ state, run }: PanelProps) {
   const carries = !!d.bag?.includes(pill);
   const odds = survivalOdds(state, t);
   const shield = tribulationShield(state, t);
+  const missing = breakthroughNeeds(d).filter((n) => !n.done);
   return (
     <div className="event trib">
       <div className="eventHead">
         <h4>⚡ {d.name}'s tribulation: {REALMS[next].label}</h4>
-        <span className="small"><strong>{Math.max(0, t.day - state.day)} days</strong> to prepare</span>
+        <span className="small muted">Waits for your word</span>
       </div>
       <p className="small">
         {TRIBULATION.waves[next]} waves of about {TRIBULATION.waveDamage[next]} damage each. {d.name} can endure {endurance(d)}. Your support absorbs {Math.round(shield * 100)}% of every wave.
@@ -91,6 +92,11 @@ export function TribulationCard({ state, run }: PanelProps) {
             <button key={n} className={t.talismans === n ? 'on' : ''} disabled={n > (state.items.talismanCharge ?? 0)} onClick={() => run((s) => setTribulation(s, { talismans: n }))}>{n}</button>
           ))}
         </span>
+      </div>
+      {missing.length > 0 && <p className="small bad">Not ready any more: {missing.map((n) => n.text.toLowerCase()).join(', ')}.</p>}
+      <div className="eventOpts">
+        <button className="primary" disabled={missing.length > 0} onClick={() => run(beginBreakthrough)}>⚡ Begin now ({Math.round(odds * 100)}% to survive)</button>
+        <button onClick={() => run(cancelBreakthrough)}>Not yet</button>
       </div>
     </div>
   );

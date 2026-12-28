@@ -110,7 +110,7 @@ export function place(s: GameState, L: Layout, f: number): Placed[] {
       if (f < 0.98) out.push({ d, p, pose: 'walk', fight: false, showFx: false, facing: 1 });
       return;
     }
-    if (d.activity === 'tribulation') return out.push({ d, p: { x: L.plots.array.x + 4, y: L.plots.array.y + 4 }, pose: 'sit', fight: false, showFx: false, facing: 1 });
+    if (s.tribulation?.live && s.tribulation.discipleId === d.id) return out.push({ d, p: { x: L.plots.array.x + 4, y: L.plots.array.y + 4 }, pose: 'sit', fight: false, showFx: false, facing: 1 });
     if (d.activity === 'resting') return out.push({ d, p: { x: L.plots.dorms.x + 2.5, y: L.plots.dorms.y + 2 + (i * 2.2) % Math.max(2, L.plots.dorms.h - 3) }, pose: 'lie', fight: false, showFx: false, facing: 1 });
     if (d.activity === 'idle') return out.push({ d, p: { x: L.pond.x + 2 + (i % 3), y: L.pond.y - 1.5 }, pose: 'sit', fight: false, showFx: false, facing: 1 });
     if (d.post === 'none' || d.activity === 'cultivating') return out.push({ d, p: home, pose: 'sit', fight: false, showFx: false, facing: 1 });
@@ -578,10 +578,10 @@ export function WorldView({ state, progress, selected, onSelect }: { state: Game
         <text x={(P[cons.building].x + P[cons.building].w / 2) * T} y={P[cons.building].y * T - 4} textAnchor="middle" className="lbl">🏗️ {Math.round((1 - cons.daysLeft / cons.total) * 100)}%</text>
       )}
 
-      {trib && (
+      {trib?.live && (
         <g>
           <ellipse cx={(P.array.x + 4) * T} cy={(P.array.y) * T} rx={7 * T} ry={2 * T} fill="#2b2f3a" opacity="0.75" className="cloud" />
-          {trib.day - state.day <= 1 && <path className="bolt" d={`M${(P.array.x + 4) * T} ${(P.array.y + 0.5) * T} l-8 22 h10 l-8 26`} stroke="#fff6a0" strokeWidth="4" fill="none" />}
+          <path className="bolt" d={`M${(P.array.x + 4) * T} ${(P.array.y + 0.5) * T} l-8 22 h10 l-8 26`} stroke="#fff6a0" strokeWidth="4" fill="none" />
         </g>
       )}
 

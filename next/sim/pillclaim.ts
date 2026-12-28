@@ -53,7 +53,7 @@ const REACTION: Record<Reaction, string> = { strive: 'work harder', sulk: 'sulk'
 
 /** Daily: when the vault holds a pill and enough people want it, they come to ask. */
 export function pillDay(s: GameState, offline: boolean): void {
-  if (offline || (s.items[PILL] ?? 0) < 1 || s.day < (s.pillAskAfter ?? 0) || s.tribulation) return;
+  if (offline || (s.items[PILL] ?? 0) < 1 || s.day < (s.pillAskAfter ?? 0)) return;
   if (s.events.some((e) => e.kind === 'pillClaim')) return;
   const all = claimantsFor(s);
   if (all.length < 2 && !all.some(atPeak)) return;

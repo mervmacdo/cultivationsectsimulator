@@ -2,7 +2,7 @@
 import type { BackgroundId, BuildingId, Element, SignatureKind, Grade, ItemKind, PartyOrder, PostId, Rank, RealmId, Root, Talent, Trait } from './types';
 
 export const GAME_TITLE = 'Sect Patriarch';
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 export const STORAGE_KEY = 'sect-patriarch-next';
 export const DAYS_PER_MONTH = 30;
 export const DAYS_PER_YEAR = 360;
@@ -32,7 +32,6 @@ export const PURSE_BURN: Record<RealmId, number> = { qi: 1, foundation: 5, core:
 
 // ---- Tribulations ----
 export const TRIBULATION = {
-  prepDays: 10,
   waves: { foundation: 3, core: 6 } as Record<RealmId, number>,
   waveDamage: { foundation: 50, core: 85 } as Record<RealmId, number>,
   pill: 0.3, // share of damage the realm's pill absorbs

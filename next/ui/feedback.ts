@@ -60,6 +60,18 @@ export function describe(a: GameState, b: GameState): Omit<Result, 'id' | 'ok'> 
       lines.push(`${d.name} is gone from the roster (${b.disciples.length} disciples now).`);
     }
   }
+  // Breakthroughs.
+  if (!!a.tribulation !== !!b.tribulation) {
+    const t = b.tribulation ?? a.tribulation!;
+    const name = a.disciples.find((d) => d.id === t.discipleId)?.name ?? 'The disciple';
+    if (b.tribulation) {
+      title ||= `⚡ Preparing ${name}`;
+      lines.push('Choose the support on the card at the top, then press Begin. Nothing happens until you do.');
+    } else if (!t.live) {
+      title ||= `${name} waits`;
+      lines.push('They stay at their peak and can break through whenever you decide.');
+    }
+  }
   // Parties sent out.
   for (const p of b.parties) {
     if (a.parties.some((x) => x.id === p.id)) continue;

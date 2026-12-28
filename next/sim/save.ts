@@ -86,6 +86,14 @@ export const MIGRATIONS: Record<number, Migration> = {
     save.state.allotment = save.state.day + 3;
     return { ...save, version: 9 };
   },
+  // v10: breakthroughs start only when the patriarch presses the button. Old requests and countdowns are dropped;
+  // a tribulation being prepared stays, and now waits.
+  9: (save) => {
+    const st = save.state;
+    st.events = st.events.filter((e) => (e.kind as string) !== 'tribulation');
+    for (const d of st.disciples) if ((d.activity as string) === 'tribulation') d.activity = 'cultivating';
+    return { ...save, version: 10 };
+  },
 };
 
 export function serialize(state: GameState, speed: Speed): string {
