@@ -1,15 +1,15 @@
 // The painted art and who made it. face = the part of the picture to show on cards: x, y, width as fractions.
 const ART = {
-  scene: { src: 'art/scene.jpg' },
+  scene: { src: 'art/gate.jpg' },
   heroes: [
-    { id: 'a', name: 'Murong Yi', realm: 'Qi Gathering 7', robe: '#a89c80', glow: 0xe8f4ff, src: 'art/hero-a.png', face: [0.17, 0, 0.66], move: 'Ten Thousand Swords', kind: 'swords', blurb: 'strikes every beast' },
-    { id: 'b', name: 'Yuan Sanshan', realm: 'Foundation 4', robe: '#3f69a6', glow: 0x7fe0c4, src: 'art/hero-b.png', face: [0.17, 0, 0.66], move: 'Eight Trigram Ward', kind: 'ward', blurb: 'blocks the next blow' },
-    { id: 'c', name: 'Long Tian', realm: 'Core 2', robe: '#b98a1e', glow: 0xb9a2ff, src: 'art/hero-c.png', face: [0.17, 0, 0.66], move: 'Heavenly Thunder', kind: 'thunder', blurb: 'one crushing strike' },
+    { id: 'a', name: 'Lin Feng', robe: '#8d9a96', glow: 0x9ff5cf, src: 'art/sword.webp', face: [0.27, 0, 0.56], move: 'Ten Thousand Swords', kind: 'swords', blurb: 'strikes every beast' },
+    { id: 'b', name: 'Elder Bai', robe: '#4a2f63', glow: 0xc09aff, src: 'art/elder.webp', face: [0.33, 0, 0.6], move: 'Eight Trigram Ward', kind: 'ward', blurb: 'blocks the next blow' },
+    { id: 'c', name: 'Su Qingyue', robe: '#3c64a8', glow: 0x8fd0ff, src: 'art/woman.webp', face: [0.25, 0, 0.53], move: 'Heavenly Thunder', kind: 'thunder', blurb: 'one crushing strike' },
   ],
   beasts: [
-    { name: 'Bone Fiend', src: 'art/beast-a.png', hp: 60, size: 0.8 },
-    { name: 'Marsh Horror', src: 'art/beast-b.png', hp: 60, size: 0.8 },
-    { name: 'Demon King', src: 'art/beast-c.png', hp: 150, size: 1.25, king: true },
+    { name: 'Demon Wolf', src: 'art/wolf.webp', hp: 60, size: 0.66, tint: 0xc9d2ea },
+    { name: 'Demon Wolf', src: 'art/wolf.webp', hp: 60, size: 0.72 },
+    { name: 'Wolf King', src: 'art/wolf.webp', hp: 150, size: 1.12, king: true, tint: 0xffd9d0 },
   ],
-  credits: 'The figures and mountains here are plain stand-ins made in code. Painted art comes next.',
+  credits: 'Merv made the characters, the wolf and the sect gate with an AI image generator. The effects and sound are made in code.',
 };

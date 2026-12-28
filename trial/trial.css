@@ -5,7 +5,7 @@ html,body{height:100%}
 body{margin:0;background:var(--ink);color:var(--paper);font:500 16px/1.4 "Alegreya Sans",system-ui,sans-serif;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 h1{font:400 clamp(38px,11vw,68px)/1 "Ma Shan Zheng","Alegreya Sans",serif;margin:0}
 button{font:700 16px/1.2 "Alegreya Sans",system-ui,sans-serif;color:var(--ink);background:var(--paper);border:0;border-radius:4px;min-height:46px;padding:8px 18px;cursor:pointer}
-button:disabled{opacity:.45;cursor:default}
+button:disabled{opacity:.6;cursor:default}
 button:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #stage,#stage canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #bars{position:fixed;top:calc(10px + env(safe-area-inset-top));left:14px;right:14px;display:grid;grid-template-columns:1fr 1fr;gap:18px;pointer-events:none;text-shadow:0 1px 4px #000}
@@ -40,6 +40,6 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline
 @keyframes cut{0%{transform:scaleY(0)}12%,82%{transform:scaleY(1);opacity:1}100%{transform:scaleY(1.25);opacity:0}}
 @keyframes face{0%{translate:-60% 0}18%{translate:-2% 0}85%{translate:3% 0}100%{translate:40% 0}}
 @keyframes rush{to{background-position:-90px 0}}
-@media(min-aspect-ratio:1/1){.card{aspect-ratio:auto;height:104px}.card img{opacity:.95}#panel{gap:6px;padding-top:18px}#say{min-height:1.4em}#cut{top:12%;height:46vh}}
+@media(min-aspect-ratio:1/1){.card{aspect-ratio:auto;height:104px}.card span{background:linear-gradient(90deg,#0b1412d9 40%,#0000);inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:7px}#panel{gap:6px;padding-top:18px}#say{min-height:1.4em;max-width:none}#cut{top:12%;height:46vh}}
 @media(prefers-reduced-motion:reduce){#cut::before{animation:none}#cut.go img{animation:none}}
 .over .note{font-size:15px;opacity:.85}

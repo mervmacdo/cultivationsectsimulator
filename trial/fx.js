@@ -153,10 +153,11 @@ function number(x, y, text, color, size = 44) {
 /** A flat painting that breathes, sways in the wind, leans and recoils, by bending a mesh. */
 class Figure {
   constructor(tex, layer, o) {
-    this.o = o; this.tex = tex; this.root = new PIXI.Container(); layer.addChild(this.root);
+    this.o = o; this.tex = tex; this.root = new PIXI.Container();
+    this.shade = new PIXI.Sprite(dotTex); this.shade.anchor.set(0.5); this.shade.tint = 0x0a0610; layer.addChild(this.shade, this.root);
     this.mesh = new PIXI.MeshPlane({ texture: tex, verticesX: 7, verticesY: 14 });
     this.light = new PIXI.Mesh({ geometry: this.mesh.geometry, texture: tex }); this.light.blendMode = 'add'; this.light.alpha = 0;
-    this.root.addChild(this.mesh, this.light);
+    this.root.addChild(this.mesh, this.light); this.mesh.tint = o.tint ?? 0xffffff;
     this.buf = this.mesh.geometry.getBuffer('aPosition'); this.rest = Float32Array.from(this.buf.data);
     this.phase = rnd(0, 6); this.lean = 0; this.squash = 0; this.dx = 0; this.dy = 0; this.zoom = 1; this.tw = tex.width; this.th = tex.height;
   }
@@ -168,13 +169,14 @@ class Figure {
     for (let i = 0; i < d.length; i += 2) {
       const u = r[i] / w - 0.5, v = 1 - r[i + 1] / h; // v: 0 at the feet, 1 at the head
       const edge = Math.abs(u) * 2;
-      d[i] = r[i] + wind * (Math.sin(t * 1.5 + this.phase) * v * 0.5 + Math.sin(t * 2.6 + v * 5 + u * 3 + this.phase) * edge * edge * 1.1) + this.lean * v * v * h;
+      d[i] = r[i] + wind * (Math.sin(t * 1.5 + this.phase) * v * 0.5 + Math.sin(t * 2.6 + v * 5 + u * 3 + this.phase) * edge * edge * 1.1 * Math.min(1, v * 3)) + this.lean * v * v * h;
       d[i + 1] = r[i + 1] - Math.sin(t * 2 + this.phase) * v * h * this.o.breath + this.squash * v * h;
     }
     this.buf.update();
     const s = (this.h / h) * this.zoom;
     this.root.scale.set(s * (this.o.flip ? -1 : 1), s); this.root.pivot.set(w / 2, h);
     this.root.position.set(this.x + this.dx, this.y + this.dy);
+    this.shade.position.set(this.x + this.dx, this.y + this.dy - this.h * 0.03); this.shade.scale.set((this.w * 0.95) / 64, (this.h * 0.13) / 64); this.shade.alpha = 0.6 * this.root.alpha;
   }
   glow(peak = 0.9, sec = 0.3) { return over(sec, (k) => { this.light.alpha = peak * (1 - k); }); }
   /** Leaves a fading copy behind while moving fast. */
