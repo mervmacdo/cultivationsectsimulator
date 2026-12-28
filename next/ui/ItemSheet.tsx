@@ -2,10 +2,11 @@
 // come from, with buttons that act on it: raise its target, send hunters, open the market or calendar.
 import { createContext, useContext, useState } from 'react';
 import {
-  HUNT_GROUNDS, ITEMS, POSTS, TRIBULATION_PILL, heldByDisciples, ingredientsOf, recipeFor, setHuntGround, setPolicies, sourcesOf,
+  HUNT_GROUNDS, ITEMS, POSTS, TRIBULATION_PILL, setPost, heldByDisciples, ingredientsOf, recipeFor, setHuntGround, setPolicies, sourcesOf,
   type SourceAction,
 } from '../sim';
 import type { PanelProps } from './common';
+import { bestFor } from './panels/Explore';
 
 export const ItemSheetContext = createContext<(id: string) => void>(() => {});
 export const useItemSheet = () => useContext(ItemSheetContext);
@@ -96,6 +97,11 @@ export function ItemSheet({ state, run, id, onClose, onGo }: PanelProps & { id: 
               {sources.map((x, i) => (
                 <li key={i} className="small">
                   {x.text}
+                  {x.action?.kind === 'garden' && (
+                    <button className="primary small" disabled={!bestFor(state, 'gardener') || state.buildings.garden < 1} onClick={() => { const d = bestFor(state, 'gardener'); if (d) run((s) => setPost(s, d.id, 'gardener')); }}>
+                      {state.buildings.garden < 1 ? '🔒 Rebuild the Herb Garden first' : `🌿 Add a herb gardener${bestFor(state, 'gardener') ? ` (${bestFor(state, 'gardener')!.name})` : ''}`}
+                    </button>
+                  )}
                   {x.action && x.action.kind !== 'garden' && (
                     <button className={x.action.kind === 'hunt' ? 'primary small' : 'small'} disabled={x.action.kind === 'hunt' && (x.ready === false || (state.policies.huntGround ?? 'demonWoods') === x.action.ground)} onClick={() => act(x.action!)}>
                       {x.action.kind === 'hunt' && x.ready === false ? `🔒 Hunters can't go there yet` : actLabel(x.action)}
@@ -104,7 +110,12 @@ export function ItemSheet({ state, run, id, onClose, onGo }: PanelProps & { id: 
                 </li>
               ))}
             </ul>
-            {sources.some((x) => x.action?.kind === 'hunt') && <p className="small muted">{hunters ? `${hunters} disciple(s) on the demon hunter order.` : 'Nobody is on the demon hunter order yet: give someone that order so they go.'}</p>}
+            {sources.some((x) => x.action?.kind === 'hunt') && (
+              <p className="small muted">
+                {hunters ? `${hunters} disciple(s) on the demon hunter order.` : 'Nobody is on the demon hunter order yet.'}{' '}
+                {bestFor(state, 'hunter') && <button className="small" onClick={() => { const d = bestFor(state, 'hunter'); if (d) run((s) => setPost(s, d.id, 'hunter')); }}>🗡️ Add a hunter ({bestFor(state, 'hunter')!.name})</button>}
+              </p>
+            )}
           </div>
         )}
       </div>

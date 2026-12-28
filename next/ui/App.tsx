@@ -12,6 +12,7 @@ import { DisciplesPanel } from './panels/Disciples';
 import { CalendarPanel } from './panels/Calendar';
 import { StoresPanel } from './panels/Stores';
 import { BuildPanel } from './panels/Build';
+import { ExplorePanel } from './panels/Explore';
 import { WorldPanel } from './panels/World';
 import { Events, TribulationCard } from './Moments';
 import { TribulationScene } from './TribulationScene';
@@ -21,6 +22,7 @@ import { OfflineModal } from './OfflineModal';
 const TABS = [
   { id: 'disciple', label: '👤 Disciple' },
   { id: 'disciples', label: '🧘 Orders' },
+  { id: 'explore', label: '🧭 Hunt & explore' },
   { id: 'calendar', label: '📅 Calendar' },
   { id: 'stores', label: '📦 Stores' },
   { id: 'build', label: '🔨 Build & rank' },
@@ -204,6 +206,7 @@ function Game({ initial }: { initial: Boot }) {
           <section className="panel">
             {tab === 'disciple' && <SelectedPanel state={state} run={run} id={selected} onSelect={select} />}
             {tab === 'disciples' && <DisciplesPanel state={state} run={run} onSelect={select} />}
+            {tab === 'explore' && <ExplorePanel state={state} run={run} />}
             {tab === 'calendar' && <CalendarPanel state={state} run={run} />}
             {tab === 'stores' && <StoresPanel state={state} run={run} />}
             {tab === 'build' && <BuildPanel state={state} run={run} />}

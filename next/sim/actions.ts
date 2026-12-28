@@ -1,5 +1,5 @@
 // The patriarch's decisions. Each returns a new state or a reason it can't happen.
-import { ELDER_SEATS, HALL_ELDER, HEIR, BUILDINGS, ERRAND_DAYS, HUNT_GROUNDS, ITEMS, NEXT_REALM, POSTS, RECRUIT_COST, SECRET_REALMS, SELL_RATE, TRIBULATION, TRIBULATION_PILL } from './data';
+import { EXPLORE_PARTY, EXPLORE_SITES, ELDER_SEATS, HALL_ELDER, HEIR, BUILDINGS, ERRAND_DAYS, HUNT_GROUNDS, ITEMS, NEXT_REALM, POSTS, RECRUIT_COST, SECRET_REALMS, SELL_RATE, TRIBULATION, TRIBULATION_PILL } from './data';
 import { strike } from './tribulation';
 import { chooseEventIn } from './events';
 import { canBuild, canHunt, rankGoals, trialFor, trialOdds, TRIAL } from './ranks';
@@ -348,5 +348,20 @@ export function chooseHeir(state: GameState, id: string): ActionResult {
     d.fx = ['👑 Named heir'];
     for (const o of s.disciples) if (o !== d && o.realm === d.realm && o !== old) o.mood = Math.max(0, o.mood - 5);
     log(s, `${d.name} is named heir to the patriarch.${old ? ` ${old.name} is passed over and takes it hard.` : ''} The heir cultivates ${Math.round(HEIR.qi * 100)}% faster and the sect gains ${HEIR.renown} renown a month.`, 'big');
+  });
+}
+
+/** Send a chosen party to explore a place. They come back with treasure, or hurt, or not at all. */
+export function sendExplore(state: GameState, site: string, ids: string[]): ActionResult {
+  return act(state, (s) => {
+    const x = EXPLORE_SITES[site];
+    if (!x) return 'No such place.';
+    if (s.renown < x.renown) return `The way to the ${x.label} is only known to sects with ${x.renown} renown.`;
+    const err = checkParty(s, ids, EXPLORE_PARTY);
+    if (err) return err;
+    const p = { id: newId(s, 'p'), target: site, kind: 'explore' as const, memberIds: ids, daysLeft: x.days, totalDays: x.days, title: x.label };
+    s.parties.push(p);
+    for (const id of ids) find(s, id)!.partyId = p.id;
+    log(s, `${ids.map((id) => find(s, id)!.name).join(', ')} set out to explore the ${x.label}. Back in about ${x.days} days.`, 'info');
   });
 }

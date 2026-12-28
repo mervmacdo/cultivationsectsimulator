@@ -1,5 +1,5 @@
 // Parties away from the sect: secret realms, jobs, steward errands. Resolved when they return.
-import { BOTTLENECK, GRUDGE, ITEMS, OUTCOMES, PERMADEATH, REALM_RIVALRY, SECRET_REALMS } from './data';
+import { BOTTLENECK, EXPLORE_SITES, GRUDGE, ITEMS, OUTCOMES, PERMADEATH, REALM_RIVALRY, SECRET_REALMS } from './data';
 import { chance, pick, rand, randInt } from './rng';
 import { partyPower } from './rules';
 import { foundStones, shareTreasures } from './spoils';
@@ -44,7 +44,10 @@ function errand(s: GameState, p: Party, steward: Disciple): void {
 }
 
 function fight(s: GameState, p: Party, members: Disciple[], offline: boolean): void {
-  const realm = p.kind === 'realm' ? SECRET_REALMS[p.target] : null;
+  const site = p.kind === 'explore' ? EXPLORE_SITES[p.target] : null;
+  const realm = p.kind === 'realm' ? SECRET_REALMS[p.target] : site;
+  const firstVisit = !!site && !(s.explored ?? []).includes(p.target);
+  if (firstVisit) s.explored = [...(s.explored ?? []), p.target];
   const danger = realm ? randInt(s, realm.danger[0], realm.danger[1]) : (p.danger ?? 50);
   const label = realm ? realm.label : (p.title ?? 'the job');
   for (const d of members) {
@@ -63,9 +66,10 @@ function fight(s: GameState, p: Party, members: Disciple[], offline: boolean): v
     const sect = foundStones(s, members, realm.loot.grade, st);
     if (st) found.push(`${st} ${realm.loot.grade}-grade stones (${sect} to the sect)`);
     const lucky = members.some((d) => sig(d, 'fortune') && chance(s, sig(d, 'fortune') / 100));
-    let picks = Math.round(realm.loot.picks * o.loot) + (lucky && o.loot > 0 ? 1 : 0);
+    let picks = Math.round(realm.loot.picks * o.loot) + (lucky && o.loot > 0 ? 1 : 0) + (firstVisit && o.loot > 0 ? 1 : 0);
+    if (firstVisit && o.loot > 0) found.push('a first explorer\'s find');
     // Another sect's party is inside too: whoever is stronger takes the better treasure.
-    if (o.loot > 0 && chance(s, REALM_RIVALRY)) {
+    if (!site && o.loot > 0 && chance(s, REALM_RIVALRY)) {
       const r = pick(s, s.rivals.filter((x) => !x.ally));
       if (r) {
         const mine = partyPower(s, members, realm.element) * (0.8 + rand(s) * 0.4);
@@ -95,7 +99,7 @@ function fight(s: GameState, p: Party, members: Disciple[], offline: boolean): v
       found.push(`${p.extra.qty} ${ITEMS[p.extra.item].label}`);
     }
   }
-  if (o.loot >= 1) s.renown += realm ? 10 : 2;
+  if (o.loot >= 1) s.renown += site ? 5 : realm ? 10 : 2;
   log(s, `${o.label} at ${label}: ${members.map((d) => d.name).join(', ')}. ${found.length ? `Brought back ${found.join(', ')}.` : 'Nothing gained.'}`, o.loot >= 1 ? (realm ? 'big' : 'good') : 'bad');
   pushNews(s, o.loot >= 1 ? '🎉' : '🩸', `${o.label} at ${label}: ${members.map((d) => d.name).join(', ')} come home. ${found.length ? `Brought back ${found.join(', ')}.` : 'Nothing gained.'}`);
 
@@ -103,7 +107,7 @@ function fight(s: GameState, p: Party, members: Disciple[], offline: boolean): v
     if (p.target === 'wander') {
       if (o.loot >= 0.5) breakBottleneck(s, d, 'on their journey through the wilds');
     } else if (o.loot >= 1) tryBreak(s, d, BOTTLENECK.expedition, `after the trials of ${label}`);
-    d.contribution += realm ? 20 : 5;
+    d.contribution += site ? 10 : realm ? 20 : 5;
     if (o.loot >= 1) progressAmbition(s, d, 'glory');
     const deathChance = o.death * (isActive(d, 'cloudStep') || sig(d, 'evasion') ? 0 : 1) * (1.2 - d.constitution * 0.04);
     if (deathChance > 0 && chance(s, deathChance)) {
@@ -124,8 +128,10 @@ function fight(s: GameState, p: Party, members: Disciple[], offline: boolean): v
     }
     const inj = o.injury * (talismans ? 0.6 : 1) * (isActive(d, 'goldenBell') ? 0.5 : 1) * (d.traits.includes('timid') ? 0.6 : 1);
     if (chance(s, inj)) {
-      injure(d, Math.max(1, Math.round(randInt(s, 6, 20) * (1 - sig(d, 'evasion') / 100))));
-      log(s, `${d.name} was injured.`, 'bad');
+      // The unknown hurts more: a failed exploration can leave someone badly wounded for weeks.
+      const days = Math.max(1, Math.round((site && o.loot < 1 ? randInt(s, 12, 35) : randInt(s, 6, 20)) * (1 - sig(d, 'evasion') / 100)));
+      injure(d, days);
+      log(s, days >= 20 ? `${d.name} comes home badly injured: ${days} days in bed.` : `${d.name} was injured.`, 'bad');
     }
   }
 }

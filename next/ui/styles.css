@@ -543,3 +543,6 @@ button.link { background: none; border: none; padding: 0 0 0 2px; color: var(--s
 .sources li { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .modalBack:has(.itemSheet) { z-index: 70; }
 .storeRow.unknown { opacity: 0.55; }
+.exploreRow { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-bottom: 1px solid #0001; }
+.exploreRow.on { background: var(--paper-2); padding: 8px; border-radius: 6px; }
+.partyPick { display: flex; flex-direction: column; gap: 4px; }

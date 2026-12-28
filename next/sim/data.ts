@@ -614,3 +614,17 @@ export const ELDER_SEATS = [0, 0, 0, 2, 4];
 export const MAIN_HALL_SEATS = { base: 3, fromRank: 3, perHallAbove: 4 };
 export const MAIN_HALL_RENOWN = 2;
 export const HEIR = { qi: 0.2, renown: 3, lossMood: 15 };
+
+// ---- Exploring: send a chosen party into the unknown ----
+export interface ExploreSite {
+  label: string; icon: string; days: number; danger: [number, number]; element: Element; renown: number; text: string;
+  loot: { stones: [number, number]; grade: Grade; items: string[]; picks: number };
+}
+export const EXPLORE_SITES: Record<string, ExploreSite> = {
+  bambooValley: { label: 'Whispering Bamboo Valley', icon: '🎋', days: 4, danger: [25, 60], element: 'wood', renown: 0, text: 'A misty valley a day east. Herbs grow wild; so do snakes.', loot: { stones: [30, 90], grade: 'low', items: ['herb', 'herb', 'rareHerb', 'spiritMushroom', 'spiritMushroom', 'healPill'], picks: 3 } },
+  redSands: { label: 'Old Battlefield of Red Sands', icon: '⚔️', days: 6, danger: [50, 110], element: 'metal', renown: 0, text: 'Where two sects destroyed each other a century ago. Rusted swords, restless spirits.', loot: { stones: [60, 160], grade: 'low', items: ['ore', 'ore', 'wolfFang', 'ironSword', 'demonCore', 'jadeSword', 'fangSwordPlan'], picks: 2 } },
+  drownedShrine: { label: 'Drowned Shrine', icon: '⛩️', days: 7, danger: [80, 170], element: 'water', renown: 60, text: 'A shrine half under a black lake. Something guards its offerings.', loot: { stones: [80, 220], grade: 'low', items: ['serpentBile', 'rareHerb', 'rareHerb', 'clarityRecipe', 'escapePattern', 'demonCore', 'cloudStep'], picks: 2 } },
+  immortalCave: { label: 'Collapsed Immortal Cave', icon: '🕳️', days: 9, danger: [140, 300], element: 'earth', renown: 150, text: 'The sealed cave of a cultivator who never came out. Traps, and treasure.', loot: { stones: [150, 400], grade: 'low', items: ['boneMarrow', 'starIron', 'azureCloud', 'marrowRecipe', 'formationDisk', 'foundationRecipe', 'meridianRecipe'], picks: 2 } },
+  emberPeak: { label: 'Ember Peak Caldera', icon: '🌋', days: 10, danger: [250, 520], element: 'fire', renown: 400, text: 'A living volcano. Fire lotus seeds bloom at the rim; fire beasts below.', loot: { stones: [300, 700], grade: 'low', items: ['fireLotus', 'fireLotus', 'starIron', 'lotusRecipe', 'nineSuns', 'spiritVein', 'coreRecipe'], picks: 2 } },
+};
+export const EXPLORE_PARTY = 4;

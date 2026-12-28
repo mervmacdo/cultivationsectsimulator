@@ -135,7 +135,7 @@ export interface Party {
   id: string;
   /** A secret realm id or a job id. */
   target: string;
-  kind: 'realm' | 'job' | 'errand' | 'tournament';
+  kind: 'realm' | 'job' | 'errand' | 'tournament' | 'explore';
   memberIds: string[];
   daysLeft: number;
   totalDays: number;
@@ -281,6 +281,8 @@ export interface GameState {
   tribute?: { rival: string; months: number; amount: number };
   /** Pills, artifacts and talismans the sect's craftsmen have made, ever. */
   craftedTotal?: number;
+  /** Places explored at least once: their danger is known. */
+  explored?: string[];
   /** Sect rank, 0 = Fledgling Sect. Rises by passing promotion trials. */
   sectRank?: number;
   /** The chosen heir to the patriarch (Great Sect). */
