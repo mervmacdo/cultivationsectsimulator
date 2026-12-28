@@ -2,21 +2,26 @@
 import { useState } from 'react';
 import {
   EXPLORE_PARTY, EXPLORE_SITES, HUNT_GROUNDS, ITEMS, OUTCOMES, POSTS, aptitude, canHunt, isAvailable, partyPower, postForecast,
-  sendExplore, setHuntGround, setPost, type Disciple, type GameState, type PostId,
+  sendExplore, setHuntGround, setPost, type Disciple, type GameState, type PartyOrder, type PostId,
+  partyBond,
 } from '../../sim';
 import { ItemLink } from '../ItemSheet';
 import { type PanelProps } from '../common';
+import { OnTheRoad, OrderPicker, PastTales } from '../Tales';
 
 /** The best person to put on an order: someone free in seclusion first, then whoever is best suited. */
 export function bestFor(s: GameState, post: PostId): Disciple | undefined {
+  // Not the only one on their order, if anyone else will do.
+  const only = (d: Disciple) => Number(s.disciples.filter((o) => o.post === d.post).length === 1);
   return s.disciples
     .filter((d) => isAvailable(d) && !d.hallElder && d.post !== post && !POSTS[d.post].staysHome && (!POSTS[post].minRealm || d.realm !== 'qi'))
-    .sort((a, b) => Number(b.post === 'none') - Number(a.post === 'none') || aptitude(b, post) - aptitude(a, post))[0];
+    .sort((a, b) => Number(b.post === 'none') - Number(a.post === 'none') || only(a) - only(b) || aptitude(b, post) - aptitude(a, post))[0];
 }
 
 export function ExplorePanel({ state, run }: PanelProps) {
   const [site, setSite] = useState<string | null>(null);
   const [party, setParty] = useState<string[]>([]);
+  const [order, setOrder] = useState<PartyOrder>('together');
   const ground = state.policies.huntGround ?? 'demonWoods';
   const hunters = state.disciples.filter((d) => d.post === 'hunter');
   const gardeners = state.disciples.filter((d) => d.post === 'gardener');
@@ -30,6 +35,7 @@ export function ExplorePanel({ state, run }: PanelProps) {
 
   return (
     <div>
+      <OnTheRoad state={state} />
       <h3>🌿 Herb garden</h3>
       {state.buildings.garden < 1 ? (
         <p className="small bad">The Herb Garden is gone (ruined or never built). Rebuild it in Build & rank, or nobody can grow herbs.</p>
@@ -61,7 +67,7 @@ export function ExplorePanel({ state, run }: PanelProps) {
       </ul>
 
       <h3>🧭 Explore the unknown</h3>
-      <p className="small muted">Choose up to {EXPLORE_PARTY} disciples and send them out. Stronger parties bring back more; weak ones come home badly hurt, or not at all. The first party to explore a place finds something extra.</p>
+      <p className="small muted">Choose up to {EXPLORE_PARTY} disciples and send them out. Stronger parties bring back more; weak ones come home badly hurt, or not at all. The first party to explore a place finds something extra. On the way they may send a message talisman and wait for your decision.</p>
       <ul className="list">
         {Object.entries(EXPLORE_SITES).map(([id, x]) => {
           const lock = state.renown < x.renown ? `Needs ${x.renown} renown` : null;
@@ -86,7 +92,9 @@ export function ExplorePanel({ state, run }: PanelProps) {
                     </label>
                   ))}
                   {chosen.length > 0 && <Odds power={partyPower(state, chosen, x.element)} danger={x.danger} />}
-                  <button className="primary" disabled={!chosen.length} onClick={() => { if (run((s) => sendExplore(s, id, party))) { setSite(null); setParty([]); } }}>
+                  <BondNote members={chosen} />
+                  <OrderPicker value={order} onChange={setOrder} />
+                  <button className="primary" disabled={!chosen.length} onClick={() => { if (run((s) => sendExplore(s, id, party, order))) { setSite(null); setParty([]); } }}>
                     🧭 Send {chosen.length || ''} to explore
                   </button>
                 </div>
@@ -95,8 +103,16 @@ export function ExplorePanel({ state, run }: PanelProps) {
           );
         })}
       </ul>
+      <PastTales state={state} />
     </div>
   );
+}
+
+/** Friends or rivals in the party, when it matters. */
+export function BondNote({ members }: { members: Disciple[] }) {
+  const k = Math.round((partyBond(members) - 1) * 100);
+  if (!k) return null;
+  return <p className={`small ${k > 0 ? 'good' : 'bad'}`}>{k > 0 ? `🤝 Friends in this party: +${k}% power.` : `💢 Rivals in this party: ${k}% power.`}</p>;
 }
 
 /** What to expect: the outcome at the low, middle and high end of the place's danger. */

@@ -1,8 +1,8 @@
 // Every tunable and every definition lives here. Numbers are first guesses for playtesting.
-import type { BackgroundId, BuildingId, Element, SignatureKind, Grade, ItemKind, PostId, Rank, RealmId, Root, Talent, Trait } from './types';
+import type { BackgroundId, BattleMove, BattleTactic, BuildingId, Element, SignatureKind, Grade, ItemKind, PartyOrder, PostId, Rank, RealmId, Root, Talent, Trait } from './types';
 
 export const GAME_TITLE = 'Sect Patriarch';
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 12;
 export const STORAGE_KEY = 'sect-patriarch-next';
 export const DAYS_PER_MONTH = 30;
 export const DAYS_PER_YEAR = 360;
@@ -32,7 +32,6 @@ export const PURSE_BURN: Record<RealmId, number> = { qi: 1, foundation: 5, core:
 
 // ---- Tribulations ----
 export const TRIBULATION = {
-  prepDays: 10,
   waves: { foundation: 3, core: 6 } as Record<RealmId, number>,
   waveDamage: { foundation: 50, core: 85 } as Record<RealmId, number>,
   pill: 0.3, // share of damage the realm's pill absorbs
@@ -166,7 +165,7 @@ export const ITEMS: Record<string, ItemInfo> = {
   thunderWardPill: { label: 'Thunder-Warding Pill', kind: 'pill', icon: '🟡', value: 500, element: 'metal', text: 'Kept for their own tribulation: absorbs another 15% of the lightning.' },
   longevityPill: { label: 'Longevity Pill', kind: 'pill', icon: '🍑', value: 3000, element: 'wood', text: 'Adds ten years to their lifespan.' },
   daoFruit: { label: 'Dao Enlightenment Fruit', kind: 'pill', icon: '🍐', value: 2000, element: 'wood', text: 'A heaven-grown fruit found in secret realms: breaks any bottleneck at once.' },
-  foundationPill: { label: 'Foundation Pill', kind: 'pill', icon: '🌕', value: 400, element: 'earth', text: 'Absorbs 30% of Foundation tribulation lightning.' },
+  foundationPill: { label: 'Foundation Pill', kind: 'pill', icon: '🌕', value: 400, element: 'earth', text: 'Absorbs 30% of Foundation tribulation lightning. Rare: its moonflowers ripen only twice a year, so the sect can brew one every half year. The valley also gives each sect one a year.' },
   corePill: { label: 'Golden Core Pill', kind: 'pill', icon: '🌟', value: 6000, element: 'fire', text: 'Absorbs 30% of Core tribulation lightning.' },
   // Materials
   herb: { label: 'Spirit herb', kind: 'material', icon: '🌿', value: 2, text: 'Common alchemy ingredient.' },
@@ -183,6 +182,7 @@ export const ITEMS: Record<string, ItemInfo> = {
   // Talismans and scrolls, written by talisman masters and scripture keepers
   thunderTalisman: { label: 'Thunder Talisman', kind: 'talisman', icon: '⚡', value: 90, element: 'metal', text: 'Hurled from the walls: +20 defence in a raid or beast tide (up to 4 used per battle).' },
   escapeTalisman: { label: 'Escape Talisman', kind: 'talisman', icon: '🌀', value: 140, element: 'water', text: 'Carried by a party: whisks away a disciple who would have died.' },
+  practiceScroll: { label: 'Scroll of Practice', kind: 'talisman', icon: '📃', value: 40, text: 'Notes on one art, copied out by a scripture keeper. Reading it is worth three uses of a disciple\'s least practised technique.' },
   insightScroll: { label: 'Scroll of Insight', kind: 'talisman', icon: '📃', value: 600, element: 'earth', text: 'A master\'s notes: reading it raises one of their techniques a level.' },
   // Artifacts
   ironSword: { label: 'Iron Spirit Sword', kind: 'artifact', icon: '🗡️', value: 60, power: 12, element: 'metal', text: '+12 power.' },
@@ -223,12 +223,13 @@ export const ITEMS: Record<string, ItemInfo> = {
   talismanPattern: { label: 'Pattern: Talisman', kind: 'pattern', icon: '🖌️', value: 40, makes: 'talismanCharge', inputs: { herb: 1 }, days: 3, by: 'talisman', text: 'The basic warding talisman, inked with spirit herb.' },
   thunderPattern: { label: 'Pattern: Thunder Talisman', kind: 'pattern', icon: '🖌️', value: 400, makes: 'thunderTalisman', inputs: { wolfFang: 1, demonCore: 1 }, days: 5, by: 'talisman', text: 'Teaches talisman masters the Thunder Talisman.' },
   escapePattern: { label: 'Pattern: Escape Talisman', kind: 'pattern', icon: '🖌️', value: 600, tier: 2, makes: 'escapeTalisman', inputs: { serpentBile: 1, spiritMushroom: 2 }, days: 6, by: 'talisman', text: 'Teaches talisman masters the Escape Talisman.' },
+  practiceText: { label: 'Text: Scroll of Practice', kind: 'pattern', icon: '🖌️', value: 40, makes: 'practiceScroll', inputs: { herb: 2 }, days: 8, by: 'scripture', text: 'The sect\'s own notes. Scripture keepers copy them with spirit herb ink.' },
   insightText: { label: 'Text: Scroll of Insight', kind: 'pattern', icon: '🖌️', value: 1200, tier: 2, makes: 'insightScroll', inputs: { boneMarrow: 1, demonCore: 1 }, days: 10, by: 'scripture', text: 'Teaches scripture keepers to write the Scroll of Insight.' },
   ironSwordPlan: { label: 'Plan: Iron Spirit Sword', kind: 'plan', icon: '📐', value: 80, makes: 'ironSword', inputs: { ore: 5 }, days: 6, text: 'Teaches blacksmiths the Iron Spirit Sword.' },
   jadeSwordPlan: { label: 'Plan: Jade Flying Sword', kind: 'plan', icon: '📐', value: 900, tier: 2, makes: 'jadeSword', inputs: { ore: 12, demonCore: 2 }, days: 15, text: 'Teaches blacksmiths the Jade Flying Sword.' },
 };
 export const STARTING_ITEMS: Record<string, number> = {
-  basicBreath: 1, talismanPattern: 1, qiPillRecipe: 1, healPillRecipe: 1, ironSwordPlan: 1, herb: 20, ore: 10, qiPill: 3, healPill: 2,
+  basicBreath: 1, talismanPattern: 1, qiPillRecipe: 1, healPillRecipe: 1, ironSwordPlan: 1, practiceText: 1, herb: 20, ore: 10, qiPill: 3, healPill: 2,
 };
 export const LEARN_DAYS = 20; // to learn a manual, halved with a scripture keeper
 
@@ -528,8 +529,37 @@ export const UPKEEP = { perDisciple: 4, perBuildingLevel: 6 };
 export const RUIN_AFTER = 2;
 /** Months unpaid before the sect is bankrupt and falls. */
 export const BANKRUPT_AFTER = 4;
-/** A battle lost this badly (your defence under this share of the attack) sacks the sect. */
-export const SACK_RATIO = 0.4;
+/** A battle at the walls, round by round. */
+export const BATTLE = {
+  /** Share of its strength each side deals per round. */
+  rate: 0.22,
+  /** [damage dealt, damage taken] for each answer to the enemy's move. */
+  table: {
+    rush: { hold: [1, 0.6], charge: [1, 1.3] },
+    spread: { hold: [0.7, 1], charge: [1.4, 0.9] },
+    champion: { hold: [1, 1.1], charge: [1, 1.15], duel: [0.6, 0.6] },
+  } as Record<BattleMove, Partial<Record<BattleTactic, [number, number]>>>,
+  /** A side breaks at this share of its full strength. */
+  breakAt: 0.1,
+  /** Lost with this much of the enemy still standing: the sect falls. */
+  fallAt: 0.85,
+  champion: 0.3,
+  duelWin: 0.15,
+  duelLoss: 0.08,
+  duelDeath: 0.12,
+  talismans: 2,
+  talismanWard: 0.4,
+  formationCost: 80,
+  formationWard: 0.5,
+  formationPerLevel: 0.05,
+  heal: 0.06,
+  healMax: 3,
+  allHands: 0.12,
+  patriarch: 0.12,
+  patriarchRenown: 10,
+};
+/** How many can slip away when the sect is lost. */
+export const ESCAPE_MAX = 5;
 /** No raids in the sect's first months, and for a while after a fall. */
 export const RAID_GRACE = 240;
 export const TRUCE_DAYS = 180;
@@ -553,14 +583,24 @@ export const TREASURE_EFFECT = {
 export const INSTITUTE_RATE = 0.8;
 /** Chance per working day that an alchemist or smith works out an unknown recipe whose ingredients are all in stock. */
 export const DISCOVER_CHANCE = 0.01;
+/** The same for smiths, talisman masters and scripture keepers, whose better pieces would otherwise take years to appear. */
+export const DISCOVER_PLAN = 0.03;
+/** Everyday pills the Hall sells only down to half their target, so the stores visibly fill. */
+export const EVERYDAY_PILLS = ['qiPill', 'mushroomPill', 'wolfBloodPill'];
+/** Days a disciple takes over a scroll before buying another. */
+export const SCROLL_REST = 30;
+/** A smith with nothing to forge digs ore for the next piece, and learns the metal, so the forge never stands dead. */
+export const SMITH_DIG = { perDay: 2, upTo: 30, skill: 0.1 };
+/** Uses of a technique one Scroll of Practice is worth. */
+export const PRACTICE_USES = 3;
 /** Chance a hunted demon drops its ground's ingredient. */
 export const DROP_CHANCE = 0.35;
 /** Days a power or strong-qi pill lasts. */
 export const BOOST_DAYS = { wolfBlood: 15, mushroom: 10 };
 /** Hall prices and stock targets for the crafted goods, for new games and upgraded saves. */
-export const NEW_HALL: Record<string, number> = { clarityPill: 90, meridianPill: 600, thunderWardPill: 380, longevityPill: 2200, daoFruit: 1500, insightScroll: 450, mushroomPill: 30, wolfBloodPill: 35, serpentElixir: 50, marrowPill: 220, lotusPill: 700, fangSword: 110, starSword: 500, boneSaber: 1600 };
+export const NEW_HALL: Record<string, number> = { clarityPill: 90, meridianPill: 600, thunderWardPill: 380, longevityPill: 2200, daoFruit: 1500, practiceScroll: 25, insightScroll: 450, mushroomPill: 30, wolfBloodPill: 35, serpentElixir: 50, marrowPill: 220, lotusPill: 700, fangSword: 110, jadeSword: 350, starSword: 500, boneSaber: 1600 };
 export const NEW_PILL_TARGETS: Record<string, number> = { clarityPill: 2, meridianPill: 1, thunderWardPill: 1, longevityPill: 1, mushroomPill: 4, wolfBloodPill: 3, serpentElixir: 2, marrowPill: 1, lotusPill: 1 };
-export const NEW_FORGE_TARGETS: Record<string, number> = { fangSword: 2, starSword: 1, boneSaber: 1, talismanCharge: 8, thunderTalisman: 4, escapeTalisman: 2, insightScroll: 1 };
+export const NEW_FORGE_TARGETS: Record<string, number> = { fangSword: 2, starSword: 1, boneSaber: 1, talismanCharge: 8, thunderTalisman: 4, escapeTalisman: 2, practiceScroll: 3, insightScroll: 1 };
 export const THUNDER = { defence: 20, max: 4 };
 
 // ---- Rival personalities and hard choices ----
@@ -571,7 +611,21 @@ export const TEMPER_TEXT = {
 };
 /** Grudge gained when you beat them, and its monthly fade. */
 export const GRUDGE = { raidRepelled: 15, huntClash: 5, realm: 10, refuge: 20, refused: 30, fade: 2 };
-export const ALLIANCE = { relation: 60, help: 0.25 };
+export const ALLIANCE = {
+  /** They propose it themselves from this relation. */
+  relation: 60,
+  help: 0.25,
+  /** What you need to propose it yourself. */
+  propose: 40,
+  maxGrudge: 20,
+  cost: 150,
+  /** Proud and ruthless sects only ally with a sect at least this strong (your defence against their strength). */
+  respect: { gentle: 0, proud: 0.6, ruthless: 0.9 },
+  /** Relations with an ally settle here instead of at their nature. */
+  settles: 50,
+  foughtTogether: 5,
+};
+export const GIFT = { cost: 80, relation: 15, grudge: 10, every: 30 };
 /** Chance each month (on the 10th) of a hard choice. */
 export const DILEMMA_CHANCE = 0.3;
 /** Chance another sect's party is in the same secret realm. */
@@ -628,3 +682,25 @@ export const EXPLORE_SITES: Record<string, ExploreSite> = {
   emberPeak: { label: 'Ember Peak Caldera', icon: '🌋', days: 10, danger: [250, 520], element: 'fire', renown: 400, text: 'A living volcano. Fire lotus seeds bloom at the rim; fire beasts below.', loot: { stones: [300, 700], grade: 'low', items: ['fireLotus', 'fireLotus', 'starIron', 'lotusRecipe', 'nineSuns', 'spiritVein', 'coreRecipe'], picks: 2 } },
 };
 export const EXPLORE_PARTY = 4;
+
+// ---- Memories and bonds ----
+export const MEMORY = { max: 10, regardCap: 40 };
+export const BOND = { friend: 40, rival: -40, monthly: 12, trip: 5, party: 0.08, partyCap: 0.2 };
+export const MASTER = { layersAbove: 3, maxStudents: 2, qi: 0.2, heartDemon: 0.4, driveDays: 60 };
+
+// ---- Expeditions that call home ----
+export const PARTY_ORDERS: Record<PartyOrder, { label: string; icon: string; text: string; loot: number; injury: number; death: number }> = {
+  safe: { label: 'Come home safe', icon: '🏠', text: 'Fewer finds, far fewer wounds. They avoid every risk.', loot: 0.8, injury: 0.6, death: 0.4 },
+  together: { label: 'Leave nobody behind', icon: '🤝', text: 'They look after each other. Deaths are rare and bonds grow.', loot: 1, injury: 1, death: 0.5 },
+  treasure: { label: 'Bring back the treasure', icon: '💰', text: 'More finds, more wounds, more graves.', loot: 1.25, injury: 1.25, death: 1.3 },
+};
+export const CALLS = { waitDays: 3, twoFrom: 7, disobey: 0.12, rivalParty: 0.4 };
+/** Chance a companion steps in when someone would have died. */
+export const RESCUE = { base: 0.15, together: 0.25, close: 0.35, savedDays: 25, saverDays: 8 };
+
+// ---- One pill, several disciples ----
+/** The valley's sects share out Foundation Pills once a year: one for each. */
+export const ALLOTMENT = { first: 180, every: 360 };
+/** Moonflowers ripen twice a year: at most one brewing of Foundation Pills per this many days. */
+export const FOUNDATION_BREW_GAP = 180;
+export const PILL_CLAIM = { fromLayer: 6, askAgain: 45, surprise: 0.2, drive: 0.25, driveDays: 60 };

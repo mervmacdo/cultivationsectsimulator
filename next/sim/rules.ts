@@ -3,13 +3,14 @@ import {
   ALLIANCE, DROUGHT, TREASURE_EFFECT,
   ARRAY_DEFENCE, ARRAY_QI, BASE_CAPACITY, BASE_QI, BUILD_DAYS, BUILDINGS, DORM_CAPACITY, FORMATION_QI, GRADE_VALUE,
   INSTRUCTOR_QI, ITEMS, NEXT_REALM, PILL_QI, POST_QI, PURSE_BURN, PURSE_QI, REALMS, ROOT_MULT, SECLUSION_QI,
-  WALL_DEFENCE, BACKGROUNDS, MAP_TIERS, HALL_ELDER, HEIR, MAIN_HALL_SEATS,
+  WALL_DEFENCE, BACKGROUNDS, MAP_TIERS, HALL_ELDER, HEIR, MAIN_HALL_SEATS, MASTER, PILL_CLAIM,
 } from './data';
 import { affinity, postSpeed, rootPurity, sig } from './persona';
+import { masterOf, partyBond } from './memory';
 import type { Element } from './types';
 
 export { postSpeed };
-import type { BuildingId, Disciple, GameState, Rank, RealmId, Stones } from './types';
+import type { BuildingId, Disciple, GameState, Rank, RealmId, Rival, Stones } from './types';
 
 export const REALM_ORDER: RealmId[] = ['qi', 'foundation', 'core'];
 export const realmIndex = (r: RealmId) => REALM_ORDER.indexOf(r);
@@ -44,7 +45,7 @@ export function isHome(d: Disciple): boolean {
   return !d.partyId;
 }
 export function isAvailable(d: Disciple): boolean {
-  return !d.partyId && d.injuryDays === 0 && d.activity !== 'tribulation';
+  return !d.partyId && d.injuryDays === 0;
 }
 
 /** The elder running a hall, if they are at home and able. */
@@ -91,6 +92,9 @@ export function dailyQi(s: GameState, d: Disciple): number {
   qi *= 1 + ARRAY_QI * s.buildings.array;
   qi *= elderBoost(s, 'array');
   if (s.heir === d.id) qi *= 1 + HEIR.qi;
+  const master = masterOf(s, d);
+  if (master && isAvailable(master)) qi *= 1 + MASTER.qi;
+  if ((d.driveDays ?? 0) > 0) qi *= 1 + PILL_CLAIM.drive;
   qi *= 1 + TREASURE_EFFECT.spiritVein.qi * Math.min(TREASURE_EFFECT.spiritVein.max, s.items.spiritVein ?? 0);
   if ((s.drought ?? 0) > s.day) qi *= DROUGHT.qi;
   qi *= 1 + FORMATION_QI * Math.min(3, onPost(s, 'formation').length);
@@ -126,17 +130,20 @@ export function partyPower(s: GameState, members: Disciple[], element?: Element)
   const sum = members.reduce((n, d) => {
     const bane = element && d.signature?.element === element ? sig(d, 'realmBane') / 100 : 0;
     return n + power(s, d) * (1 + (affinity(d, element) - 1) * 0.5) * (1 + bane);
-  }, 0);
+  }, 0) * partyBond(members);
   return members.some((d) => d.traits.includes('kind')) ? sum * 1.1 : sum;
 }
 
-const ALLIANCE_HELP = ALLIANCE.help;
+/** Strength an ally sends when you are attacked. */
+export function allyHelp(r: Rival): number {
+  return r.ally ? r.strength * ALLIANCE.help : 0;
+}
 
 export function defence(s: GameState): number {
   let total = s.buildings.wall * WALL_DEFENCE + s.buildings.array * ARRAY_DEFENCE;
   const wallElder = elderOf(s, 'wall');
   if (wallElder) total += (HALL_ELDER.wall?.work ?? 0) + power(s, wallElder) * 0.7;
-  for (const r of s.rivals) if (r.ally) total += r.strength * ALLIANCE_HELP;
+  for (const r of s.rivals) total += allyHelp(r);
   total += TREASURE_EFFECT.formationDisk.defence * Math.min(TREASURE_EFFECT.formationDisk.max, s.items.formationDisk ?? 0);
   total += TREASURE_EFFECT.beastEgg.defence * Math.min(TREASURE_EFFECT.beastEgg.max, s.items.beastEgg ?? 0);
   for (const d of s.disciples) {

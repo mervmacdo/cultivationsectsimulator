@@ -3,6 +3,7 @@ import {
   BACKGROUNDS, POSTS, RANK_LABEL, RECRUIT_COST, STIPEND_EXPECTED, STIPEND_OPTIONS, TALENTS, TRAITS, capacity, dismiss,
   power, rankOf, recruit, realmIndex, setPolicies, setPost, type PostId, type Rank,
 } from '../../sim';
+import { IdleWorkshops } from '../Workshops';
 import { DiscipleHead, Kit, Mood, QiBar, Thought, activityText, type PanelProps } from '../common';
 
 const ALL_POSTS = Object.keys(POSTS) as PostId[];
@@ -12,6 +13,7 @@ export function DisciplesPanel({ state, run, onSelect }: PanelProps & { onSelect
   const [confirm, setConfirm] = useState<string | null>(null);
   return (
     <div>
+      <IdleWorkshops state={state} run={run} />
       <Stipends state={state} run={run} />
       <p className="muted small">
         {state.disciples.length} / {capacity(state)} disciples. Give each a standing order; they repeat it every day. ★ marks orders that suit their talent. Click a portrait to watch them.

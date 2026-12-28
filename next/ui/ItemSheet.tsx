@@ -2,10 +2,11 @@
 // come from, with buttons that act on it: raise its target, send hunters, open the market or calendar.
 import { createContext, useContext, useState } from 'react';
 import {
-  HUNT_GROUNDS, ITEMS, POSTS, TRIBULATION_PILL, setPost, heldByDisciples, ingredientsOf, recipeFor, setHuntGround, setPolicies, sourcesOf,
-  type SourceAction,
+  HUNT_GROUNDS, ITEMS, POSTS, canUse, crafterPost, craftStatus, giveItem, power, techLevel, TRIBULATION_PILL, setPost, heldByDisciples, ingredientsOf, recipeFor, setHuntGround, sourcesOf,
+  type Disciple, type SourceAction,
 } from '../sim';
 import type { PanelProps } from './common';
+import { CraftControl } from './CraftControl';
 import { bestFor } from './panels/Explore';
 
 export const ItemSheetContext = createContext<(id: string) => void>(() => {});
@@ -28,14 +29,11 @@ export function ItemSheet({ state, run, id, onClose, onGo }: PanelProps & { id: 
   const close = () => { setStack([]); onClose(); };
   const recipe = recipeFor(cur);
   const known = recipe ? (state.items[recipe] ?? 0) > 0 : false;
-  const key = recipe && ITEMS[recipe].kind === 'recipe' ? 'pillTargets' : 'forgeTargets';
-  const target = recipe ? state.policies[key][cur] ?? 0 : 0;
   const ingr = ingredientsOf(state, cur);
   const sources = sourcesOf(state, cur).filter((x) => x.action?.kind !== 'craft');
   const bags = heldByDisciples(state, cur);
   const hunters = state.disciples.filter((d) => d.post === 'hunter').length;
   const forTrib = Object.values(TRIBULATION_PILL).includes(cur);
-  const crafters = recipe ? state.disciples.filter((d) => d.post === (ITEMS[recipe].kind === 'recipe' ? 'alchemist' : ITEMS[recipe].kind === 'plan' ? 'smith' : ITEMS[recipe].by ?? 'talisman')).length : 0;
   const act = (a: SourceAction) => {
     if (a.kind === 'hunt') run((s) => setHuntGround(s, a.ground));
     else if (a.kind === 'market') { close(); onGo('stores'); setTimeout(() => document.querySelector('.marketList')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80); }
@@ -59,20 +57,22 @@ export function ItemSheet({ state, run, id, onClose, onGo }: PanelProps & { id: 
           </p>
         ) : <p className="small"><b>In the storehouse: {state.items[cur] ?? 0}</b>{bags ? ` · ${bags} more in disciples' own bags` : ''}{state.policies.hall[cur] !== undefined ? ` · in the Contribution Hall for ${state.policies.hall[cur]} pts` : ''}</p>}
 
+        <Give state={state} run={run} id={cur} />
+
         {recipe && (
           <div className="sheetBox">
             <b>{known ? 'The sect knows how to make it.' : `Not known yet: the sect needs the ${ITEMS[recipe].label}.`}</b>
             {known && (
               <div className="small targetRow">
-                <span>Keep in stock</span>
-                <span>
-                  <button onClick={() => run((s) => setPolicies(s, { [key]: { ...s.policies[key], [cur]: Math.max(0, target - 1) } }))}>−</button>{' '}
-                  <strong>{target}</strong>{' '}
-                  <button onClick={() => run((s) => setPolicies(s, { [key]: { ...s.policies[key], [cur]: target + 1 } }))}>+</button>
-                </span>
+                <CraftControl state={state} run={run} recipe={recipe} />
               </div>
             )}
-            {known && !crafters && <p className="small bad">Nobody is on the {POSTS[ITEMS[recipe].kind === 'recipe' ? 'alchemist' : ITEMS[recipe].kind === 'plan' ? 'smith' : (ITEMS[recipe].by ?? 'talisman')].label} order, so none will be made.</p>}
+            {known && !state.disciples.some((d) => d.post === crafterPost(recipe)) && !craftStatus(state, recipe).ok && bestFor(state, crafterPost(recipe)) && (
+              <button className="primary small" onClick={() => { const d = bestFor(state, crafterPost(recipe)); if (d) run((s) => setPost(s, d.id, crafterPost(recipe))); }}>
+                {POSTS[crafterPost(recipe)].icon} Put {bestFor(state, crafterPost(recipe))!.name} on the {POSTS[crafterPost(recipe)].label} order
+              </button>
+            )}
+            {known && <p className={`small ${craftStatus(state, recipe).ok ? '' : 'bad'}`}>{craftStatus(state, recipe).text}</p>}
             {!known && <p className="small">How to get the recipe: {sourcesOf(state, recipe).map((x) => x.text).join(' ') || 'not found anywhere yet.'} <ItemLink id={recipe}>More</ItemLink></p>}
             {ingr.length > 0 && (
               <>
@@ -120,5 +120,30 @@ export function ItemSheet({ state, run, id, onClose, onGo }: PanelProps & { id: 
         )}
       </div>
     </div>
+  );
+}
+
+/** Hand it to someone who can use it, and see what it would do for them. */
+export function Give({ state, run, id, max = 6 }: PanelProps & { id: string; max?: number }) {
+  const it = ITEMS[id];
+  const giveable = ['artifact', 'skill', 'method'].includes(it.kind) || id === 'practiceScroll' || id === 'insightScroll';
+  if (!giveable) return null;
+  const carriers = state.disciples.filter((d) => d.weapon === id);
+  const n = state.items[id] ?? 0;
+  const who = state.disciples.filter((d) => canUse(d, id)).sort((a, b) => power(state, b) - power(state, a));
+  const now = (d: Disciple) => it.kind === 'artifact' ? `weapon +${d.weapon ? ITEMS[d.weapon].power : 0} → +${it.power}` : it.kind === 'talisman' ? `best art level ${Math.max(1, ...d.skills.map((k) => techLevel(d, k)))}` : `${d.skills.length} arts learnt`;
+  return (
+    <>
+      {carriers.length > 0 && <p className="small good">Carried by {carriers.map((d) => d.name).join(', ')}.</p>}
+      {n > 0 && (
+        <div className="sheetBox">
+          <b>Give it to a disciple</b>
+          {who.length === 0 && <span className="small muted">Nobody at home would gain from it now.</span>}
+          {who.slice(0, max).map((d) => (
+            <button key={d.id} className="small" onClick={() => run((s) => giveItem(s, d.id, id))}>🎁 {d.name} ({now(d)})</button>
+          ))}
+        </div>
+      )}
+    </>
   );
 }

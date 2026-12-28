@@ -2,10 +2,11 @@
 // An order is a standing order: they repeat it every day until you change it.
 import { useState } from 'react';
 import {
-  BACKGROUNDS, ELEMENTS, ITEMS, POSTS, TALENTS, TECH_LEVEL, TITHE, TRAITS, castTechnique, isActive, maxSpirit, realmLabel, techCost, techDays, techIds, techInfo, techLevel, techName, signatureText, affinityText, aptitude, dismiss, formSignature, power, realmIndex, setPost, signatureOptions, postForecast, appointElder, chooseHeir, mainHallElders, mainHallSeats, BUILDINGS, ELDER_SEATS, HALL_ELDER, HEIR,
+  BACKGROUNDS, ELEMENTS, ITEMS, POSTS, TALENTS, TECH_LEVEL, TITHE, TRAITS, castTechnique, breakthroughNeeds, breakthroughReady, prepareBreakthrough, NEXT_REALM, REALMS, isActive, maxSpirit, realmLabel, techCost, techDays, techIds, techInfo, techLevel, techName, signatureText, affinityText, aptitude, dismiss, formSignature, power, realmIndex, setPost, signatureOptions, postForecast, appointElder, chooseHeir, mainHallElders, mainHallSeats, BUILDINGS, ELDER_SEATS, HALL_ELDER, HEIR,
   type Disciple, type PostId, type SignatureKind,
 } from '../../sim';
 import { robeColor } from '../art/robe';
+import { People } from '../People';
 import { Bar, DiscipleHead, Kit, Mood, QiBar, Thought, activityText, type PanelProps } from '../common';
 
 const ORDERS = Object.keys(POSTS) as PostId[];
@@ -25,7 +26,7 @@ export function SelectedPanel({ state, run, id, onSelect }: PanelProps & { id: s
             <button key={x.id} className="pickRow" onClick={() => onSelect(x.id)}>
               <span className="robeDot" style={{ background: robeColor(x), borderColor: TALENTS[x.talent].color }} />
               <strong>{x.name}</strong>
-              <span className="muted small">{realmLabel(x)} · {POSTS[x.post].icon} {POSTS[x.post].label}{x.partyId ? ' · away' : ''}</span>
+              <span className="muted small">{realmLabel(x)} · {POSTS[x.post].icon} {POSTS[x.post].label}{x.partyId ? ' · away' : ''}{breakthroughReady(x) ? ' · ⚡ ready to break through' : ''}</span>
             </button>
           ))}
         </div>
@@ -35,7 +36,7 @@ export function SelectedPanel({ state, run, id, onSelect }: PanelProps & { id: s
   return (
     <div>
       <button className="backBtn" onClick={() => onSelect(null)}>← All disciples</button>
-      <Detail d={d} state={state} run={run} />
+      <Detail d={d} state={state} run={run} onSelect={onSelect} />
     </div>
   );
 }
@@ -106,13 +107,14 @@ function SinceOrder({ d, day }: { d: Disciple; day: number }) {
   );
 }
 
-function Detail({ d, state, run }: PanelProps & { d: Disciple }) {
+function Detail({ d, state, run, onSelect }: PanelProps & { d: Disciple; onSelect: (id: string | null) => void }) {
   const [confirm, setConfirm] = useState(false);
   const away = !!d.partyId;
   return (
     <div>
       <DiscipleHead d={d} size={72} />
       <QiBar d={d} />
+      <Breakthrough d={d} state={state} run={run} />
       <div className="qi" title="Spiritual qi in their dantian, spent to cast techniques. Refills a quarter each day, faster in seclusion.">
         <Bar value={d.spirit ?? 0} max={maxSpirit(d)} className="spiritbar" />
         <span className="small muted">💧 {Math.floor(d.spirit ?? 0)}/{maxSpirit(d)} qi</span>
@@ -127,6 +129,7 @@ function Detail({ d, state, run }: PanelProps & { d: Disciple }) {
       <Thought d={d} />
       {d.fx && d.fx.length > 0 && <div className="small good">Today: {d.fx.join(', ')}</div>}
       <Kit d={d} />
+      <People d={d} state={state} onSelect={onSelect} />
       <Story d={d} />
       <SignatureBox d={d} state={state} run={run} />
       <Techniques d={d} state={state} run={run} />
@@ -165,6 +168,26 @@ function Detail({ d, state, run }: PanelProps & { d: Disciple }) {
       <button className="danger small" onClick={() => (confirm ? run((s) => dismiss(s, d.id)) : setConfirm(true))} onBlur={() => setConfirm(false)}>
         {confirm ? 'Click again to dismiss' : 'Dismiss from the sect'}
       </button>
+    </div>
+  );
+}
+
+/** The next realm: only ever entered on the patriarch's word. */
+function Breakthrough({ d, state, run }: PanelProps & { d: Disciple }) {
+  const next = NEXT_REALM[d.realm];
+  if (!next) return null;
+  const needs = breakthroughNeeds(d);
+  const ready = needs.every((n) => n.done);
+  const preparing = state.tribulation?.discipleId === d.id;
+  const show = () => setTimeout(() => document.querySelector('.event.trib')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  return (
+    <div className={`breakBox ${ready ? 'ready' : ''}`}>
+      <button className="primary" disabled={!ready} onClick={() => { if (preparing || run((s) => prepareBreakthrough(s, d.id))) show(); }}>
+        ⚡ {preparing ? 'See the preparations' : `Break through to ${REALMS[next].label}`}
+      </button>
+      {ready
+        ? <p className="small muted">Ready, and will wait as long as you like. You choose the support first; the lightning falls only when you say so.</p>
+        : <ul className="small needs">{needs.map((n) => <li key={n.text} className={n.done ? 'good' : ''}>{n.done ? '✓' : '○'} {n.text}</li>)}</ul>}
     </div>
   );
 }

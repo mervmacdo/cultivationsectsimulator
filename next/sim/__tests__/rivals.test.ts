@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advanceDays, chooseEvent, defence, newGame, type GameState } from '..';
+import { advanceDays, chooseEvent, eldersCommand, defence, newGame, type GameState } from '..';
 
 function ok(r: { ok: boolean; state?: GameState; error?: string }): GameState {
   if (!r.ok) throw new Error(r.error);
@@ -24,7 +24,7 @@ describe('rival sects with personality', () => {
     let s = newGame(51);
     s.rivals[0].strength = 1;
     const id = push(s, 'raid', { ref: s.rivals[0].id });
-    s = ok(chooseEvent(s, id, 0));
+    s = ok(eldersCommand(ok(chooseEvent(s, id, 0))));
     expect(s.rivals[0].grudge).toBeGreaterThan(0);
   });
 

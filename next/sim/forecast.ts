@@ -1,5 +1,6 @@
 // What an order will likely do, in numbers, before the player gives it. Pure: never touches the RNG.
-import { BUILDINGS, CRAFT_TIER, DEFAULT_HUNT, HUNT, HUNT_GROUNDS, ITEMS, POSTS, TITHE } from './data';
+import { BUILDINGS, DEFAULT_HUNT, HUNT, HUNT_GROUNDS, ITEMS, POSTS, TITHE } from './data';
+import { craftSpeed, idleReason, nextCraft } from './craft';
 import { affinity, postSpeed, sigValue } from './persona';
 import { dailyQi, elderBoost, onPost, power, rankOf } from './rules';
 import type { Disciple, GameState, PostId } from './types';
@@ -15,22 +16,12 @@ export interface Forecast {
 
 const r = (n: number) => (n >= 10 ? Math.round(n) : Math.round(n * 10) / 10);
 
-/** What the next craft would be for a crafter on this post, or why there is none. */
-function nextCraft(s: GameState, d: Disciple, kind: 'recipe' | 'plan' | 'pattern', targets: Record<string, number>, post: PostId, speed: number): string {
-  const skill = d.craftSkill ?? 0;
-  const known = Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind && (s.items[id] ?? 0) > 0 && (kind !== 'pattern' || ITEMS[id].by === post));
-  if (!known.length) return 'knows nothing to make yet';
-  const able = known.filter((id) => CRAFT_TIER[ITEMS[id].tier ?? 1] <= skill);
-  const wanted = able.filter((id) => (s.items[ITEMS[id].makes!] ?? 0) < (targets[ITEMS[id].makes!] ?? 0));
-  if (!wanted.length) return able.length < known.length ? 'stocks full; harder recipes need more mastery' : 'stocks at target: raise a target to make more';
-  const ready = wanted.find((id) => Object.entries(ITEMS[id].inputs ?? {}).every(([m, q]) => (s.items[m] ?? 0) >= q));
-  if (!ready) {
-    const id = wanted[0];
-    const miss = Object.entries(ITEMS[id].inputs ?? {}).filter(([m, q]) => (s.items[m] ?? 0) < q).map(([m]) => ITEMS[m].label);
-    return `waiting for ${miss.join(', ')}`;
-  }
-  const it = ITEMS[ready];
-  return `a ${ITEMS[it.makes!].label} every ~${Math.max(1, Math.round(it.days! / Math.max(0.1, speed * (1 + skill / 100))))} days`;
+/** What a crafter would make first on this post, or why nothing. */
+function craftForecast(s: GameState, d: Disciple, post: PostId): string {
+  const id = nextCraft(s, d, post);
+  if (!id) return idleReason(s, d, post);
+  const days = r(ITEMS[id].days! / Math.max(0.1, craftSpeed(s, d, post)));
+  return `a ${ITEMS[ITEMS[id].makes!].label} in ~${days} day${days === 1 ? '' : 's'}`;
 }
 
 export function postForecast(s: GameState, d: Disciple, post: PostId): Forecast {
@@ -66,19 +57,22 @@ function rawForecast(s: GameState, d: Disciple, post: PostId): Forecast {
       };
     }
     case 'alchemist': {
-      const what = nextCraft(s, as, 'recipe', s.policies.pillTargets, post, speed * (1 + 0.25 * (s.buildings.alchemy - 1)) * elderBoost(s, 'alchemy'));
-      return { short: what.startsWith('a ') ? `⚗️ ${what.replace(/^a /, '')}` : what, long: `Brews toward your pill targets: ${what}.`, qi };
+      const what = craftForecast(s, as, post);
+      return { short: what.startsWith('a ') ? `⚗️ ${what.replace(/^a /, '')}` : what, long: `Brews everything below your pill targets in turn. First: ${what}.`, qi };
     }
     case 'smith': {
-      const what = nextCraft(s, as, 'plan', s.policies.forgeTargets, post, speed * (1 + 0.25 * (s.buildings.forge - 1)) * elderBoost(s, 'forge'));
-      return { short: what.startsWith('a ') ? `🔨 ${what.replace(/^a /, '')}` : what, long: `Forges toward your targets: ${what}.`, qi };
+      const what = craftForecast(s, as, post);
+      return { short: what.startsWith('a ') ? `🔨 ${what.replace(/^a /, '')}` : what, long: `Forges everything below your targets in turn. First: ${what}.`, qi };
     }
     case 'talisman': {
-      const what = nextCraft(s, as, 'pattern', s.policies.forgeTargets, post, speed);
-      return { short: what.startsWith('a ') ? `📜 ${what.replace(/^a /, '')}` : what, long: `Writes talismans toward your targets: ${what}.`, qi };
+      const what = craftForecast(s, as, post);
+      return { short: what.startsWith('a ') ? `📜 ${what.replace(/^a /, '')}` : what, long: `Writes everything below your targets in turn. First: ${what}.`, qi };
     }
-    case 'scripture':
-      return { short: `≈${r(speed * 2 * 30)} 💠/mo`, long: `Manuals learnt twice as fast for everyone. Writes Scrolls of Insight if it knows the text, otherwise copies scrolls: ≈${r(speed * 2 * 30)} stones a month.`, qi };
+    case 'scripture': {
+      const what = craftForecast(s, as, post);
+      const sells = `≈${r(speed * 2 * 30)} 💠/mo`;
+      return { short: what.startsWith('a ') ? `📃 ${what.replace(/^a /, '')}` : sells, long: `Manuals learnt twice as fast for everyone. Writes the scrolls below your targets (${what}), and between them sells copies for ${sells.replace(' 💠/mo', '')} stones a month.`, qi };
+    }
     case 'gate':
       return { short: `+${r(p * 0.7)} defence`, long: `Defends at full strength (+${r(p * 0.7)} defence over staying inside), warns of raids 4 days early, halves poaching and screens one more recruit a month.`, qi };
     case 'guardian':

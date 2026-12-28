@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { GAME_TITLE, SECT_RANKS, dateLabel, rankGoals, renameSect, type GameState, type Speed } from '../sim';
+import { GAME_TITLE, SECT_RANKS, dateLabel, rankGoals, renameSect, setPost, type GameState, type PostId, type Speed } from '../sim';
 import { boot, useGame, type Boot } from './useGame';
 import { WorldView } from './art/World';
 import { SelectedPanel } from './panels/Selected';
@@ -16,8 +16,11 @@ import { ExplorePanel } from './panels/Explore';
 import { WorldPanel } from './panels/World';
 import { Events, TribulationCard } from './Moments';
 import { TribulationScene } from './TribulationScene';
+import { BattleScene } from './BattleScene';
 import { Chronicle } from './Chronicle';
 import { OfflineModal } from './OfflineModal';
+import { TaleModal } from './Tales';
+import { NewThing } from './NewThing';
 
 const TABS = [
   { id: 'disciple', label: '👤 Disciple' },
@@ -49,11 +52,14 @@ function Game({ initial }: { initial: Boot }) {
   const [fit, setFit] = useState(false);
   const [autoPause, setAutoPause] = useState(() => localStorage.getItem('sect-next-autopause') !== 'off');
   const [flash, setFlash] = useState(0);
+  const [tale, setTale] = useState<string | null>(null);
+  const openTale = state.tales?.find((t) => t.id === tale);
   const autoRef = useRef(autoPause);
   autoRef.current = autoPause;
   const onUrgent = useCallback(() => { if (autoRef.current) setSpeed(0); }, [setSpeed]);
   const { alerts, dismiss } = useAlerts(state, onUrgent);
-  const openAlert = (a: Alert) => (a.target === 'rank' ? setTab('build') : a.target === 'calendar' ? setTab('calendar') : a.target === 'disciple' ? select(a.ref ?? null) : setFlash((n) => n + 1));
+  const giveOrder = (ref: string) => { const [post, id] = ref.split(':'); run((s) => setPost(s, id, post as PostId)); };
+  const openAlert = (a: Alert) => (a.target === 'post' ? giveOrder(a.ref!) : a.target === 'tale' ? setTale(a.ref ?? null) : a.target === 'rank' ? setTab('build') : a.target === 'world' ? setTab('world') : a.target === 'calendar' ? setTab('calendar') : a.target === 'disciple' ? select(a.ref ?? null) : setFlash((n) => n + 1));
   const select = (id: string | null) => {
     setSelected(id);
     if (!id) return;
@@ -109,6 +115,8 @@ function Game({ initial }: { initial: Boot }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [confirmNew, setConfirmNew] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  // A tribulation or battle fills the screen: only refusals may show over it.
+  const inScene = !!state.tribulation?.live || !!state.battle;
   const st = state.stones;
   const upcoming = state.calendar.filter((c) => c.kind === 'realm' && state.day >= c.announce && state.day < c.opens).length;
 
@@ -142,7 +150,7 @@ function Game({ initial }: { initial: Boot }) {
               <button key={s.value} className={speed === s.value ? 'on' : ''} onClick={() => setSpeed(s.value)}>{s.label}</button>
             ))}
           </div>
-          <label className="small autoPause" title="Pause the game when a raid, tribulation or realm needs you">
+          <label className="small autoPause" title="Pause the game when a raid or realm needs you">
             <input type="checkbox" checked={autoPause} onChange={(e) => { setAutoPause(e.target.checked); localStorage.setItem('sect-next-autopause', e.target.checked ? 'on' : 'off'); }} /> Pause on alerts
           </label>
           <details className="menu">
@@ -190,7 +198,7 @@ function Game({ initial }: { initial: Boot }) {
               <div className="dashScroll"><Dashboard state={state} /></div>
             )}
             {view === 'sect' && <button className="zoomBtn mobileOnly" onClick={() => setFit(!fit)}>{fit ? '🔍 Zoom in' : '🗺️ Whole map'}</button>}
-            {speed === 0 && <div className="pausedTag">⏸ Paused</div>}
+            {(speed === 0 || !!state.reveals?.length) && <div className="pausedTag">⏸ Paused</div>}
             {follow && <button className="followTag" onClick={() => setFollow(null)}>👁 Following {state.disciples.find((d) => d.id === follow)?.name} · ✕</button>}
           </div>
           <Feed state={state} />
@@ -210,14 +218,19 @@ function Game({ initial }: { initial: Boot }) {
             {tab === 'calendar' && <CalendarPanel state={state} run={run} />}
             {tab === 'stores' && <StoresPanel state={state} run={run} />}
             {tab === 'build' && <BuildPanel state={state} run={run} />}
-            {tab === 'world' && <><WorldPanel state={state} /><Chronicle log={state.log} /></>}
+            {tab === 'world' && <><WorldPanel state={state} run={run} /><Chronicle log={state.log} /></>}
           </section>
         </aside>
       </div>
       <TribulationScene state={state} run={run} />
+      <BattleScene state={state} run={run} />
       <ItemSheet state={state} run={run} id={sheet} onClose={() => setSheet(null)} onGo={(w) => { setTab(w); if (window.matchMedia('(max-width: 820px)').matches) setTimeout(() => document.querySelector('.side')?.scrollIntoView({ behavior: 'smooth' }), 50); }} />
-      <ResultCard result={game.result} onWatch={watch} onClose={game.dismissResult} />
-      <Toasts alerts={alerts} onOpen={openAlert} onDismiss={dismiss} />
+      {(!inScene || game.result?.ok === false) && <ResultCard result={game.result} onWatch={watch} onClose={game.dismissResult} />}
+      {!inScene && <Toasts alerts={alerts} onOpen={openAlert} onDismiss={dismiss} />}
+      {openTale && <TaleModal tale={openTale} onClose={() => setTale(null)} />}
+      {!inScene && !game.report && !sheet && !openTale && (
+        <NewThing state={state} run={run} onSheet={setSheet} onGo={(w) => { setTab(w); setTimeout(() => document.querySelector('.side')?.scrollIntoView({ behavior: 'smooth' }), 50); }} />
+      )}
       {game.report && <OfflineModal report={game.report} onClose={game.dismissReport} />}
     </div>
     </ItemSheetContext.Provider>

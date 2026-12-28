@@ -1,18 +1,21 @@
 import { useState } from 'react';
 import {
   ITEMS, OUTCOMES, defence, tideStrength, POSTS, REALMS, SECRET_REALMS, dateLabel, isAvailable, partyPower, power, realmIndex, sendToJob,
-  sendToRealm, setBid, type Disciple, type GameState,
+  sendToRealm, setBid, type Disciple, type GameState, type PartyOrder,
 } from '../../sim';
 import { type PanelProps } from '../common';
+import { OnTheRoad, OrderPicker } from '../Tales';
+import { BondNote } from './Explore';
 
 function likely(ratio: number) {
   return OUTCOMES.find((o) => ratio >= o.min)!.label;
 }
 
 function PartyPicker({ state, max, allow, onSend, label }: {
-  state: GameState; max: number; allow: (d: Disciple) => string | null; onSend: (ids: string[]) => void; label: string;
+  state: GameState; max: number; allow: (d: Disciple) => string | null; onSend: (ids: string[], order: PartyOrder) => void; label: string;
 }) {
   const [picked, setPicked] = useState<string[]>([]);
+  const [order, setOrder] = useState<PartyOrder>('together');
   const pool = state.disciples.filter((d) => isAvailable(d) && !POSTS[d.post].staysHome);
   const party = state.disciples.filter((d) => picked.includes(d.id));
   return (
@@ -32,7 +35,9 @@ function PartyPicker({ state, max, allow, onSend, label }: {
         })}
         {!pool.length && <p className="empty small">No one free. Guards, guardians and instructors stay home.</p>}
       </div>
-      <button className="primary" disabled={!party.length} onClick={() => { onSend(picked); setPicked([]); }}>
+      <BondNote members={party} />
+      <OrderPicker value={order} onChange={setOrder} />
+      <button className="primary" disabled={!party.length} onClick={() => { onSend(picked, order); setPicked([]); }}>
         {label} {party.length ? `· power ${Math.round(partyPower(state, party))}` : ''}
       </button>
     </div>
@@ -48,6 +53,7 @@ export function CalendarPanel({ state, run }: PanelProps) {
 
   return (
     <div>
+      <OnTheRoad state={state} />
       <h3>Secret realms</h3>
       <div className="cards">
         {realms.map((c) => {
@@ -80,7 +86,7 @@ export function CalendarPanel({ state, run }: PanelProps) {
                         max={r.party}
                         label="Send party"
                         allow={(d) => (realmIndex(d.realm) > realmIndex(r.maxRealm) ? 'Too strong for the barrier' : null)}
-                        onSend={(ids) => run((s) => sendToRealm(s, c.id, ids)) && setOpen(null)}
+                        onSend={(ids, order) => run((s) => sendToRealm(s, c.id, ids, order)) && setOpen(null)}
                       />
                     ) : (
                       <button className="primary" onClick={() => setOpen(c.id)}>Choose a party</button>
@@ -101,7 +107,7 @@ export function CalendarPanel({ state, run }: PanelProps) {
             <h4>{j.title}</h4>
             <div className="small">Danger {j.danger} · {j.days} days · reward {j.reward.low} 💠{j.extra ? ` + ${j.extra.qty} ${ITEMS[j.extra.item].label}` : ''}</div>
             {open === j.id ? (
-              <PartyPicker state={state} max={4} label="Take the job" allow={() => null} onSend={(ids) => run((s) => sendToJob(s, j.id, ids)) && setOpen(null)} />
+              <PartyPicker state={state} max={4} label="Take the job" allow={() => null} onSend={(ids, order) => run((s) => sendToJob(s, j.id, ids, order)) && setOpen(null)} />
             ) : (
               <button onClick={() => setOpen(j.id)}>Choose a party</button>
             )}
@@ -156,7 +162,7 @@ function TideCard({ state }: { state: PanelProps['state'] }) {
       <div className={`card ${known && horde > def ? 'danger' : ''}`}>
         <p className="small">
           {known
-            ? `A horde about ${Math.round(horde)} strong arrives in ${c.opens - state.day} days. Your defence at home: ${Math.round(def)}. Call parties home, set guardians and gate guards, and build walls. Losing ruins buildings and can kill disciples; winning brings demon cores and sometimes a sect treasure.`
+            ? `A horde about ${Math.round(horde)} strong arrives in ${c.opens - state.day} days. Your defence at home: ${Math.round(def)}. You lead the defence when it comes. Call parties home, make talismans, win allies (World tab), set guardians and gate guards, and build walls. Losing ruins buildings and can kill disciples; winning brings demon cores and sometimes a sect treasure.`
             : `Beasts gather in the wilds. Scouts expect the next tide around ${dateLabel(c.opens)}. Each one is stronger than the last.`}
         </p>
       </div>

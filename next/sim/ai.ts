@@ -1,7 +1,7 @@
 // Each disciple's own day: rest, learn, cultivate, work their post, and decide what they want.
 // The patriarch sets posts and policies; everything below happens without a click.
 import {
-  BOON, BOOST_DAYS, BOTTLENECK, CRAFT_GAIN, CRAFT_TIER, GRUDGE, NEXT_REALM, TECH_LEVEL, DISCOVER_CHANCE, DROP_CHANCE, DEFAULT_HUNT, HUNT, HUNT_CLASH, HUNT_GROUNDS, HOSTILE, ITEMS, LEARN_DAYS, POST_CONTRIBUTION, POSTS, PURSE_BURN, REALMS,
+  BOON, BOOST_DAYS, BOTTLENECK, CRAFT_GAIN, CRAFT_TIER, GRUDGE, NEXT_REALM, DISCOVER_CHANCE, DISCOVER_PLAN, DROP_CHANCE, DEFAULT_HUNT, HUNT, HUNT_CLASH, HUNT_GROUNDS, HOSTILE, ITEMS, EVERYDAY_PILLS, LEARN_DAYS, POST_CONTRIBUTION, POSTS, PURSE_BURN, REALMS, SCROLL_REST, SMITH_DIG,
 } from './data';
 import { pushEvent } from './events';
 import { chance, pick, randInt } from './rng';
@@ -10,27 +10,25 @@ import {
 } from './rules';
 import { affinity, learnSpeed, sig } from './persona';
 import { gain } from './stones';
-import { desire, foundStones, payOwn, shareTreasures, studyOwn, takePill, useOwn } from './spoils';
+import { arm, desire, foundStones, payOwn, shareTreasures, studyOwn, takePill, useOwn } from './spoils';
 import { breakBottleneck, breakerFor, epiphany, rollBottleneck } from './bottleneck';
-import { isActive, readyFor, techDay, techIds, techLevel, techName } from './techniques';
-import { addItem, injure, log, takeItem } from './state';
+import { isActive, readScroll, readyFor, scrollFor, techDay } from './techniques';
+import { addItem, injure, log, meet, note, pushNews, takeItem } from './state';
+import { regard } from './memory';
+import { canMaster, craftSpeed, craftsOf, idleReason, takeUpCraft } from './craft';
 import type { HuntGround } from './data';
-import type { Disciple, GameState, PostId } from './types';
+import type { Disciple, GameState } from './types';
 
 export function discipleDay(s: GameState, d: Disciple, offline: boolean): void {
   d.ageDays++;
   d.fx = [];
   d.fought = false;
   if (d.pillDays > 0) d.pillDays--;
+  if (d.driveDays) d.driveDays--;
   for (const k of Object.keys(d.boosts ?? {})) if (d.boosts![k] > 0) d.boosts![k]--;
-  techDay(s, d, !d.partyId && s.tribulation?.discipleId !== d.id);
+  techDay(s, d, !d.partyId);
   if (d.partyId) {
     d.activity = 'away';
-    return;
-  }
-  if (s.tribulation?.discipleId === d.id) {
-    d.activity = 'tribulation';
-    d.thought = 'Steadying my mind before the heavens strike.';
     return;
   }
   if (d.injuryDays > 0) {
@@ -70,7 +68,10 @@ function learn(s: GameState, d: Disciple): void {
   const item = ITEMS[d.learning.item];
   if (item.kind === 'method') d.method = d.learning.item;
   else if (!d.skills.includes(d.learning.item)) d.skills.push(d.learning.item);
-  log(s, `${d.name} masters the ${item.label}.`, 'good');
+  const text = `${d.name} masters the ${item.label}. ${item.text}`;
+  log(s, text, 'good');
+  note(s, d.learning.item, text);
+  pushNews(s, item.icon, text);
   if (d.ambition?.kind === 'method' && d.ambition.target === d.learning.item) fulfil(s, d);
   d.learning = null;
 }
@@ -148,16 +149,12 @@ function work(s: GameState, d: Disciple): void {
       return;
     }
     case 'alchemist':
-      craftToward(s, d, 'recipe', s.policies.pillTargets, speed * (1 + 0.25 * (s.buildings.alchemy - 1)) * elderBoost(s, 'alchemy'));
-      return;
     case 'smith':
-      craftToward(s, d, 'plan', s.policies.forgeTargets, speed * (1 + 0.25 * (s.buildings.forge - 1)) * elderBoost(s, 'forge'));
-      return;
     case 'talisman':
-      craftToward(s, d, 'pattern', s.policies.forgeTargets, speed * (1 + 0.25 * (s.buildings.talismanRoom - 1)) * elderBoost(s, 'talismanRoom'), 'talisman');
+      craftToward(s, d);
       return;
     case 'scripture':
-      if (craftToward(s, d, 'pattern', s.policies.forgeTargets, speed, 'scripture')) return;
+      if (craftToward(s, d)) return;
       d.craft += speed;
       if (d.craft >= 15) {
         d.craft -= 15;
@@ -219,56 +216,87 @@ function work(s: GameState, d: Disciple): void {
   }
 }
 
-/** Alchemists and blacksmiths: work on whatever known product is furthest below target. */
-function craftToward(s: GameState, d: Disciple, kind: 'recipe' | 'plan' | 'pattern', targets: Record<string, number>, speed: number, post?: PostId): boolean {
-  const skill = d.craftSkill ?? 0;
-  const mine = (id: string) => (!post || ITEMS[id].by === post) && CRAFT_TIER[ITEMS[id].tier ?? 1] <= skill;
-  speed *= 1 + skill / 100;
+/** A day at the workshop: finish as many pieces as the day's work allows. False if there is nothing to make. */
+function craftToward(s: GameState, d: Disciple): boolean {
+  const speed = craftSpeed(s, d, d.post);
   // New ingredients in the stores: experiment and work out a recipe or plan nobody taught them.
-  const unknown = Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind && mine(id) && !(s.items[id] ?? 0)
+  const unknown = craftsOf(d.post).filter((id) => canMaster(d, id) && !(s.items[id] ?? 0)
     && Object.entries(ITEMS[id].inputs ?? {}).every(([m, q]) => (s.items[m] ?? 0) >= q));
   for (const id of unknown) {
-    if (!chance(s, DISCOVER_CHANCE * speed * (300 / Math.max(300, ITEMS[id].value)))) continue;
+    const rare = 300 / Math.max(300, ITEMS[id].value);
+    if (!chance(s, speed * (d.post === 'alchemist' ? DISCOVER_CHANCE * rare : DISCOVER_PLAN * Math.sqrt(rare)))) continue;
     addItem(s, id);
-    log(s, `${d.name} experiments with the new ingredients and works out the ${ITEMS[id].label.replace(/^(Recipe|Plan): /, '')}!`, 'big');
+    const text = `${d.name} experiments with the ingredients in store and works out how to make the ${ITEMS[ITEMS[id].makes!].label}!`;
+    log(s, text, 'big');
+    note(s, ITEMS[id].makes!, text);
     break;
   }
-  const known = Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind && mine(id) && (s.items[id] ?? 0) > 0);
-  const options = known
-    .map((id) => ITEMS[id])
-    .filter((r) => r.makes && (s.items[r.makes] ?? 0) < (targets[r.makes] ?? 0))
-    .filter((r) => Object.entries(r.inputs ?? {}).every(([m, q]) => (s.items[m] ?? 0) >= q));
-  const r = options.sort((a, b) => (s.items[a.makes!] ?? 0) - (targets[a.makes!] ?? 0) - ((s.items[b.makes!] ?? 0) - (targets[b.makes!] ?? 0)))[0];
-  if (!r) {
-    d.thought = kind === 'recipe' ? 'Stocks are full, or I lack herbs.' : kind === 'plan' ? 'Nothing to forge, or no ore.' : 'Nothing to write, or no ingredients for the ink.';
+  const before = d.making;
+  let job = takeUpCraft(s, d);
+  if (!job) {
+    d.thought = `Nothing to make: ${idleReason(s, d, d.post)}.`;
+    if (d.post === 'smith' && (s.items.ore ?? 0) < SMITH_DIG.upTo) {
+      const n = Math.max(1, Math.round(SMITH_DIG.perDay * speed));
+      addItem(s, 'ore', n);
+      credit(d, 'ore', n);
+      d.craftSkill = Math.min(50, (d.craftSkill ?? 0) + SMITH_DIG.skill);
+      d.fx!.push(`+${n} ${ITEMS.ore.icon}`);
+      d.thought = 'Digging and smelting ore for the next piece.';
+    }
     return false;
   }
+  if (job !== before) d.craft = 0;
   d.craft += speed;
-  d.thought = `Working on a ${ITEMS[r.makes!].label} (${Math.min(99, Math.floor((d.craft / r.days!) * 100))}%).`;
-  if (d.craft < r.days!) return true;
-  d.craft = 0;
-  for (const [m, q] of Object.entries(r.inputs ?? {})) takeItem(s, m, q);
+  while (job && d.craft >= ITEMS[job].days!) {
+    d.craft -= ITEMS[job].days!;
+    finishCraft(s, d, job);
+    d.making = undefined;
+    job = takeUpCraft(s, d);
+  }
+  if (job) d.thought = `Working on a ${ITEMS[ITEMS[job].makes!].label} (${Math.min(99, Math.floor((d.craft / ITEMS[job].days!) * 100))}%).`;
+  else d.thought = `The last piece is done. ${idleReason(s, d, d.post)}.`;
+  return true;
+}
+
+function finishCraft(s: GameState, d: Disciple, recipe: string): void {
+  const r = ITEMS[recipe];
+  const skill = d.craftSkill ?? 0;
+  if (r.makes === 'foundationPill') s.foundationBrewed = s.day;
   const before = Math.floor(skill / 5);
   d.craftSkill = Math.min(50, skill + CRAFT_GAIN * (r.tier ?? 1));
   if (Math.floor(d.craftSkill / 5) > before && Object.values(CRAFT_TIER).includes(Math.floor(d.craftSkill / 5) * 5)) {
     log(s, `${d.name}'s craft reaches mastery ${Math.floor(d.craftSkill)}: harder recipes are now within reach.`, 'good');
   }
-  const twin = chance(s, sig(d, 'doubleCraft') / 100);
-  addItem(s, r.makes!, twin ? 2 : 1);
-  credit(d, r.makes!, twin ? 2 : 1);
-  s.craftedTotal = (s.craftedTotal ?? 0) + (twin ? 2 : 1);
-  d.fx!.push(`+${twin ? 2 : 1} ${ITEMS[r.makes!].icon}`);
-  const big = ITEMS[r.makes!].value >= 300;
-  log(s, `${d.name} ${kind === 'recipe' ? 'brews' : kind === 'plan' ? 'forges' : 'writes'} a ${ITEMS[r.makes!].label}.`, big ? 'good' : 'info');
-  return true;
+  const n = chance(s, sig(d, 'doubleCraft') / 100) ? 2 : 1;
+  const once = s.craftMode?.[recipe] === 'once';
+  if (once) s.seen = [...(s.seen ?? []), `item:${r.makes}`]; // shown as the first one made instead
+  addItem(s, r.makes!, n);
+  credit(d, r.makes!, n);
+  s.craftedTotal = (s.craftedTotal ?? 0) + n;
+  d.fx!.push(`+${n} ${ITEMS[r.makes!].icon}`);
+  const verb = r.kind === 'recipe' ? 'brews' : r.kind === 'plan' ? 'forges' : 'writes';
+  const it = ITEMS[r.makes!];
+  const text = `${d.name} ${verb} ${n > 1 ? 'two' : /^[AEIOU]/.test(it.label) ? 'an' : 'a'} ${it.label}${n > 1 ? 's' : ''}.`;
+  log(s, text, it.value >= 300 ? 'good' : 'info');
+  note(s, r.makes!, text);
+  // Made on the patriarch's order: no more until they say so, and the first is shown to them.
+  if (once) {
+    s.craftMode = { ...s.craftMode, [recipe]: 'hold' };
+    if (s.seen?.includes(`made:${r.makes}`)) pushNews(s, it.icon, `${text} It waits in the Stores, as you ordered.`);
+    meet(s, `made:${r.makes}`);
+  }
 }
 
 function buyFromHall(s: GameState, d: Disciple, item: string, want: () => boolean, apply: () => void): boolean {
   const price = s.policies.hall[item];
   // The sect keeps its last tribulation pill for the sect's own tribulations.
-  const reserve = ['foundationPill', 'corePill', 'thunderWardPill'].includes(item) ? 1 : 0;
+  // Everyday pills are sold only down to half their target, or the stores would never show any.
+  const reserve = ['foundationPill', 'corePill', 'thunderWardPill'].includes(item) ? 1 : EVERYDAY_PILLS.includes(item) ? Math.floor((s.policies.pillTargets[item] ?? 0) / 2) : 0;
+  // Nothing new goes on sale until the patriarch has seen it.
+  if (s.reveals?.includes(`item:${item}`) || s.reveals?.includes(`made:${item}`)) return false;
   if (price === undefined || !want() || (s.items[item] ?? 0) <= reserve || !payOwn(s, d, price)) return false;
   takeItem(s, item);
+  if (ITEMS[item].kind === 'pill') note(s, item, `${d.name} buys a ${ITEMS[item].label} from the Hall and takes it.`);
   apply();
   return true;
 }
@@ -308,11 +336,7 @@ function decide(s: GameState, d: Disciple, offline: boolean): void {
     if (!next) {
       d.thought = 'My method can take me no further. I need a better one.';
       if (!d.ambition) d.ambition = { kind: 'method', target: 'azureCloud', progress: 0, goal: 1 };
-    } else if (!s.tribulation && s.day - d.askedDay >= 30 && !s.events.some((e) => e.kind === 'tribulation' && e.a === d.id)) {
-      d.askedDay = s.day;
-      d.thought = 'I am ready to face the heavenly tribulation.';
-      pushEvent(s, { kind: 'tribulation', a: d.id }, offline);
-    }
+    } else d.thought = "I stand at the peak. I await the patriarch's word to face the heavens.";
   }
 
   // Contribution Hall: pills, then a weapon.
@@ -327,22 +351,17 @@ function decide(s: GameState, d: Disciple, offline: boolean): void {
   }
   buyFromHall(s, d, 'marrowPill', () => d.constitution < 10, () => takePill(d, 'marrowPill'));
   buyFromHall(s, d, 'lotusPill', () => d.comprehension < 10, () => takePill(d, 'lotusPill'));
-  // A scroll of insight for their best technique.
-  const tech = techIds(d)[0];
-  if (tech) {
-    buyFromHall(s, d, 'insightScroll', () => techLevel(d, tech) < TECH_LEVEL.max, () => {
-      d.tech[tech] ??= { lvl: 1, uses: 0, left: 0 };
-      d.tech[tech].lvl++;
-      log(s, `${d.name} studies a Scroll of Insight: their ${techName(d, tech)} reaches level ${d.tech[tech].lvl}.`, 'good');
+  for (const scroll of ['insightScroll', 'practiceScroll']) {
+    buyFromHall(s, d, scroll, () => !!scrollFor(d, scroll) && s.day >= (d.readAgain ?? 0), () => {
+      d.readAgain = s.day + SCROLL_REST; // time to digest it, and others get a turn
+      const text = `${d.name} studies a ${ITEMS[scroll].label}: ${readScroll(d, scroll)}.`;
+      log(s, text, 'good');
+      note(s, scroll, text);
     });
   }
   for (const w of ['boneSaber', 'demonBlade', 'starSword', 'jadeSword', 'fangSword', 'ironSword']) {
     const better = (ITEMS[w].power ?? 0) > (d.weapon ? ITEMS[d.weapon].power ?? 0 : 0);
-    if (buyFromHall(s, d, w, () => better, () => (d.weapon = w))) {
-      log(s, `${d.name} trades contribution for a ${ITEMS[w].label}.`, 'good');
-      if (d.ambition?.kind === 'item' && d.ambition.target === w) fulfil(s, d);
-      break;
-    }
+    if (buyFromHall(s, d, w, () => better, () => arm(s, d, w, 'buys the % from the Hall'))) break;
   }
 
   // Their own manuals first, then the library.
@@ -356,6 +375,7 @@ function decide(s: GameState, d: Disciple, offline: boolean): void {
     if (pickIt && payOwn(s, d, s.policies.libraryFee)) {
       d.learning = { item: pickIt, days: LEARN_DAYS };
       d.thought = `Studying the ${ITEMS[pickIt].label}.`;
+      note(s, pickIt, `${d.name} takes the ${ITEMS[pickIt].label} from the library to study.`);
     }
   }
 
@@ -380,7 +400,8 @@ function decide(s: GameState, d: Disciple, offline: boolean): void {
   // Mood drifts toward calm; loyalty slowly follows mood.
   d.mood += (55 - d.mood) * 0.01;
   if (d.traits.includes('calm')) d.mood = Math.max(40, d.mood);
-  const target = d.traits.includes('loyal') ? Math.max(70, d.mood) : d.mood;
+  // What they remember of the patriarch pulls their loyalty for good.
+  const target = Math.max(0, Math.min(100, (d.traits.includes('loyal') ? Math.max(70, d.mood) : d.mood) + regard(d)));
   d.loyalty += (target - d.loyalty) * 0.01;
 }
 

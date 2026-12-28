@@ -1,5 +1,5 @@
 // Where things come from and how they are made: the answer to "how do I get this pill?".
-import { AUCTION_POOL, CRAFT_TIER, HUNT_GROUNDS, ITEMS, JOB_TEMPLATES, MARKET_POOL, SECRET_REALMS } from './data';
+import { ALLOTMENT, AUCTION_POOL, CRAFT_TIER, FOUNDATION_BREW_GAP, HUNT_GROUNDS, ITEMS, JOB_TEMPLATES, MARKET_POOL, SECRET_REALMS } from './data';
 import { canHunt } from './ranks';
 import type { GameState } from './types';
 
@@ -23,6 +23,12 @@ export function sourcesOf(s: GameState, id: string): Source[] {
     out.push({ text: known ? `Made by ${by}${tier ? ` with craft mastery ${tier}+` : ''}.` : `Made by ${by} once the sect has the ${r.label}.`, action: { kind: 'craft', recipe }, ready: known });
   }
   if (id === 'herb' || id === 'rareHerb') out.push({ text: id === 'herb' ? 'Grown by herb gardeners every day.' : 'Now and then found by herb gardeners (more with a bigger garden).', action: { kind: 'garden' }, ready: true });
+  if (id === 'foundationPill') {
+    const days = Math.max(0, (s.allotment ?? ALLOTMENT.first) - s.day);
+    out.push({ text: `The valley gives each sect one a year. Yours arrives in ${days} day${days === 1 ? '' : 's'}.`, ready: true });
+    const wait = FOUNDATION_BREW_GAP - (s.day - (s.foundationBrewed ?? -FOUNDATION_BREW_GAP));
+    if (wait > 0) out.push({ text: `The moonflowers for the next brewing ripen in ${wait} days.`, ready: false });
+  }
   if (id === 'demonCore') out.push({ text: 'Brought home by demon hunters, from any hunting ground.', action: { kind: 'hunt', ground: s.policies.huntGround ?? 'demonWoods' }, ready: true });
   for (const [g, h] of Object.entries(HUNT_GROUNDS)) {
     if (h.drop !== id) continue;

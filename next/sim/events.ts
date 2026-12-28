@@ -1,28 +1,37 @@
 // Moments that need the patriarch: each has options, and a cautious fallback taken if you
 // don't answer in time or are away.
-import { ALLIANCE, BOTTLENECK, SACK_GRACE, AUCTION_POOL, BOON, DROUGHT, GRUDGE, SACK_RATIO, EVENT_DAYS, RAID_FORCE, HOME_EVENT_CHANCE, HOSTILE, ITEMS, NEXT_REALM, REALMS, TRIBULATION } from './data';
+import { ALLIANCE, AUCTION_POOL, BOON, DROUGHT, GRUDGE, EVENT_DAYS, RAID_FORCE, HOME_EVENT_CHANCE, HOSTILE, ITEMS } from './data';
 import { chance, pick, rand, randInt } from './rng';
 import { capacity, defence, isAvailable, partyPower, power, qiFor } from './rules';
 import { receive } from './spoils';
 import { canAfford, pay, stonesValue } from './stones';
-import { addItem, injure, log, makeDisciple, newId, ruinBuilding, takeItem, throwThunder } from './state';
+import { addItem, injure, log, makeDisciple, newId, ruinBuilding, takeItem } from './state';
 import { readyFor } from './techniques';
-import { fallSect } from './fall';
-import { breakBottleneck, tryBreak } from './bottleneck';
+import { autoBattle, startBattle } from './battle';
+import { breakBottleneck } from './bottleneck';
+import { bond, bondOf, mourn, remember } from './memory';
+import { callFallback, callOptions, callText, callTitle, resolveCall } from './calls';
+import { claimFallback, claimOptions, claimText, claimTitle, claimantsFor, passOver, resolveClaim, resolveTheft } from './pillclaim';
 import type { GameState, PendingEvent } from './types';
 
 export interface EventOption {
   label: string;
+  /** What to expect from it. */
+  hint?: string;
   disabled?: string;
 }
 interface EventDef {
   title: (s: GameState, e: PendingEvent) => string;
   text: (s: GameState, e: PendingEvent) => string;
   options: (s: GameState, e: PendingEvent) => EventOption[];
-  fallback: number;
-  resolve: (s: GameState, e: PendingEvent, choice: number, offline?: boolean) => void;
+  fallback: number | ((s: GameState, e: PendingEvent) => number);
+  resolve: (s: GameState, e: PendingEvent, choice: number, offline?: boolean, live?: boolean) => void;
 }
 
+const fallbackOf = (s: GameState, e: PendingEvent) => {
+  const f = EVENTS[e.kind].fallback;
+  return typeof f === 'number' ? f : f(s, e);
+};
 const who = (s: GameState, id?: string) => s.disciples.find((d) => d.id === id);
 const rival = (s: GameState, id?: string) => s.rivals.find((r) => r.id === id);
 const demand = (s: GameState, e: PendingEvent) => Math.max(30, Math.round((rival(s, e.ref)?.strength ?? 0) * 0.15 + stonesValue(s) * 0.05));
@@ -35,6 +44,42 @@ const quakeCost = (s: GameState) => 40 + 20 * Object.values(s.buildings).reduce(
 const tribute = (s: GameState) => Math.max(60, Math.floor(stonesValue(s) * 0.15));
 
 export const EVENTS: Record<string, EventDef> = {
+  call: { title: callTitle, text: callText, options: callOptions, fallback: callFallback, resolve: resolveCall },
+  pillClaim: { title: claimTitle, text: claimText, options: claimOptions, fallback: claimFallback, resolve: resolveClaim },
+  theft: {
+    title: (s, e) => `${who(s, e.a)?.name ?? 'Someone'} is caught at ${who(s, e.b)?.name ?? 'another disciple'}'s chest`,
+    text: (s, e) => `The Foundation Pill was already in ${who(s, e.a)?.name ?? 'the thief'}'s sleeve. The whole sect waits to see what you do.`,
+    options: () => [
+      { label: 'Cast them out', hint: 'They are gone for good; their friends will blame you' },
+      { label: 'Ten lashes, and all their contribution', hint: 'Fair in most eyes; they resent it' },
+      { label: 'Forgive them', hint: 'You may win their loyalty for life, and lose some of the victim\'s' },
+    ],
+    fallback: 1,
+    resolve: resolveTheft,
+  },
+  apprentice: {
+    title: (s, e) => `${who(s, e.a)?.name ?? 'An elder'} wants to take a student`,
+    text: (s, e) => {
+      const m = who(s, e.a), d = who(s, e.b);
+      return m && d ? `${m.name} has been watching ${d.name} and asks to teach them as a personal student. ${d.name} would cultivate 20% faster while their master is at home. But if a master dies, a student may break, or be broken by it.` : 'The moment has passed.';
+    },
+    options: () => [{ label: 'Bless them', hint: 'A bond for life' }, { label: 'Not now', hint: 'Both are a little disappointed' }],
+    fallback: 0,
+    resolve(s, e, c) {
+      const m = who(s, e.a), d = who(s, e.b);
+      if (!m || !d || d.masterId) return;
+      if (c === 1) {
+        for (const x of [m, d]) x.mood = Math.max(0, x.mood - 6);
+        log(s, `You tell ${m.name} that ${d.name} is not ready for a master.`, 'info');
+        return;
+      }
+      d.masterId = m.id;
+      bond(s, m, d, 40);
+      remember(s, d, '🍵', `I served tea to ${m.name} and became their student.`, 5);
+      remember(s, m, '🍵', `I took ${d.name} as my student.`, 5);
+      log(s, `${d.name} kneels and serves tea. ${m.name} accepts them as a student.`, 'big');
+    },
+  },
   boon: {
     title: (s, e) => `${who(s, e.a)?.name ?? 'A disciple'} asks the patriarch for a boon`,
     text: (s, e) => {
@@ -60,16 +105,20 @@ export const EVENTS: Record<string, EventDef> = {
       if (c === 2) {
         d.mood = Math.max(0, d.mood - 8);
         d.thought = 'The patriarch turned me away.';
+        remember(s, d, '🚫', 'I asked the patriarch for a boon and was refused.', -5);
         log(s, `You refuse ${d.name}'s request. They keep their points, but they are hurt.`, 'info');
         return;
       }
       if (d.contribution < BOON.cost) return;
       d.contribution -= BOON.cost;
+      if (c === 1 || e.ref === 'guidance') remember(s, d, '🪷', 'The patriarch guided my cultivation in person.', 6);
       d.mood = Math.min(100, d.mood + 8);
       d.loyalty = Math.min(100, d.loyalty + 4);
       if (c === 0 && e.ref !== 'guidance' && takeItem(s, e.ref!)) {
+        remember(s, d, '🎁', `The patriarch granted me the ${ITEMS[e.ref!].label}.`, 6);
         receive(s, d, e.ref!);
         log(s, `You grant ${d.name} the ${ITEMS[e.ref!].label} for ${BOON.cost} contribution.`, 'good');
+        if (e.ref === 'foundationPill') passOver(s, d, claimantsFor(s).filter((x) => x !== d));
         return;
       }
       if (d.bottleneck) {
@@ -81,30 +130,6 @@ export const EVENTS: Record<string, EventDef> = {
       log(s, `You guide ${d.name}'s cultivation in person for ${BOON.cost} contribution. Their qi surges.`, 'good');
     },
   },
-  tribulation: {
-    title: (s, e) => `${who(s, e.a)?.name ?? 'A disciple'} asks to face their tribulation`,
-    text: (s, e) => {
-      const d = who(s, e.a);
-      if (!d) return 'They are gone.';
-      const next = NEXT_REALM[d.realm]!;
-      return `${d.name} stands at the peak of ${REALMS[d.realm].label}. To reach ${REALMS[next].label} they must survive ${TRIBULATION.waves[next]} waves of heavenly lightning. If you agree, you have ${TRIBULATION.prepDays} days to prepare the sect's support.`;
-    },
-    options: (s) => [
-      { label: 'Begin preparations', disabled: s.tribulation ? 'Another tribulation is under way' : undefined },
-      { label: 'Tell them to consolidate first' },
-    ],
-    fallback: 1,
-    resolve(s, e, c) {
-      const d = who(s, e.a);
-      if (!d) return;
-      if (c === 1) {
-        d.thought = 'Consolidating, as the patriarch asked.';
-        return;
-      }
-      s.tribulation = { discipleId: d.id, day: s.day + TRIBULATION.prepDays, usePill: false, protectorId: null, talismans: 0 };
-      log(s, `${d.name} enters seclusion. The tribulation will strike in ${TRIBULATION.prepDays} days.`, 'big');
-    },
-  },
   raid: {
     title: (s, e) => `${rival(s, e.ref)?.name ?? 'Raiders'} march on the sect`,
     text: (s, e) => {
@@ -112,11 +137,11 @@ export const EVENTS: Record<string, EventDef> = {
       return `About ${Math.round((r?.strength ?? 0) * RAID_FORCE)} strong. Your defence at home: ${Math.round(defence(s))}. They will turn back for ${tribute(s)} stones.`;
     },
     options: (s) => [
-      { label: 'Man the walls and fight' },
+      { label: 'Man the walls and fight', hint: 'You lead the defence, round by round' },
       { label: `Pay tribute (${tribute(s)})`, disabled: canAfford(s, tribute(s)) ? undefined : 'Not enough stones' },
     ],
     fallback: 0,
-    resolve(s, e, c, offline) {
+    resolve(s, e, c, offline, live) {
       const r = rival(s, e.ref);
       if (!r) return;
       if (c === 1) {
@@ -126,47 +151,8 @@ export const EVENTS: Record<string, EventDef> = {
         return;
       }
       const attack = r.strength * RAID_FORCE * (0.8 + rand(s) * 0.4);
-      for (const d of s.disciples.filter(isAvailable)) {
-        readyFor(s, d, 'raid');
-      }
-      const def = (defence(s) + throwThunder(s)) * (0.8 + rand(s) * 0.4);
-      if (def >= attack) {
-        s.renown += 12;
-        r.strength *= 0.95;
-        r.grudge = Math.min(100, (r.grudge ?? 0) + GRUDGE.raidRepelled);
-        log(s, `${r.name}'s raid breaks against your walls. +12 renown.`, 'good');
-        for (const d of s.disciples.filter(isAvailable)) tryBreak(s, d, BOTTLENECK.battle, 'in the heat of defending the sect');
-        return;
-      }
-      const lost = Math.floor(stonesValue(s) * 0.3);
-      pay(s, lost);
-      r.strength += lost / 20;
-      const herbs = Math.floor((s.items.herb ?? 0) * 0.4);
-      s.items.herb = (s.items.herb ?? 0) - herbs;
-      // They take a treasure from the vault if there is one.
-      const vault = Object.keys(s.items).filter((id) => (s.items[id] ?? 0) > 0 && ['treasure', 'artifact', 'method', 'skill'].includes(ITEMS[id]?.kind) && id !== 'basicBreath');
-      const taken = vault.length ? pick(s, vault) : null;
-      if (taken) takeItem(s, taken);
-      if (def < attack * SACK_RATIO && !offline && s.day > SACK_GRACE) {
-        fallSect(s, 'raid', r.id);
-        return;
-      }
-      const ruined = ruinBuilding(s);
-      const home = s.disciples.filter(isAvailable);
-      const hurt: string[] = [];
-      const dead: string[] = [];
-      for (const d of home) {
-        if (!chance(s, 0.3)) continue;
-        if (!offline && chance(s, 0.15)) {
-          s.disciples = s.disciples.filter((x) => x !== d);
-          dead.push(d.name);
-        } else {
-          injure(d, randInt(s, 8, 25));
-          hurt.push(d.name);
-        }
-      }
-      for (const o of s.disciples) o.mood = Math.max(0, o.mood - 8 - dead.length * 5);
-      log(s, `${r.name} breaks in and loots ${lost} stones and ${herbs} herbs${taken ? `, and carries off the ${ITEMS[taken].label}` : ''}.${ruined ? ` The ${ruined} is wrecked.` : ''}${hurt.length ? ` Wounded: ${hurt.join(', ')}.` : ''}${dead.length ? ` Killed: ${dead.join(', ')}.` : ''}`, 'bad');
+      if (live) startBattle(s, 'raid', attack, r.id);
+      else autoBattle(s, 'raid', attack, r.id, !!offline);
     },
   },
   alliance: {
@@ -234,6 +220,7 @@ export const EVENTS: Record<string, EventDef> = {
       if (c === 0 && pay(s, ransom(s, e))) {
         log(s, `You pay the ${r.name} and ${d.name} comes home, humbled.`, 'info');
         d.mood = Math.max(0, d.mood - 10);
+        remember(s, d, '⛓️', `The ${r.name} held me captive, and the patriarch paid for my life.`, 12);
         return;
       }
       if (offline) {
@@ -249,18 +236,25 @@ export const EVENTS: Record<string, EventDef> = {
           r.strength *= 0.95;
           r.grudge = Math.min(100, (r.grudge ?? 0) + GRUDGE.raidRepelled);
           d.loyalty = Math.min(100, d.loyalty + 20);
+          remember(s, d, '⛓️', `${team.members.map((m) => m.name).join(', ')} stormed a ${r.name} outpost to free me.`, 20);
+          for (const m of team.members) bond(s, m, d, 35);
           log(s, `${team.members.map((m) => m.name).join(', ')} storm the ${r.name} outpost and free ${d.name}! +15 renown.`, 'big');
         } else {
           for (const m of team.members) injure(m, randInt(s, 10, 25));
           if (!offline) {
             s.disciples = s.disciples.filter((x) => x !== d);
             log(s, `The rescue fails. ${d.name} is killed in the fighting and the rescuers limp home.`, 'bad');
+            mourn(s, d, `during our failed rescue`);
           } else log(s, `The rescue fails, but ${d.name} escapes in the confusion, badly hurt.`, 'bad');
         }
         return;
       }
       s.disciples = s.disciples.filter((x) => x !== d);
-      for (const o of s.disciples) o.mood = Math.max(0, o.mood - 10);
+      for (const o of s.disciples) {
+        o.mood = Math.max(0, o.mood - 10);
+        remember(s, o, '⛓️', `The patriarch abandoned ${d.name} to the ${r.name}.`, bondOf(o, d) >= 40 || o.masterId === d.id || d.masterId === o.id ? -25 : -7);
+      }
+      mourn(s, d, `in the hands of the ${r.name}`);
       log(s, `You leave ${d.name} to the ${r.name}. The disciples will remember this.`, 'bad');
     },
   },
@@ -443,6 +437,12 @@ export const EVENTS: Record<string, EventDef> = {
       if (c === 0) { shift(a, 10); shift(b, -15); }
       if (c === 1) { shift(b, 10); shift(a, -15); }
       if (c === 2) { shift(a, -5); shift(b, -5); }
+      const [won, lost] = c === 0 ? [a, b] : [b, a];
+      if (c !== 2) {
+        remember(s, won, '⚖️', `The patriarch took my side against ${lost.name}.`, 5);
+        remember(s, lost, '💢', `The patriarch took ${won.name}'s side against me.`, -7);
+      }
+      bond(s, a, b, c === 2 ? 5 : -20);
       log(s, 'The quarrel is settled, if not forgotten.', 'info');
     },
   },
@@ -491,7 +491,7 @@ export function eventView(s: GameState, e: PendingEvent) {
 export function pushEvent(s: GameState, e: Omit<PendingEvent, 'id' | 'day' | 'expires'>, offline: boolean, days = EVENT_DAYS): void {
   const ev: PendingEvent = { ...e, id: newId(s, 'v'), day: s.day, expires: s.day + days };
   if (offline) {
-    EVENTS[ev.kind].resolve(s, ev, EVENTS[ev.kind].fallback, true);
+    EVENTS[ev.kind].resolve(s, ev, fallbackOf(s, ev), true);
     return;
   }
   s.events.push(ev);
@@ -500,19 +500,21 @@ export function pushEvent(s: GameState, e: Omit<PendingEvent, 'id' | 'day' | 'ex
 export function chooseEventIn(s: GameState, id: string, choice: number): string | null {
   const e = s.events.find((x) => x.id === id);
   if (!e) return 'That moment has passed.';
+  if (s.battle) return 'The sect is under attack.';
   const opt = EVENTS[e.kind].options(s, e)[choice];
   if (!opt) return 'No such choice.';
   if (opt.disabled) return opt.disabled;
   s.events = s.events.filter((x) => x !== e);
-  EVENTS[e.kind].resolve(s, e, choice);
+  EVENTS[e.kind].resolve(s, e, choice, false, true);
   return null;
 }
 
-export function tickEvents(s: GameState, offline: boolean): void {
+export function tickEvents(s: GameState, offline: boolean, live = false): void {
   for (const e of [...s.events]) {
     if (s.day < e.expires) continue;
+    if (e.kind === 'raid' && s.battle) continue; // one battle at a time; they wait outside
     s.events = s.events.filter((x) => x !== e);
-    EVENTS[e.kind].resolve(s, e, EVENTS[e.kind].fallback, offline);
+    EVENTS[e.kind].resolve(s, e, fallbackOf(s, e), offline, live);
   }
   if (s.events.length >= 3 || !chance(s, HOME_EVENT_CHANCE)) return;
   const home = s.disciples.filter(isAvailable);
@@ -523,7 +525,8 @@ export function tickEvents(s: GameState, offline: boolean): void {
   if (home.length >= 2) {
     opts.push(() => {
       const a = pick(s, home);
-      const b = pick(s, home.filter((d) => d !== a));
+      // Quarrels start between those who already dislike each other.
+      const b = home.filter((d) => d !== a).sort((x, y) => bondOf(a, x) - bondOf(a, y))[0];
       pushEvent(s, { kind: 'quarrel', a: a.id, b: b.id }, offline);
     });
   }

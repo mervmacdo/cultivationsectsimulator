@@ -1,15 +1,21 @@
 // The patriarch's decisions. Each returns a new state or a reason it can't happen.
-import { EXPLORE_PARTY, EXPLORE_SITES, ELDER_SEATS, HALL_ELDER, HEIR, BUILDINGS, ERRAND_DAYS, HUNT_GROUNDS, ITEMS, NEXT_REALM, POSTS, RECRUIT_COST, SECRET_REALMS, SELL_RATE, TRIBULATION, TRIBULATION_PILL } from './data';
-import { strike } from './tribulation';
+import { ALLIANCE, GIFT, EXPLORE_PARTY, EXPLORE_SITES, ELDER_SEATS, HALL_ELDER, HEIR, BUILDINGS, ERRAND_DAYS, HUNT_GROUNDS, ITEMS, LEARN_DAYS, NEXT_REALM, POSTS, RECRUIT_COST, SECRET_REALMS, SELL_RATE, TRIBULATION, TRIBULATION_PILL } from './data';
+import { battleAid, battleRound, escapeWith, finishBattle } from './battle';
+import { crafterPost, dropCraft } from './craft';
+import { allianceNeeds, giftWait } from './diplomacy';
+import { breakthroughNeeds, startTribulation, strike } from './tribulation';
 import { chooseEventIn } from './events';
 import { canBuild, canHunt, rankGoals, trialFor, trialOdds, TRIAL } from './ranks';
 import { mainHallSeats } from './rules';
 import { buildCost, buildDays, capacity, isAvailable, realmIndex } from './rules';
 import { gain, pay } from './stones';
-import { log, newId, takeItem } from './state';
+import { log, newId, note, takeItem } from './state';
+import { farewell } from './memory';
+import { callDays } from './calls';
 import { makeSignature, signatureOptions } from './persona';
-import { cast, isActive, techCost, techDays, techIds, techName } from './techniques';
-import type { BuildingId, GameState, Policies, PostId, SignatureKind, Tribulation } from './types';
+import { arm, desire } from './spoils';
+import { cast, isActive, readScroll, scrollFor, techCost, techDays, techIds, techName } from './techniques';
+import type { BattleAid, BattleTactic, BuildingId, Disciple, GameState, PartyOrder, Policies, PostId, SignatureKind, Tribulation } from './types';
 
 export type ActionResult = { ok: true; state: GameState } | { ok: false; error: string };
 
@@ -41,6 +47,7 @@ export function dismiss(state: GameState, id: string): ActionResult {
     s.disciples = s.disciples.filter((x) => x !== d);
     for (const o of s.disciples) o.mood = Math.max(0, o.mood - 3);
     log(s, `${d.name} is sent down the mountain.`, 'info');
+    farewell(s, d, 'was sent away by the patriarch', 8);
   });
 }
 
@@ -51,7 +58,7 @@ export function setPost(state: GameState, id: string, post: PostId): ActionResul
     const info = POSTS[post];
     if (info.minRealm && realmIndex(d.realm) < realmIndex(info.minRealm)) return `${info.label} needs Foundation Establishment or higher.`;
     if (d.post !== post) {
-      d.craft = 0;
+      dropCraft(s, d);
       d.postDay = s.day;
       d.made = {};
       d.fx = [`→ ${info.icon} ${info.label}`];
@@ -76,6 +83,74 @@ export function build(state: GameState, b: BuildingId): ActionResult {
   });
 }
 
+/** Would this artifact, manual or scroll do anything for them right now? */
+export function canUse(d: Disciple, item: string): boolean {
+  if (d.partyId) return false;
+  return ITEMS[item]?.kind === 'talisman' ? !!scrollFor(d, item) : ['artifact', 'skill', 'method'].includes(ITEMS[item]?.kind) && !(d.learning && ITEMS[item].kind !== 'artifact') && desire(d, item) > 0;
+}
+
+/** The patriarch hands an item from the stores to a disciple, who uses it at once. Free, and they are honoured. */
+export function giveItem(state: GameState, id: string, item: string): ActionResult {
+  return act(state, (s) => {
+    const d = find(s, id);
+    if (!d) return 'No such disciple.';
+    if ((s.items[item] ?? 0) < 1) return `There is no ${ITEMS[item].label} in the stores.`;
+    if (!canUse(d, item)) return `${d.name} has no use for the ${ITEMS[item].label} now.`;
+    const kind = ITEMS[item].kind;
+    if (kind === 'skill' || kind === 'method') {
+      d.learning = { item, days: LEARN_DAYS }; // the book stays in the library
+      const text = `${d.name} begins to study the ${ITEMS[item].label} on your word.`;
+      log(s, text, 'good');
+      note(s, item, text);
+    } else {
+      takeItem(s, item);
+      if (kind === 'artifact') arm(s, d, item, 'receives the % from your hand');
+      else {
+        const text = `${d.name} studies the ${ITEMS[item].label} you gave them: ${readScroll(d, item)}.`;
+        log(s, text, 'good');
+        note(s, item, text);
+      }
+    }
+    d.mood = Math.min(100, d.mood + 3);
+  });
+}
+
+/** The patriarch has looked at the newest thing. */
+export function seenIt(state: GameState): ActionResult {
+  return act(state, (s) => {
+    s.reveals = (s.reveals ?? []).slice(1);
+  });
+}
+
+/** Make one of these, ahead of everything else. Optionally puts someone on the order that makes it. */
+export function orderOne(state: GameState, recipe: string, who?: string): ActionResult {
+  const r = act(state, (s) => {
+    if ((s.items[recipe] ?? 0) < 1) return `The sect does not have the ${ITEMS[recipe].label}.`;
+    s.craftMode = { ...s.craftMode, [recipe]: 'once' };
+    log(s, `You order one ${ITEMS[ITEMS[recipe].makes!].label} to be made.`, 'info');
+  });
+  return r.ok && who ? setPost(r.state, who, crafterPost(recipe)) : r;
+}
+
+/** No more of these unless ordered. */
+export function holdCraft(state: GameState, recipe: string): ActionResult {
+  return act(state, (s) => {
+    s.craftMode = { ...s.craftMode, [recipe]: 'hold' };
+  });
+}
+
+/** From now on keep this many in stock without being asked. Only once the sect has made its first. */
+export function automate(state: GameState, recipe: string, target: number): ActionResult {
+  return act(state, (s) => {
+    const makes = ITEMS[recipe].makes!;
+    if (s.craftMode?.[recipe] && !s.seen?.includes(`made:${makes}`)) return `Have the first ${ITEMS[makes].label} made before making it automatic.`;
+    const { [recipe]: _, ...rest } = s.craftMode ?? {};
+    s.craftMode = rest;
+    const key = ITEMS[recipe].kind === 'recipe' ? 'pillTargets' : 'forgeTargets';
+    s.policies[key] = { ...s.policies[key], [makes]: Math.max(1, target) };
+  });
+}
+
 export function setPolicies(state: GameState, patch: Partial<Policies>): ActionResult {
   return act(state, (s) => {
     s.policies = { ...s.policies, ...patch };
@@ -94,7 +169,7 @@ function checkParty(s: GameState, ids: string[], max: number): string | null {
   return null;
 }
 
-export function sendToRealm(state: GameState, entryId: string, ids: string[]): ActionResult {
+export function sendToRealm(state: GameState, entryId: string, ids: string[], order: PartyOrder = 'together'): ActionResult {
   return act(state, (s) => {
     const c = s.calendar.find((x) => x.id === entryId && x.kind === 'realm');
     if (!c) return 'That realm is not open.';
@@ -107,14 +182,14 @@ export function sendToRealm(state: GameState, entryId: string, ids: string[]): A
     const tooStrong = ids.map((id) => find(s, id)!).find((d) => realmIndex(d.realm) > realmIndex(r.maxRealm));
     if (tooStrong) return `${tooStrong.name} is too strong: the barrier only admits ${r.maxRealm === 'qi' ? 'Qi Condensation' : 'Foundation'} cultivators and below.`;
     const days = c.opens - s.day + r.days;
-    const p = { id: newId(s, 'p'), target: c.ref, kind: 'realm' as const, memberIds: ids, daysLeft: days, totalDays: days };
+    const p = { id: newId(s, 'p'), target: c.ref, kind: 'realm' as const, memberIds: ids, daysLeft: days, totalDays: days, order, calls: callDays(r.days) };
     s.parties.push(p);
     for (const id of ids) find(s, id)!.partyId = p.id;
     log(s, `${ids.map((id) => find(s, id)!.name).join(', ')} set out for the ${r.label}.`, 'info');
   });
 }
 
-export function sendToJob(state: GameState, jobId: string, ids: string[]): ActionResult {
+export function sendToJob(state: GameState, jobId: string, ids: string[], order: PartyOrder = 'together'): ActionResult {
   return act(state, (s) => {
     const j = s.jobs.find((x) => x.id === jobId);
     if (!j) return 'That job is gone.';
@@ -123,7 +198,7 @@ export function sendToJob(state: GameState, jobId: string, ids: string[]): Actio
     s.jobs = s.jobs.filter((x) => x !== j);
     const p = {
       id: newId(s, 'p'), target: j.id, kind: 'job' as const, memberIds: ids, daysLeft: j.days, totalDays: j.days,
-      title: j.title, danger: j.danger, reward: j.reward.low, extra: j.extra,
+      title: j.title, danger: j.danger, reward: j.reward.low, extra: j.extra, order, calls: callDays(j.days),
     };
     s.parties.push(p);
     for (const id of ids) find(s, id)!.partyId = p.id;
@@ -218,6 +293,50 @@ export function castTechnique(state: GameState, id: string, tech: string): Actio
 
 export type TribulationAid = 'heal' | 'talisman' | 'stones' | 'patriarch';
 
+/** Open the preparations for a breakthrough. Nothing strikes until beginBreakthrough. */
+export function prepareBreakthrough(state: GameState, id: string): ActionResult {
+  return act(state, (s) => {
+    const d = find(s, id);
+    if (!d) return 'No such disciple.';
+    if (s.tribulation?.live) return 'The lightning is already falling.';
+    const other = s.tribulation && s.tribulation.discipleId !== id ? find(s, s.tribulation.discipleId) : undefined;
+    if (other) return `You are already preparing ${other.name}. Begin or put off theirs first.`;
+    const missing = notReady(s, id);
+    if (missing) return missing;
+    s.tribulation = { discipleId: id, usePill: false, protectorId: null, talismans: 0 };
+  });
+}
+
+/** Put it off. The disciple stays at their peak, ready for whenever you decide. */
+export function cancelBreakthrough(state: GameState): ActionResult {
+  return act(state, (s) => {
+    if (!s.tribulation) return 'No breakthrough is being prepared.';
+    if (s.tribulation.live) return 'The lightning is already falling.';
+    s.tribulation = null;
+  });
+}
+
+/** The patriarch gives the word and the tribulation begins at once. */
+export function beginBreakthrough(state: GameState): ActionResult {
+  return act(state, (s) => {
+    if (!s.tribulation) return 'No breakthrough is being prepared.';
+    if (s.tribulation.live) return 'The lightning is already falling.';
+    const missing = notReady(s, s.tribulation.discipleId);
+    if (missing) return missing;
+    if (s.battle) return 'The sect is under attack.';
+    startTribulation(s);
+  });
+}
+
+function notReady(s: GameState, id: string): string | null {
+  const d = find(s, id);
+  if (!d) return 'No such disciple.';
+  const needs = breakthroughNeeds(d);
+  if (!needs.length) return `${d.name} is already at the highest realm.`;
+  const missing = needs.filter((n) => !n.done);
+  return missing.length ? `${d.name} is not ready. Still needed: ${missing.map((n) => n.text.toLowerCase()).join(', ')}.` : null;
+}
+
 /** The next lightning strike of a live tribulation. */
 export function tribulationStrike(state: GameState): ActionResult {
   return act(state, (s) => (strike(s) ? undefined : 'No tribulation is under way.'));
@@ -265,6 +384,68 @@ export function closeTribulation(state: GameState): ActionResult {
   return act(state, (s) => {
     if (!s.tribulation?.live?.done) return 'The tribulation is not over yet.';
     s.tribulation = null;
+  });
+}
+
+/** Fight one round of the battle at the walls. */
+export function fightRound(state: GameState, tactic: BattleTactic, duelist?: string): ActionResult {
+  return act(state, (s) => battleRound(s, tactic, duelist));
+}
+
+/** Throw something the sect has into the battle between rounds. */
+export function aidBattle(state: GameState, aid: BattleAid, ref?: string): ActionResult {
+  return act(state, (s) => battleAid(s, aid, ref));
+}
+
+/** Leave the rest of the battle to the elders. */
+export function eldersCommand(state: GameState): ActionResult {
+  return act(state, (s) => {
+    if (!s.battle || s.battle.done) return 'There is no battle to fight.';
+    finishBattle(s);
+  });
+}
+
+/** The sect is lost: these disciples escape to rebuild it. */
+export function escapeSect(state: GameState, ids: string[]): ActionResult {
+  return act(state, (s) => escapeWith(s, ids));
+}
+
+/** Leave the battle scene once it is over. */
+export function closeBattle(state: GameState): ActionResult {
+  return act(state, (s) => {
+    if (!s.battle?.done) return 'The battle is not over yet.';
+    if (s.battle.done === 'fallen') return 'Choose who escapes first.';
+    s.battle = undefined;
+  });
+}
+
+/** A gift to a neighbouring sect: warmer relations, fewer old grudges. */
+export function sendGift(state: GameState, id: string): ActionResult {
+  return act(state, (s) => {
+    const r = s.rivals.find((x) => x.id === id);
+    if (!r) return 'No such sect.';
+    const wait = giftWait(s, r);
+    if (wait) return `Another gift so soon would look like begging. Wait ${wait} more days.`;
+    if (!pay(s, GIFT.cost)) return `A worthy gift costs ${GIFT.cost} stones.`;
+    r.giftDay = s.day;
+    r.relation = Math.min(100, r.relation + GIFT.relation);
+    r.grudge = Math.max(0, (r.grudge ?? 0) - GIFT.grudge);
+    log(s, `Your gifts reach ${r.patriarch ?? r.name}. Relations with the ${r.name} rise to ${Math.round(r.relation)}.`, 'good');
+  });
+}
+
+/** Propose an alliance. They accept when everything they ask for is met. */
+export function proposeAlliance(state: GameState, id: string): ActionResult {
+  return act(state, (s) => {
+    const r = s.rivals.find((x) => x.id === id);
+    if (!r) return 'No such sect.';
+    if (r.ally) return `The ${r.name} is already your ally.`;
+    const missing = allianceNeeds(s, r).filter((n) => !n.done);
+    if (missing.length) return `${r.patriarch ?? r.name} would refuse. Still needed: ${missing.map((n) => n.text).join('; ')}.`;
+    pay(s, ALLIANCE.cost);
+    r.ally = true;
+    s.events = s.events.filter((e) => !(e.kind === 'alliance' && e.ref === id));
+    log(s, `${r.patriarch ?? r.name} drinks the oath wine. The ${r.name} is now your ally and will come when the sect is attacked.`, 'big');
   });
 }
 
@@ -352,14 +533,14 @@ export function chooseHeir(state: GameState, id: string): ActionResult {
 }
 
 /** Send a chosen party to explore a place. They come back with treasure, or hurt, or not at all. */
-export function sendExplore(state: GameState, site: string, ids: string[]): ActionResult {
+export function sendExplore(state: GameState, site: string, ids: string[], order: PartyOrder = 'together'): ActionResult {
   return act(state, (s) => {
     const x = EXPLORE_SITES[site];
     if (!x) return 'No such place.';
     if (s.renown < x.renown) return `The way to the ${x.label} is only known to sects with ${x.renown} renown.`;
     const err = checkParty(s, ids, EXPLORE_PARTY);
     if (err) return err;
-    const p = { id: newId(s, 'p'), target: site, kind: 'explore' as const, memberIds: ids, daysLeft: x.days, totalDays: x.days, title: x.label };
+    const p = { id: newId(s, 'p'), target: site, kind: 'explore' as const, memberIds: ids, daysLeft: x.days, totalDays: x.days, title: x.label, order, calls: callDays(x.days) };
     s.parties.push(p);
     for (const id of ids) find(s, id)!.partyId = p.id;
     log(s, `${ids.map((id) => find(s, id)!.name).join(', ')} set out to explore the ${x.label}. Back in about ${x.days} days.`, 'info');

@@ -45,7 +45,7 @@ export type BuildingId =
   | 'wall';
 export type Grade = 'low' | 'mid' | 'high';
 export type ItemKind = 'pill' | 'artifact' | 'method' | 'skill' | 'recipe' | 'plan' | 'material' | 'treasure' | 'talisman' | 'pattern';
-export type Activity = 'cultivating' | 'working' | 'resting' | 'away' | 'tribulation' | 'idle';
+export type Activity = 'cultivating' | 'working' | 'resting' | 'away' | 'idle';
 
 export interface Stones {
   low: number;
@@ -86,6 +86,8 @@ export interface Disciple {
   method: string; // cultivation method item id
   skills: string[]; // up to 3 skill item ids
   weapon: string | null; // artifact item id
+  /** Day they may next buy a scroll. */
+  readAgain?: number;
   learning: { item: string; days: number } | null;
   purse: number; // own low-grade stones
   contribution: number;
@@ -108,10 +110,12 @@ export interface Disciple {
   /** The last layer checked for a bottleneck, so each layer is checked once. */
   btChecked?: string;
   craft: number; // post progress
+  /** The recipe, plan or pattern they are working on. */
+  making?: string;
+  /** Fair turns between everything they are asked to make (see craft.ts). */
+  turns?: { now: number; next: Record<string, number> };
   ambition: Ambition | null;
   partyId: string | null;
-  /** Day they last asked for a breakthrough. */
-  askedDay: number;
   /** What they achieved today, shown floating over them in the sect view. */
   fx?: string[];
   /** They fought a demon today (hunters). */
@@ -124,12 +128,29 @@ export interface Disciple {
   bag: string[];
   /** Their share of finds owed to them, in treasures; at 1 or more they pick the next one. */
   share: number;
+  /** What they will not forget, oldest first. */
+  memories?: Memory[];
+  /** Feelings for others, by id: -100 to 100. */
+  bonds?: Record<string, number>;
+  masterId?: string;
+  /** Days of fierce training left (after a loss or an oath). */
+  driveDays?: number;
+}
+/** Something a disciple will not forget. */
+export interface Memory {
+  day: number;
+  icon: string;
+  text: string;
+  /** How much more or less they think of the patriarch because of it. */
+  regard: number;
 }
 export interface TechState {
   lvl: number;
   uses: number;
   left: number;
 }
+
+export type PartyOrder = 'safe' | 'together' | 'treasure';
 
 export interface Party {
   id: string;
@@ -146,6 +167,31 @@ export interface Party {
   danger?: number;
   reward?: number;
   extra?: { item: string; qty: number };
+  /** What to do when they can't ask. Parties from older saves have none. */
+  order?: PartyOrder;
+  /** Days left on which they will call home. */
+  calls?: number[];
+  /** Scenes they already had. */
+  scenes?: string[];
+  /** What happened on the way, line by line. */
+  story?: string[];
+  /** What their choices did to the danger, and what they picked up. */
+  dangerMult?: number;
+  finds?: string[];
+  turnedBack?: boolean;
+  /** They took this job themselves: they decide without asking. */
+  quiet?: boolean;
+}
+
+/** The story of a finished expedition. */
+export interface Tale {
+  id: string;
+  day: number;
+  title: string;
+  outcome: string;
+  good: boolean;
+  members: string[];
+  lines: string[];
 }
 
 export interface Job {
@@ -174,6 +220,8 @@ export interface Rival {
   grudge?: number;
   /** Sworn allies send help when you are attacked, and call on you in turn. */
   ally?: boolean;
+  /** Day of your last gift to them. */
+  giftDay?: number;
 }
 
 export interface CalendarEntry {
@@ -196,7 +244,6 @@ export interface AuctionLot {
 
 export interface Tribulation {
   discipleId: string;
-  day: number; // day it strikes
   usePill: boolean;
   protectorId: string | null;
   talismans: number;
@@ -217,6 +264,36 @@ export interface TribulationLive {
   done: 'ascended' | 'fallen' | 'died' | null;
 }
 
+/** What the enemy is about to do. */
+export type BattleMove = 'rush' | 'spread' | 'champion';
+export type BattleTactic = 'hold' | 'charge' | 'duel';
+export type BattleAid = 'thunder' | 'talisman' | 'formation' | 'heal' | 'ally' | 'allHands' | 'patriarch';
+
+export interface Battle {
+  kind: 'raid' | 'tide';
+  /** The attacking sect, in a raid. */
+  rival?: string;
+  round: number;
+  foes: number; // their strength left
+  foesMax: number;
+  line: number; // the strength of your defence left
+  lineMax: number;
+  /** Strength of their champion. */
+  champion: number;
+  next: BattleMove;
+  /** Share of their next assault stopped. */
+  ward: number;
+  used: BattleAid[];
+  thunder: number;
+  heals: number;
+  /** Allies who have joined the line. */
+  allies: string[];
+  report: string[];
+  last: { tactic: BattleTactic; move: BattleMove; hit: number; hurt: number; duel?: 'won' | 'lost' } | null;
+  /** 'fallen': the sect is lost and waits for you to choose who escapes. */
+  done: 'won' | 'lost' | 'fallen' | null;
+}
+
 export interface PendingEvent {
   id: string;
   kind: string;
@@ -225,6 +302,11 @@ export interface PendingEvent {
   a?: string;
   b?: string;
   ref?: string;
+  /** Pill claimants. */
+  ids?: string[];
+  /** Calls home: which scene, and the rival sect in it. */
+  scene?: string;
+  rival?: string;
 }
 
 export type LogTone = 'good' | 'bad' | 'info' | 'big';
@@ -270,6 +352,8 @@ export interface GameState {
   market: { item: string; price: number }[];
   rivals: Rival[];
   tribulation: Tribulation | null;
+  /** An attack on the sect being fought right now. The clock waits for it. */
+  battle?: Battle;
   events: PendingEvent[];
   policies: Policies;
   /** Secret realms already done once (one-off realms don't come back). */
@@ -294,11 +378,28 @@ export interface GameState {
   /** After a failed trial, the next may start on this day. */
   trialAfter?: number;
   /** Results worth a pop-up: a building finished, a party home. Newest last, kept short. */
+  /** What was made and who got it, newest last, kept short: the Stores show it. */
+  ledger?: { day: number; item: string; text: string }[];
+  /** Everything met so far, and what still waits to be shown (keys: see newthings.ts). */
+  seen?: string[];
+  reveals?: string[];
+  /** New recipes wait for the patriarch: 'hold' makes none, 'once' makes one. Not listed = made automatically up to its target. */
+  craftMode?: Record<string, 'hold' | 'once'>;
   news?: { id: string; day: number; icon: string; text: string }[];
   /** After a fall, raiders leave the ruins alone until this day. */
   truceUntil?: number;
   /** Times the sect has fallen and been rebuilt. */
   falls?: number;
+  /** Stories of past expeditions, newest last. */
+  tales?: Tale[];
+  /** Day the valley's next yearly Foundation Pill arrives. */
+  allotment?: number;
+  /** Day the last Foundation Pill was brewed. */
+  foundationBrewed?: number;
+  /** Nobody asks for the Foundation Pill before this day. */
+  pillAskAfter?: number;
+  /** A jealous disciple planning to steal the pill. */
+  theft?: { thief: string; victim: string; day: number };
   /** Day a qi drought ends. */
   drought?: number;
 }

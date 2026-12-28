@@ -3,7 +3,7 @@
 import { EVENT_DAYS, FALL, ITEMS, TRUCE_DAYS } from './data';
 import { pick } from './rng';
 import { log, makeDisciple, newId } from './state';
-import type { GameState } from './types';
+import type { Disciple, GameState } from './types';
 
 export type FallCause = 'raid' | 'tide' | 'bankrupt' | 'empty';
 
@@ -15,7 +15,7 @@ const CAUSE_TEXT: Record<FallCause, string> = {
 };
 
 /** Mutates s. Everything is cut down, but the sect, its knowledge and its survivors remain. */
-export function fallSect(s: GameState, cause: FallCause, by?: string): void {
+export function fallSect(s: GameState, cause: FallCause, by?: string, battle?: { escaped: Disciple[]; lost: Disciple[] }): void {
   s.falls = (s.falls ?? 0) + 1;
   // A fallen sect loses a rank and any trial under way.
   s.sectRank = Math.max(0, (s.sectRank ?? 0) - 1);
@@ -41,13 +41,13 @@ export function fallSect(s: GameState, cause: FallCause, by?: string): void {
   s.debt = 0;
   s.truceUntil = s.day + TRUCE_DAYS;
   s.tribulation = null;
-  s.events = s.events.filter((e) => e.kind !== 'raid' && e.kind !== 'tribulation');
+  s.events = s.events.filter((e) => e.kind !== 'raid');
   for (const r of s.rivals) {
     if (r.id === by) r.strength *= 1.15;
     r.relation = r.nature ?? r.relation;
   }
-  // The faithless scatter; the rest stay to rebuild.
-  const left = s.disciples.filter((d) => !d.partyId && d.loyalty < FALL.leaveBelow);
+  // After a lost battle those who escaped rebuild. Otherwise the faithless scatter and the rest stay.
+  const left = battle ? [] : s.disciples.filter((d) => !d.partyId && d.loyalty < FALL.leaveBelow);
   s.disciples = s.disciples.filter((d) => !left.includes(d));
   for (const d of s.disciples) {
     d.mood = Math.max(0, d.mood - 20);
@@ -62,7 +62,8 @@ export function fallSect(s: GameState, cause: FallCause, by?: string): void {
     `${CAUSE_TEXT[cause]}.`,
     `Buildings are cut down to half, stores are plundered, renown halves${lostTreasure ? `, and the ${ITEMS[lostTreasure].label} is lost` : ''}.`,
     left.length ? `${left.map((d) => d.name).join(', ')} abandon the sect.` : '',
-    s.disciples.length - fresh > 0 ? `${s.disciples.length - fresh} disciples stay to rebuild.` : `${fresh} young cultivators answer your call to rebuild.`,
+    battle?.lost.length ? `${battle.lost.map((d) => d.name).join(', ')} fell holding the gate.` : '',
+    battle?.escaped.length ? `${battle.escaped.map((d) => d.name).join(', ')} escaped with you to rebuild.` : s.disciples.length - fresh > 0 ? `${s.disciples.length - fresh} disciples stay to rebuild.` : `${fresh} young cultivators answer your call to rebuild.`,
     'Your methods, recipes and plans survive with you.',
   ].filter(Boolean);
   log(s, `THE SECT HAS FALLEN. ${parts.join(' ')}`, 'big');

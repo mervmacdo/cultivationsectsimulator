@@ -1,9 +1,11 @@
 // New games, new disciples, and small helpers every module shares.
 import {
-  BACKGROUNDS, BUILDINGS, GIVEN, THUNDER, LOG_LIMIT, NEW_FORGE_TARGETS, NEW_HALL, NEW_PILL_TARGETS, SPIRIT, RIVALS, ROOT_WEIGHTS, SAVE_VERSION, STARTING_ITEMS, SURNAMES, TALENTS, TRAITS,
+  BACKGROUNDS, BUILDINGS, GIVEN, ITEMS, LOG_LIMIT, NEW_FORGE_TARGETS, NEW_HALL, NEW_PILL_TARGETS, SPIRIT, RIVALS, ROOT_WEIGHTS, SAVE_VERSION, STARTING_ITEMS, SURNAMES, TALENTS, TRAITS,
 } from './data';
 import { chance, pick, randInt, weighted } from './rng';
 import { rollPersona } from './persona';
+import { seedBonds } from './memory';
+import { knowAll } from './newthings';
 import type { BuildingId, Disciple, GameState, LogTone, Talent, Trait } from './types';
 
 export function log(s: GameState, text: string, tone: LogTone = 'info'): void {
@@ -68,7 +70,6 @@ export function makeDisciple(s: GameState): Disciple {
     craft: 0,
     ambition: null,
     partyId: null,
-    askedDay: -999,
     spirit: Math.round(SPIRIT.max.qi * (1 + SPIRIT.perLayer * (layer - 1))),
     tech: {},
     bag: [],
@@ -114,6 +115,8 @@ export function newGame(seed = Date.now() >>> 0): GameState {
   s.disciples[0].post = 'gardener';
   s.disciples[1].post = 'hunter';
   for (let i = 0; i < 3; i++) s.candidates.push(makeDisciple(s));
+  seedBonds(s);
+  knowAll(s);
   log(s, `${s.sectName} is founded in a quiet mountain valley. Four disciples kneel before you.`, 'big');
   return s;
 }
@@ -132,19 +135,33 @@ export function ruinBuilding(s: GameState): string | null {
   return `${BUILDINGS[b].label} (now level ${s.buildings[b]})`;
 }
 
-/** Thunder talismans hurled from the walls in a battle at the sect: used up, returns the extra defence. */
-export function throwThunder(s: GameState): number {
-  const n = Math.min(THUNDER.max, s.items.thunderTalisman ?? 0);
-  if (n) takeItem(s, 'thunderTalisman', n);
-  return n * THUNDER.defence;
-}
-
 /** A result worth a pop-up wherever the player is looking. */
 export function pushNews(s: GameState, icon: string, text: string): void {
   s.news = [...(s.news ?? []), { id: newId(s, 'n'), day: s.day, icon, text }].slice(-10);
 }
 
+/** Remembers that an item was made, bought, given or used, so the player can see where things go. */
+export function note(s: GameState, item: string, text: string): void {
+  // Pills and talismans come and go daily: they get their own share so a sword is not pushed out by them.
+  const all = [...(s.ledger ?? []), { day: s.day, item, text }];
+  const same = all.filter((l) => everyday(l.item) === everyday(item));
+  s.ledger = same.length > 12 ? all.filter((l) => l !== same[0]) : all;
+}
+
+/** Things used up daily, as against swords, books and scrolls. */
+export const everyday = (item: string) => ['pill', 'material'].includes(ITEMS[item].kind);
+
+/** Mutates s. The first meeting with something waits to be shown; a new recipe is not used until the patriarch says so. */
+export function meet(s: GameState, key: string): void {
+  if (s.seen?.includes(key)) return;
+  s.seen = [...(s.seen ?? []), key];
+  s.reveals = [...(s.reveals ?? []), key];
+  const id = key.replace('item:', '');
+  if (ITEMS[id]?.makes) s.craftMode = { ...s.craftMode, [id]: 'hold' };
+}
+
 export function addItem(s: GameState, id: string, qty = 1): void {
+  if (qty > 0) meet(s, `item:${id}`);
   s.items[id] = (s.items[id] ?? 0) + qty;
 }
 

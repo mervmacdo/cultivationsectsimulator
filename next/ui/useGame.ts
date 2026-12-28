@@ -72,7 +72,7 @@ export function useGame(initial: Boot) {
       const now = Date.now();
       const delta = now - lastTickRef.current;
       lastTickRef.current = now;
-      if (speedRef.current === 0 || stateRef.current.tribulation?.live) return;
+      if (speedRef.current === 0 || stateRef.current.tribulation?.live || stateRef.current.battle || stateRef.current.reveals?.length) return;
       if (delta > AWAY_GAP_MS) {
         const { state: next, report: r } = applyOffline(stateRef.current, delta);
         stateRef.current = next;
@@ -110,7 +110,7 @@ export function useGame(initial: Boot) {
   useEffect(save, [speed, save]);
 
   /** Apply a player action. Shows the error instead if it fails. */
-  const run = useCallback((fn: (s: GameState) => ActionResult): boolean => {
+  const run = useCallback((fn: (s: GameState) => ActionResult, quiet = false): boolean => {
     const before = stateRef.current;
     const r = fn(before);
     if (!r.ok) {
@@ -118,7 +118,7 @@ export function useGame(initial: Boot) {
       setResult({ id: ++resultId.current, ok: false, title: "Can't do that", lines: [r.error] });
       return false;
     }
-    setResult({ id: ++resultId.current, ok: true, ...describe(before, r.state) });
+    if (!quiet) setResult({ id: ++resultId.current, ok: true, ...describe(before, r.state) });
     stateRef.current = r.state;
     setState(r.state);
     return true;

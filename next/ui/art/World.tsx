@@ -2,6 +2,7 @@
 // to their post, work you can see, a walk home, evening cultivation. Hunters go out to the
 // Demon Woods and fight; what they gain floats up over their heads.
 import type { BuildingId, Disciple, GameState } from '../../sim';
+import { BLADE, WOODEN } from './weapon';
 import { robeColor } from './robe';
 import { BUILDINGS, SECRET_REALMS, SECT_RANKS, TALENTS, stonesValue } from '../../sim';
 
@@ -110,7 +111,7 @@ export function place(s: GameState, L: Layout, f: number): Placed[] {
       if (f < 0.98) out.push({ d, p, pose: 'walk', fight: false, showFx: false, facing: 1 });
       return;
     }
-    if (d.activity === 'tribulation') return out.push({ d, p: { x: L.plots.array.x + 4, y: L.plots.array.y + 4 }, pose: 'sit', fight: false, showFx: false, facing: 1 });
+    if (s.tribulation?.live && s.tribulation.discipleId === d.id) return out.push({ d, p: { x: L.plots.array.x + 4, y: L.plots.array.y + 4 }, pose: 'sit', fight: false, showFx: false, facing: 1 });
     if (d.activity === 'resting') return out.push({ d, p: { x: L.plots.dorms.x + 2.5, y: L.plots.dorms.y + 2 + (i * 2.2) % Math.max(2, L.plots.dorms.h - 3) }, pose: 'lie', fight: false, showFx: false, facing: 1 });
     if (d.activity === 'idle') return out.push({ d, p: { x: L.pond.x + 2 + (i % 3), y: L.pond.y - 1.5 }, pose: 'sit', fight: false, showFx: false, facing: 1 });
     if (d.post === 'none' || d.activity === 'cultivating') return out.push({ d, p: home, pose: 'sit', fight: false, showFx: false, facing: 1 });
@@ -235,6 +236,7 @@ function Figure({ x, d, pose, fight, showFx, day, selected, facing, heir }: Plac
           </g>
         ) : pose === 'sit' ? (
           <g>
+            <Weapon id={d.weapon} t={d.talent} sitting />
             <ellipse cx="0" cy="7" rx="9" ry="4" fill={col} stroke="#1f2522" />
             <ellipse cx="0" cy="1" rx="5.5" ry="6.5" fill={col} stroke="#1f2522" />
             <path d="M-5.2 2 H5.2" stroke={belt} strokeWidth="2.4" /><path d="M-2 -5 L0 -2 L2 -5" stroke={belt} strokeWidth="1.4" fill="none" />
@@ -247,6 +249,7 @@ function Figure({ x, d, pose, fight, showFx, day, selected, facing, heir }: Plac
               <line x1="-2.5" y1="8" x2="-3" y2="13" stroke="#1f2522" strokeWidth="2" />
               <line x1="2.5" y1="8" x2="3" y2="13" stroke="#1f2522" strokeWidth="2" />
             </g>
+            <Weapon id={d.weapon} t={d.talent} />
             <ellipse cx="0" cy="2" rx="6" ry="7.5" fill={col} stroke="#1f2522" />
             <path d="M-5.8 3 H5.8" stroke={belt} strokeWidth="2.4" /><path d="M-2 -4.5 L0 -1.5 L2 -4.5" stroke={belt} strokeWidth="1.4" fill="none" />
             <circle cx="0" cy="-8" r="4.4" fill="#e9c9a5" stroke="#1f2522" />
@@ -284,12 +287,26 @@ const REALM_BADGE: Record<Disciple['realm'], string> = { qi: '#e6f2ec', foundati
 const REALM_SHORT: Record<Disciple['realm'], string> = { qi: 'Qi', foundation: 'Fdn', core: 'Core' };
 /** Robe colour shows cultivation realm. */
 
+/** The weapon they really carry, slung over the shoulder and coloured by its make. */
+function Weapon({ id, t, sitting = false }: { id: string | null; t: Disciple['talent']; sitting?: boolean }) {
+  if (!id && t !== 'sword') return null;
+  const y = sitting ? 2 : 0;
+  const c = id ? BLADE[id] ?? BLADE.ironSword : WOODEN;
+  return (
+    <g>
+      <line x1="12" y1={-17 + y} x2="-11" y2={12 + y} stroke="#1f2522" strokeWidth="4" strokeLinecap="round" />
+      <line x1="12" y1={-17 + y} x2="-11" y2={12 + y} stroke={c} strokeWidth="2.6" strokeLinecap="round" />
+      <line x1="5.5" y1={-14 + y} x2="12" y2={-9 + y} stroke="#6b4b2a" strokeWidth="2.2" />
+    </g>
+  );
+}
+
 /** What each specialty always carries, so you can tell them apart at a glance. Drawn on the left. */
 function Emblem({ t, sitting = false }: { t: Disciple['talent']; sitting?: boolean }) {
   const y = sitting ? 2 : 0;
   switch (t) {
-    case 'sword': // sword on the back, hilt over the shoulder
-      return <g><line x1="-7" y1={-13 + y} x2="3" y2={9 + y} stroke="#d9e2ea" strokeWidth="2.2" /><line x1="-9" y1={-9 + y} x2="-4" y2={-11 + y} stroke="#6b4b2a" strokeWidth="2" /></g>;
+    case 'sword': // shown by the weapon on their back
+      return null;
     case 'alchemy': // gourd at the hip
       return <g><circle cx="-8" cy={5 + y} r="3" fill="#c98a2c" stroke="#1f2522" strokeWidth="0.8" /><circle cx="-8" cy={1 + y} r="2" fill="#c98a2c" stroke="#1f2522" strokeWidth="0.8" /></g>;
     case 'formation': // array disc
@@ -578,10 +595,10 @@ export function WorldView({ state, progress, selected, onSelect }: { state: Game
         <text x={(P[cons.building].x + P[cons.building].w / 2) * T} y={P[cons.building].y * T - 4} textAnchor="middle" className="lbl">🏗️ {Math.round((1 - cons.daysLeft / cons.total) * 100)}%</text>
       )}
 
-      {trib && (
+      {trib?.live && (
         <g>
           <ellipse cx={(P.array.x + 4) * T} cy={(P.array.y) * T} rx={7 * T} ry={2 * T} fill="#2b2f3a" opacity="0.75" className="cloud" />
-          {trib.day - state.day <= 1 && <path className="bolt" d={`M${(P.array.x + 4) * T} ${(P.array.y + 0.5) * T} l-8 22 h10 l-8 26`} stroke="#fff6a0" strokeWidth="4" fill="none" />}
+          <path className="bolt" d={`M${(P.array.x + 4) * T} ${(P.array.y + 0.5) * T} l-8 22 h10 l-8 26`} stroke="#fff6a0" strokeWidth="4" fill="none" />
         </g>
       )}
 

@@ -4,6 +4,8 @@ import { MS_PER_DAY, NEW_FORGE_TARGETS, NEW_HALL, NEW_PILL_TARGETS, OFFLINE_CAP_
 import { advanceDays } from './tick';
 import { backfillPersona } from './persona';
 import { maxSpirit } from './techniques';
+import { seedBonds } from './memory';
+import { knowAll } from './newthings';
 import type { GameState, LogEntry } from './types';
 
 export type Speed = 0 | 1 | 2 | 5;
@@ -79,6 +81,33 @@ export const MIGRATIONS: Record<number, Migration> = {
     save.state.rankSince = save.state.day;
     return { ...save, version: 8 };
   },
+  // v9: memories, bonds and expeditions that call home. The people already here get their first friends and rivals.
+  8: (save) => {
+    seedBonds(save.state);
+    save.state.allotment = save.state.day + 3;
+    return { ...save, version: 9 };
+  },
+  // v10: breakthroughs start only when the patriarch presses the button. Old requests and countdowns are dropped;
+  // a tribulation being prepared stays, and now waits.
+  9: (save) => {
+    const st = save.state;
+    st.events = st.events.filter((e) => (e.kind as string) !== 'tribulation');
+    for (const d of st.disciples) if ((d.activity as string) === 'tribulation') d.activity = 'cultivating';
+    return { ...save, version: 10 };
+  },
+  // v11: every scripture keeper can write a basic scroll, and the Hall offers the sword most disciples dream of.
+  10: (save) => {
+    const st = save.state;
+    st.items.practiceText = Math.max(1, st.items.practiceText ?? 0);
+    st.policies.hall = { practiceScroll: NEW_HALL.practiceScroll, jadeSword: NEW_HALL.jadeSword, ...st.policies.hall };
+    st.policies.forgeTargets = { practiceScroll: NEW_FORGE_TARGETS.practiceScroll, ...st.policies.forgeTargets };
+    return { ...save, version: 11 };
+  },
+  // v12: new things stop the clock and are shown. What the sect already knows is not new.
+  11: (save) => {
+    knowAll(save.state);
+    return { ...save, version: 12 };
+  },
 };
 
 export function serialize(state: GameState, speed: Speed): string {
@@ -126,7 +155,7 @@ export interface OfflineReport {
 
 export function applyOffline(state: GameState, ms: number): { state: GameState; report: OfflineReport | null } {
   const { days, capped } = offlineDays(ms);
-  if (days < 1) return { state, report: null };
+  if (days < 1 || state.tribulation?.live || state.battle) return { state, report: null };
   const next = advanceDays(state, days, { offline: true });
   return { state: next, report: { days, capped, entries: next.log.filter((e) => e.day > state.day) } };
 }
