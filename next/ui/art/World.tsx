@@ -82,7 +82,7 @@ function workSpot(s: GameState, d: Disciple, L: Layout, i: number, f: number): P
       const a = f * Math.PI * 2 + i;
       return { x: P.array.x + 4 + Math.cos(a) * 4.6, y: P.array.y + 4 + Math.sin(a) * 4.6 };
     }
-    case 'instructor': return { x: L.yard.x - 1, y: L.yard.y + 3 };
+    case 'instructor': return { x: L.yard.x + 1, y: L.yard.y + 3 };
     case 'hunter': return { x: L.woods.x + 2 + ((h % 1000) / 1000) * (L.woods.w - 4), y: L.woods.y + 3 + (((h >>> 10) % 1000) / 1000) * (L.woods.h - 6) };
     case 'scout': return { x: W - 3, y: 2 + (i % 3) * 3 };
     case 'steward': return { x: P.hall.x + P.hall.w / 2 + 1, y: P.hall.y + P.hall.h + 1 };
@@ -126,7 +126,7 @@ export function place(s: GameState, L: Layout, f: number): Placed[] {
     }
     if (s.tribulation?.live && s.tribulation.discipleId === d.id) return out.push({ d, p: { x: L.plots.array.x + 4, y: L.plots.array.y + 4 }, pose: 'sit', fight: false, showFx: false, facing: 1 });
     if (d.activity === 'resting') return out.push({ d, p: { x: L.plots.dorms.x + 2.5, y: L.plots.dorms.y + 2 + (i * 2.2) % Math.max(2, L.plots.dorms.h - 3) }, pose: 'lie', fight: false, showFx: false, facing: 1 });
-    if (d.activity === 'idle') return out.push({ d, p: { x: L.pond.x - 4 + (i % 3) * 2.4, y: L.pond.y - 3 }, pose: 'sit', fight: false, showFx: false, facing: 1 });
+    if (d.activity === 'idle') return out.push({ d, p: { x: L.pond.x - 4 + (i % 3) * 2.4, y: L.pond.y - 5.2 }, pose: 'sit', fight: false, showFx: false, facing: 1 });
     if (d.post === 'none' || d.activity === 'cultivating') return out.push({ d, p: home, pose: 'sit', fight: false, showFx: false, facing: 1 });
     // Day cycle for anyone with a post.
     const route = d.post === 'hunter' || d.post === 'scout' ? [home, L.gate, ...L.trail, workSpot(s, d, L, i, 0.5)] : [home, workSpot(s, d, L, i, 0.25)];
