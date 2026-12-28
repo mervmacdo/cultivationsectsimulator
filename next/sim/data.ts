@@ -1,5 +1,5 @@
 // Every tunable and every definition lives here. Numbers are first guesses for playtesting.
-import type { BackgroundId, BuildingId, Element, SignatureKind, Grade, ItemKind, PartyOrder, PostId, Rank, RealmId, Root, Talent, Trait } from './types';
+import type { BackgroundId, BattleMove, BattleTactic, BuildingId, Element, SignatureKind, Grade, ItemKind, PartyOrder, PostId, Rank, RealmId, Root, Talent, Trait } from './types';
 
 export const GAME_TITLE = 'Sect Patriarch';
 export const SAVE_VERSION = 10;
@@ -527,8 +527,37 @@ export const UPKEEP = { perDisciple: 4, perBuildingLevel: 6 };
 export const RUIN_AFTER = 2;
 /** Months unpaid before the sect is bankrupt and falls. */
 export const BANKRUPT_AFTER = 4;
-/** A battle lost this badly (your defence under this share of the attack) sacks the sect. */
-export const SACK_RATIO = 0.4;
+/** A battle at the walls, round by round. */
+export const BATTLE = {
+  /** Share of its strength each side deals per round. */
+  rate: 0.22,
+  /** [damage dealt, damage taken] for each answer to the enemy's move. */
+  table: {
+    rush: { hold: [1, 0.6], charge: [1, 1.3] },
+    spread: { hold: [0.7, 1], charge: [1.4, 0.9] },
+    champion: { hold: [1, 1.1], charge: [1, 1.15], duel: [0.6, 0.6] },
+  } as Record<BattleMove, Partial<Record<BattleTactic, [number, number]>>>,
+  /** A side breaks at this share of its full strength. */
+  breakAt: 0.1,
+  /** Lost with this much of the enemy still standing: the sect falls. */
+  fallAt: 0.85,
+  champion: 0.3,
+  duelWin: 0.15,
+  duelLoss: 0.08,
+  duelDeath: 0.12,
+  talismans: 2,
+  talismanWard: 0.4,
+  formationCost: 80,
+  formationWard: 0.5,
+  formationPerLevel: 0.05,
+  heal: 0.06,
+  healMax: 3,
+  allHands: 0.12,
+  patriarch: 0.12,
+  patriarchRenown: 10,
+};
+/** How many can slip away when the sect is lost. */
+export const ESCAPE_MAX = 5;
 /** No raids in the sect's first months, and for a while after a fall. */
 export const RAID_GRACE = 240;
 export const TRUCE_DAYS = 180;
@@ -570,7 +599,21 @@ export const TEMPER_TEXT = {
 };
 /** Grudge gained when you beat them, and its monthly fade. */
 export const GRUDGE = { raidRepelled: 15, huntClash: 5, realm: 10, refuge: 20, refused: 30, fade: 2 };
-export const ALLIANCE = { relation: 60, help: 0.25 };
+export const ALLIANCE = {
+  /** They propose it themselves from this relation. */
+  relation: 60,
+  help: 0.25,
+  /** What you need to propose it yourself. */
+  propose: 40,
+  maxGrudge: 20,
+  cost: 150,
+  /** Proud and ruthless sects only ally with a sect at least this strong (your defence against their strength). */
+  respect: { gentle: 0, proud: 0.6, ruthless: 0.9 },
+  /** Relations with an ally settle here instead of at their nature. */
+  settles: 50,
+  foughtTogether: 5,
+};
+export const GIFT = { cost: 80, relation: 15, grudge: 10, every: 30 };
 /** Chance each month (on the 10th) of a hard choice. */
 export const DILEMMA_CHANCE = 0.3;
 /** Chance another sect's party is in the same secret realm. */

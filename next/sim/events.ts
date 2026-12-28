@@ -1,18 +1,18 @@
 // Moments that need the patriarch: each has options, and a cautious fallback taken if you
 // don't answer in time or are away.
-import { ALLIANCE, BOTTLENECK, SACK_GRACE, AUCTION_POOL, BOON, DROUGHT, GRUDGE, SACK_RATIO, EVENT_DAYS, RAID_FORCE, HOME_EVENT_CHANCE, HOSTILE, ITEMS } from './data';
+import { ALLIANCE, AUCTION_POOL, BOON, DROUGHT, GRUDGE, EVENT_DAYS, RAID_FORCE, HOME_EVENT_CHANCE, HOSTILE, ITEMS } from './data';
 import { chance, pick, rand, randInt } from './rng';
 import { capacity, defence, isAvailable, partyPower, power, qiFor } from './rules';
 import { receive } from './spoils';
 import { canAfford, pay, stonesValue } from './stones';
-import { addItem, injure, log, makeDisciple, newId, ruinBuilding, takeItem, throwThunder } from './state';
+import { addItem, injure, log, makeDisciple, newId, ruinBuilding, takeItem } from './state';
 import { readyFor } from './techniques';
-import { fallSect } from './fall';
-import { breakBottleneck, tryBreak } from './bottleneck';
+import { autoBattle, startBattle } from './battle';
+import { breakBottleneck } from './bottleneck';
 import { bond, bondOf, mourn, remember } from './memory';
 import { callFallback, callOptions, callText, callTitle, resolveCall } from './calls';
 import { claimFallback, claimOptions, claimText, claimTitle, claimantsFor, passOver, resolveClaim, resolveTheft } from './pillclaim';
-import type { Disciple, GameState, PendingEvent } from './types';
+import type { GameState, PendingEvent } from './types';
 
 export interface EventOption {
   label: string;
@@ -25,7 +25,7 @@ interface EventDef {
   text: (s: GameState, e: PendingEvent) => string;
   options: (s: GameState, e: PendingEvent) => EventOption[];
   fallback: number | ((s: GameState, e: PendingEvent) => number);
-  resolve: (s: GameState, e: PendingEvent, choice: number, offline?: boolean) => void;
+  resolve: (s: GameState, e: PendingEvent, choice: number, offline?: boolean, live?: boolean) => void;
 }
 
 const fallbackOf = (s: GameState, e: PendingEvent) => {
@@ -137,11 +137,11 @@ export const EVENTS: Record<string, EventDef> = {
       return `About ${Math.round((r?.strength ?? 0) * RAID_FORCE)} strong. Your defence at home: ${Math.round(defence(s))}. They will turn back for ${tribute(s)} stones.`;
     },
     options: (s) => [
-      { label: 'Man the walls and fight' },
+      { label: 'Man the walls and fight', hint: 'You lead the defence, round by round' },
       { label: `Pay tribute (${tribute(s)})`, disabled: canAfford(s, tribute(s)) ? undefined : 'Not enough stones' },
     ],
     fallback: 0,
-    resolve(s, e, c, offline) {
+    resolve(s, e, c, offline, live) {
       const r = rival(s, e.ref);
       if (!r) return;
       if (c === 1) {
@@ -151,48 +151,8 @@ export const EVENTS: Record<string, EventDef> = {
         return;
       }
       const attack = r.strength * RAID_FORCE * (0.8 + rand(s) * 0.4);
-      for (const d of s.disciples.filter(isAvailable)) {
-        readyFor(s, d, 'raid');
-      }
-      const def = (defence(s) + throwThunder(s)) * (0.8 + rand(s) * 0.4);
-      if (def >= attack) {
-        s.renown += 12;
-        r.strength *= 0.95;
-        r.grudge = Math.min(100, (r.grudge ?? 0) + GRUDGE.raidRepelled);
-        log(s, `${r.name}'s raid breaks against your walls. +12 renown.`, 'good');
-        for (const d of s.disciples.filter(isAvailable)) tryBreak(s, d, BOTTLENECK.battle, 'in the heat of defending the sect');
-        return;
-      }
-      const lost = Math.floor(stonesValue(s) * 0.3);
-      pay(s, lost);
-      r.strength += lost / 20;
-      const herbs = Math.floor((s.items.herb ?? 0) * 0.4);
-      s.items.herb = (s.items.herb ?? 0) - herbs;
-      // They take a treasure from the vault if there is one.
-      const vault = Object.keys(s.items).filter((id) => (s.items[id] ?? 0) > 0 && ['treasure', 'artifact', 'method', 'skill'].includes(ITEMS[id]?.kind) && id !== 'basicBreath');
-      const taken = vault.length ? pick(s, vault) : null;
-      if (taken) takeItem(s, taken);
-      if (def < attack * SACK_RATIO && !offline && s.day > SACK_GRACE) {
-        fallSect(s, 'raid', r.id);
-        return;
-      }
-      const ruined = ruinBuilding(s);
-      const home = s.disciples.filter(isAvailable);
-      const hurt: string[] = [];
-      const dead: Disciple[] = [];
-      for (const d of home) {
-        if (!chance(s, 0.3)) continue;
-        if (!offline && chance(s, 0.15)) {
-          s.disciples = s.disciples.filter((x) => x !== d);
-          dead.push(d);
-        } else {
-          injure(d, randInt(s, 8, 25));
-          hurt.push(d.name);
-        }
-      }
-      for (const o of s.disciples) o.mood = Math.max(0, o.mood - 8 - dead.length * 5);
-      log(s, `${r.name} breaks in and loots ${lost} stones and ${herbs} herbs${taken ? `, and carries off the ${ITEMS[taken].label}` : ''}.${ruined ? ` The ${ruined} is wrecked.` : ''}${hurt.length ? ` Wounded: ${hurt.join(', ')}.` : ''}${dead.length ? ` Killed: ${dead.map((d) => d.name).join(', ')}.` : ''}`, 'bad');
-      for (const d of dead) mourn(s, d, `defending the sect against the ${r.name}`);
+      if (live) startBattle(s, 'raid', attack, r.id);
+      else autoBattle(s, 'raid', attack, r.id, !!offline);
     },
   },
   alliance: {
@@ -540,19 +500,21 @@ export function pushEvent(s: GameState, e: Omit<PendingEvent, 'id' | 'day' | 'ex
 export function chooseEventIn(s: GameState, id: string, choice: number): string | null {
   const e = s.events.find((x) => x.id === id);
   if (!e) return 'That moment has passed.';
+  if (s.battle) return 'The sect is under attack.';
   const opt = EVENTS[e.kind].options(s, e)[choice];
   if (!opt) return 'No such choice.';
   if (opt.disabled) return opt.disabled;
   s.events = s.events.filter((x) => x !== e);
-  EVENTS[e.kind].resolve(s, e, choice);
+  EVENTS[e.kind].resolve(s, e, choice, false, true);
   return null;
 }
 
-export function tickEvents(s: GameState, offline: boolean): void {
+export function tickEvents(s: GameState, offline: boolean, live = false): void {
   for (const e of [...s.events]) {
     if (s.day < e.expires) continue;
+    if (e.kind === 'raid' && s.battle) continue; // one battle at a time; they wait outside
     s.events = s.events.filter((x) => x !== e);
-    EVENTS[e.kind].resolve(s, e, fallbackOf(s, e), offline);
+    EVENTS[e.kind].resolve(s, e, fallbackOf(s, e), offline, live);
   }
   if (s.events.length >= 3 || !chance(s, HOME_EVENT_CHANCE)) return;
   const home = s.disciples.filter(isAvailable);

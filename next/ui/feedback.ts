@@ -15,6 +15,7 @@ const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 const label = (id: string) => ITEMS[id]?.label ?? id;
 
 export function describe(a: GameState, b: GameState): Omit<Result, 'id' | 'ok'> {
+  if (a.battle?.done === 'fallen' && !b.battle) return { title: '🔥 You escape to rebuild', lines: [`${b.disciples.length} disciple${b.disciples.length === 1 ? '' : 's'} left to rebuild the sect. No one will attack the ruins for a while.`] };
   const lines: string[] = [];
   let title = '';
   let who: string | undefined;
@@ -72,6 +73,13 @@ export function describe(a: GameState, b: GameState): Omit<Result, 'id' | 'ok'> 
       lines.push('They stay at their peak and can break through whenever you decide.');
     }
   }
+  // Neighbouring sects.
+  for (const r of b.rivals) {
+    const was = a.rivals.find((x) => x.id === r.id);
+    if (r.ally && !was?.ally) title ||= `🤝 Allied with the ${r.name}`;
+    else if (r.giftDay !== was?.giftDay) title ||= `🎁 Gifts sent to the ${r.name}`;
+  }
+  if (a.battle && !b.battle) title ||= a.battle.done === 'won' ? '⚔️ The sect stands' : '⚔️ The battle is over';
   // Parties sent out.
   for (const p of b.parties) {
     if (a.parties.some((x) => x.id === p.id)) continue;

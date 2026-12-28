@@ -1,24 +1,23 @@
 // The calendar and the world: stipend day, recruits, the jobs board, the market, auctions,
 // secret realms, the tournament, rival sects and raids.
-import { apprenticePair, bondsMonth, farewell, mourn } from './memory';
+import { apprenticePair, bondsMonth, farewell } from './memory';
 import { callDays } from './calls';
 import {
-  ALLOTMENT, ALLIANCE, ANNOUNCE_DAYS, BOTTLENECK, RAID_GRACE, SACK_GRACE, AUCTION_EVERY, BANKRUPT_AFTER, DILEMMA_CHANCE, GRUDGE, COVET, SACK_RATIO, DISASTER_CHANCE, RUIN_AFTER, TIDE, UPKEEP, AUCTION_FIRST, AUCTION_POOL, BUILDINGS, DAYS_PER_MONTH, DAYS_PER_YEAR, HOSTILE, ITEMS,
+  ALLOTMENT, ALLIANCE, ANNOUNCE_DAYS, RAID_GRACE, AUCTION_EVERY, BANKRUPT_AFTER, DILEMMA_CHANCE, GRUDGE, COVET, DISASTER_CHANCE, RUIN_AFTER, TIDE, UPKEEP, AUCTION_FIRST, AUCTION_POOL, BUILDINGS, DAYS_PER_MONTH, DAYS_PER_YEAR, HOSTILE, ITEMS,
   JOB_TEMPLATES, JOBS_ON_BOARD, MARKET_POOL, MARKET_SIZE, RAID_CHANCE, SECRET_REALMS, STIPEND_EXPECTED, TOURNAMENT_DAY,
   TOURNAMENT_PRIZES,
 } from './data';
 import { pushEvent } from './events';
 import { chance, pick, rand, randInt } from './rng';
 import { defence, isAvailable, onPost, partyPower, power, rankOf } from './rules';
-import { readyFor } from './techniques';
+import { autoBattle, startBattle } from './battle';
 import { fallSect } from './fall';
-import { tryBreak } from './bottleneck';
 import { sig } from './persona';
 import { gain, pay } from './stones';
-import { addItem, injure, log, makeDisciple, newId, pushNews, ruinBuilding, throwThunder } from './state';
-import type { Disciple, GameState } from './types';
+import { addItem, log, makeDisciple, newId, pushNews, ruinBuilding } from './state';
+import type { GameState } from './types';
 
-export function worldDay(s: GameState, offline: boolean): void {
+export function worldDay(s: GameState, offline: boolean, live = false): void {
   // Construction
   if (s.construction && --s.construction.daysLeft <= 0) {
     const b = s.construction.building;
@@ -45,7 +44,7 @@ export function worldDay(s: GameState, offline: boolean): void {
 
   autoMissions(s);
   scheduleCalendar(s);
-  runCalendar(s, offline);
+  runCalendar(s, offline, live);
 
   // Rivals grow; relations drift back to each sect's nature.
   for (const r of s.rivals) r.strength += r.growth;
@@ -139,12 +138,13 @@ function driftRelations(s: GameState, offline: boolean): void {
     if (!r.ally && r.relation >= ALLIANCE.relation && !s.events.some((e) => e.kind === 'alliance' && e.ref === r.id) && chance(s, 0.3)) {
       pushEvent(s, { kind: 'alliance', ref: r.id }, offline);
     }
-    if (r.strength > def * COVET.ratio) {
+    if (!r.ally && r.strength > def * COVET.ratio) {
       const before = r.relation;
       r.relation = Math.max(-100, r.relation - COVET.drop);
       if (before > HOSTILE && r.relation <= HOSTILE) log(s, `${r.name} sees how weak your sect is and turns hostile.`, 'bad');
     } else {
-      const n = (r.nature ?? 0) - (r.grudge ?? 0) / 2;
+      // An oath holds them closer than their nature would.
+      const n = (r.ally ? Math.max(r.nature ?? 0, ALLIANCE.settles) : r.nature ?? 0) - (r.grudge ?? 0) / 2;
       r.relation += Math.sign(n - r.relation) * Math.min(2, Math.abs(n - r.relation));
     }
   }
@@ -244,7 +244,7 @@ function scheduleCalendar(s: GameState): void {
   s.calendar.sort((a, b) => a.opens - b.opens);
 }
 
-function runCalendar(s: GameState, offline: boolean): void {
+function runCalendar(s: GameState, offline: boolean, live: boolean): void {
   for (const c of [...s.calendar]) {
     if (s.day === c.announce) {
       if (c.kind === 'realm') log(s, `Rumours spread: the ${SECRET_REALMS[c.ref].label} will open in ${c.opens - s.day} days. Choose a party on the Calendar.`, 'big');
@@ -258,7 +258,7 @@ function runCalendar(s: GameState, offline: boolean): void {
     if (s.day === c.opens) {
       if (c.kind === 'auction') runAuction(s);
       if (c.kind === 'tournament') runTournament(s);
-      if (c.kind === 'tide') runTide(s, offline);
+      if (c.kind === 'tide') runTide(s, offline, live);
     }
     if (s.day >= c.closes) {
       s.calendar = s.calendar.filter((x) => x !== c);
@@ -272,45 +272,10 @@ export function tideStrength(_s: GameState, day: number): number {
 }
 
 /** The horde hits the sect. No tribute buys them off. */
-function runTide(s: GameState, offline: boolean): void {
-  const home = s.disciples.filter(isAvailable);
-  for (const d of home) readyFor(s, d, 'raid');
+function runTide(s: GameState, offline: boolean, live: boolean): void {
   const horde = tideStrength(s, s.day) * (0.8 + rand(s) * 0.4);
-  const def = (defence(s) + throwThunder(s)) * (0.8 + rand(s) * 0.4);
-  if (def >= horde) {
-    const cores = randInt(s, 2, 5);
-    addItem(s, 'demonCore', cores);
-    s.renown += 15;
-    let extra = '';
-    if (chance(s, 0.35)) {
-      const t = pick(s, ['spiritVein', 'formationDisk']);
-      addItem(s, t);
-      extra = ` In the beast king's lair they find a ${ITEMS[t].label}!`;
-    }
-    log(s, `The demon beast tide breaks against the sect. ${cores} demon cores, +15 renown.${extra}`, 'big');
-    for (const d of home) tryBreak(s, d, BOTTLENECK.battle, 'in the fury of the battle against the beast tide');
-    for (const d of home) if (chance(s, 0.15)) injure(d, randInt(s, 4, 10));
-    return;
-  }
-  if (def < horde * SACK_RATIO && !offline && s.day > Math.max(SACK_GRACE, s.truceUntil ?? 0)) {
-    fallSect(s, 'tide');
-    return;
-  }
-  const ruined = [ruinBuilding(s), def < horde * 0.6 ? ruinBuilding(s) : null].filter(Boolean);
-  s.items.herb = Math.floor((s.items.herb ?? 0) * 0.3);
-  const lost = Math.floor(s.stones.low * 0.2);
-  s.stones.low -= lost;
-  const dead: Disciple[] = [];
-  for (const d of [...home]) {
-    if (!chance(s, 0.4)) continue;
-    if (!offline && chance(s, 0.15)) {
-      s.disciples = s.disciples.filter((x) => x !== d);
-      dead.push(d);
-    } else injure(d, randInt(s, 10, 30));
-  }
-  for (const o of s.disciples) o.mood = Math.max(0, o.mood - 10 - dead.length * 5);
-  log(s, `The demon beast tide overruns the sect! ${ruined.length ? `Ruined: ${ruined.join(', ')}. ` : ''}${lost} stones and most of the herb garden are lost.${dead.length ? ` Killed: ${dead.map((d) => d.name).join(', ')}.` : ''}`, 'bad');
-  for (const d of dead) mourn(s, d, 'in the beast tide');
+  if (live) startBattle(s, 'tide', horde);
+  else autoBattle(s, 'tide', horde, undefined, offline);
 }
 
 /** A hard choice for the patriarch, picked from what fits the sect's situation. */

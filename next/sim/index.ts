@@ -9,6 +9,8 @@ export { newGame } from './state';
 export { eventView } from './events';
 export type { EventOption } from './events';
 export { ambitionText } from './ai';
+export { allHandsPower, duelOdds, escapees } from './battle';
+export { allianceNeeds, giftWait } from './diplomacy';
 export { tideStrength, upkeep } from './world';
 export { breakthroughNeeds, breakthroughReady, survivalOdds, tribulationShield, endurance } from './tribulation';
 export { affinity, affinityText, aptitude, learnSpeed, rootName, rootPurity, sig, sigValue, signatureOptions, signatureText } from './persona';

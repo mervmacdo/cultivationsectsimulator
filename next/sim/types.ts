@@ -214,6 +214,8 @@ export interface Rival {
   grudge?: number;
   /** Sworn allies send help when you are attacked, and call on you in turn. */
   ally?: boolean;
+  /** Day of your last gift to them. */
+  giftDay?: number;
 }
 
 export interface CalendarEntry {
@@ -254,6 +256,36 @@ export interface TribulationLive {
   patriarchUsed: boolean;
   last: { dmg: number; blocked: boolean } | null;
   done: 'ascended' | 'fallen' | 'died' | null;
+}
+
+/** What the enemy is about to do. */
+export type BattleMove = 'rush' | 'spread' | 'champion';
+export type BattleTactic = 'hold' | 'charge' | 'duel';
+export type BattleAid = 'thunder' | 'talisman' | 'formation' | 'heal' | 'ally' | 'allHands' | 'patriarch';
+
+export interface Battle {
+  kind: 'raid' | 'tide';
+  /** The attacking sect, in a raid. */
+  rival?: string;
+  round: number;
+  foes: number; // their strength left
+  foesMax: number;
+  line: number; // the strength of your defence left
+  lineMax: number;
+  /** Strength of their champion. */
+  champion: number;
+  next: BattleMove;
+  /** Share of their next assault stopped. */
+  ward: number;
+  used: BattleAid[];
+  thunder: number;
+  heals: number;
+  /** Allies who have joined the line. */
+  allies: string[];
+  report: string[];
+  last: { tactic: BattleTactic; move: BattleMove; hit: number; hurt: number; duel?: 'won' | 'lost' } | null;
+  /** 'fallen': the sect is lost and waits for you to choose who escapes. */
+  done: 'won' | 'lost' | 'fallen' | null;
 }
 
 export interface PendingEvent {
@@ -314,6 +346,8 @@ export interface GameState {
   market: { item: string; price: number }[];
   rivals: Rival[];
   tribulation: Tribulation | null;
+  /** An attack on the sect being fought right now. The clock waits for it. */
+  battle?: Battle;
   events: PendingEvent[];
   policies: Policies;
   /** Secret realms already done once (one-off realms don't come back). */

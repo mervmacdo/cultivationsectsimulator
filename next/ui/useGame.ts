@@ -72,7 +72,7 @@ export function useGame(initial: Boot) {
       const now = Date.now();
       const delta = now - lastTickRef.current;
       lastTickRef.current = now;
-      if (speedRef.current === 0 || stateRef.current.tribulation?.live) return;
+      if (speedRef.current === 0 || stateRef.current.tribulation?.live || stateRef.current.battle) return;
       if (delta > AWAY_GAP_MS) {
         const { state: next, report: r } = applyOffline(stateRef.current, delta);
         stateRef.current = next;

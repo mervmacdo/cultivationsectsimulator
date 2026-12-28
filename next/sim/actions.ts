@@ -1,5 +1,7 @@
 // The patriarch's decisions. Each returns a new state or a reason it can't happen.
-import { EXPLORE_PARTY, EXPLORE_SITES, ELDER_SEATS, HALL_ELDER, HEIR, BUILDINGS, ERRAND_DAYS, HUNT_GROUNDS, ITEMS, NEXT_REALM, POSTS, RECRUIT_COST, SECRET_REALMS, SELL_RATE, TRIBULATION, TRIBULATION_PILL } from './data';
+import { ALLIANCE, GIFT, EXPLORE_PARTY, EXPLORE_SITES, ELDER_SEATS, HALL_ELDER, HEIR, BUILDINGS, ERRAND_DAYS, HUNT_GROUNDS, ITEMS, NEXT_REALM, POSTS, RECRUIT_COST, SECRET_REALMS, SELL_RATE, TRIBULATION, TRIBULATION_PILL } from './data';
+import { battleAid, battleRound, escapeWith, finishBattle } from './battle';
+import { allianceNeeds, giftWait } from './diplomacy';
 import { breakthroughNeeds, startTribulation, strike } from './tribulation';
 import { chooseEventIn } from './events';
 import { canBuild, canHunt, rankGoals, trialFor, trialOdds, TRIAL } from './ranks';
@@ -11,7 +13,7 @@ import { farewell } from './memory';
 import { callDays } from './calls';
 import { makeSignature, signatureOptions } from './persona';
 import { cast, isActive, techCost, techDays, techIds, techName } from './techniques';
-import type { BuildingId, GameState, PartyOrder, Policies, PostId, SignatureKind, Tribulation } from './types';
+import type { BattleAid, BattleTactic, BuildingId, GameState, PartyOrder, Policies, PostId, SignatureKind, Tribulation } from './types';
 
 export type ActionResult = { ok: true; state: GameState } | { ok: false; error: string };
 
@@ -251,6 +253,7 @@ export function beginBreakthrough(state: GameState): ActionResult {
     if (s.tribulation.live) return 'The lightning is already falling.';
     const missing = notReady(s, s.tribulation.discipleId);
     if (missing) return missing;
+    if (s.battle) return 'The sect is under attack.';
     startTribulation(s);
   });
 }
@@ -311,6 +314,68 @@ export function closeTribulation(state: GameState): ActionResult {
   return act(state, (s) => {
     if (!s.tribulation?.live?.done) return 'The tribulation is not over yet.';
     s.tribulation = null;
+  });
+}
+
+/** Fight one round of the battle at the walls. */
+export function fightRound(state: GameState, tactic: BattleTactic, duelist?: string): ActionResult {
+  return act(state, (s) => battleRound(s, tactic, duelist));
+}
+
+/** Throw something the sect has into the battle between rounds. */
+export function aidBattle(state: GameState, aid: BattleAid, ref?: string): ActionResult {
+  return act(state, (s) => battleAid(s, aid, ref));
+}
+
+/** Leave the rest of the battle to the elders. */
+export function eldersCommand(state: GameState): ActionResult {
+  return act(state, (s) => {
+    if (!s.battle || s.battle.done) return 'There is no battle to fight.';
+    finishBattle(s);
+  });
+}
+
+/** The sect is lost: these disciples escape to rebuild it. */
+export function escapeSect(state: GameState, ids: string[]): ActionResult {
+  return act(state, (s) => escapeWith(s, ids));
+}
+
+/** Leave the battle scene once it is over. */
+export function closeBattle(state: GameState): ActionResult {
+  return act(state, (s) => {
+    if (!s.battle?.done) return 'The battle is not over yet.';
+    if (s.battle.done === 'fallen') return 'Choose who escapes first.';
+    s.battle = undefined;
+  });
+}
+
+/** A gift to a neighbouring sect: warmer relations, fewer old grudges. */
+export function sendGift(state: GameState, id: string): ActionResult {
+  return act(state, (s) => {
+    const r = s.rivals.find((x) => x.id === id);
+    if (!r) return 'No such sect.';
+    const wait = giftWait(s, r);
+    if (wait) return `Another gift so soon would look like begging. Wait ${wait} more days.`;
+    if (!pay(s, GIFT.cost)) return `A worthy gift costs ${GIFT.cost} stones.`;
+    r.giftDay = s.day;
+    r.relation = Math.min(100, r.relation + GIFT.relation);
+    r.grudge = Math.max(0, (r.grudge ?? 0) - GIFT.grudge);
+    log(s, `Your gifts reach ${r.patriarch ?? r.name}. Relations with the ${r.name} rise to ${Math.round(r.relation)}.`, 'good');
+  });
+}
+
+/** Propose an alliance. They accept when everything they ask for is met. */
+export function proposeAlliance(state: GameState, id: string): ActionResult {
+  return act(state, (s) => {
+    const r = s.rivals.find((x) => x.id === id);
+    if (!r) return 'No such sect.';
+    if (r.ally) return `The ${r.name} is already your ally.`;
+    const missing = allianceNeeds(s, r).filter((n) => !n.done);
+    if (missing.length) return `${r.patriarch ?? r.name} would refuse. Still needed: ${missing.map((n) => n.text).join('; ')}.`;
+    pay(s, ALLIANCE.cost);
+    r.ally = true;
+    s.events = s.events.filter((e) => !(e.kind === 'alliance' && e.ref === id));
+    log(s, `${r.patriarch ?? r.name} drinks the oath wine. The ${r.name} is now your ally and will come when the sect is attacked.`, 'big');
   });
 }
 

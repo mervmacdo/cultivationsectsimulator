@@ -6,6 +6,7 @@ import {
   DEFAULT_HUNT, HOSTILE, HUNT_GROUNDS, MAP_POS, MAP_TIERS, SECRET_REALMS, mapTier, setHuntGround, canHunt, type GameState, type Party,
 } from '../../sim';
 import type { PanelProps } from '../common';
+import { Diplomacy } from '../Diplomacy';
 import { hash } from './World';
 
 const MW = 1000;
@@ -225,7 +226,7 @@ function Info({ state: s, run, pick, onCalendar }: PanelProps & { pick: Pick; on
   }
   if (pick.kind === 'rival') {
     const r = s.rivals.find((x) => x.id === pick.id)!;
-    return <div className="mapInfo"><strong>⛩️ {r.name}</strong><p className="small">Strength ⚔️ {Math.round(r.strength)} · relation {Math.round(r.relation)} ({r.relation <= HOSTILE ? 'hostile: they raid, poach and ambush hunters' : r.relation >= 30 ? 'friendly: shared kills warm relations further' : 'neutral'}).</p></div>;
+    return <div className="mapInfo"><strong>⛩️ {r.name}</strong><p className="small">Strength ⚔️ {Math.round(r.strength)} · relation {Math.round(r.relation)} ({r.relation <= HOSTILE ? 'hostile: they raid, poach and ambush hunters' : r.relation >= 30 ? 'friendly: shared kills warm relations further' : 'neutral'}).</p><Diplomacy state={s} run={run} r={r} /></div>;
   }
   if (pick.kind === 'realm') {
     const r = SECRET_REALMS[pick.id];

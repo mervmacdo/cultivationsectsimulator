@@ -15,14 +15,14 @@ import type { GameState } from './types';
 export interface TickOptions {
   /** Catching up time away: no deaths, desertions or poaching; events take their cautious option. */
   offline?: boolean;
-  /** A player is watching: parties that call home wait for an answer. */
+  /** A player is watching: parties that call home wait for an answer, and attacks are fought live. */
   interactive?: boolean;
 }
 
 export function advanceDays(state: GameState, days: number, opts: TickOptions = {}): GameState {
   const s = structuredClone(state);
   for (let i = 0; i < days; i++) {
-    if (s.tribulation?.live) break; // the world waits while the heavens strike
+    if (s.tribulation?.live || s.battle) break; // the world waits while the heavens strike or the walls are stormed
     step(s, !!opts.offline, !!opts.interactive);
   }
   return s;
@@ -30,7 +30,8 @@ export function advanceDays(state: GameState, days: number, opts: TickOptions = 
 
 function step(s: GameState, offline: boolean, interactive: boolean): void {
   s.day++;
-  worldDay(s, offline);
+  const live = interactive && !offline;
+  worldDay(s, offline, live);
   for (const d of [...s.disciples]) {
     discipleDay(s, d, offline);
     if (PERMADEATH && !offline && !d.partyId && d.ageDays > lifespanDays(d)) {
@@ -39,12 +40,12 @@ function step(s: GameState, offline: boolean, interactive: boolean): void {
       mourn(s, d, 'of old age');
     }
   }
-  partiesDay(s, offline, interactive && !offline);
+  partiesDay(s, offline, live);
   pillDay(s, offline);
   theftDay(s, offline);
   // Preparations end if the disciple is gone. The tribulation itself starts only on the patriarch's word.
   if (s.tribulation && !s.disciples.some((d) => d.id === s.tribulation!.discipleId)) s.tribulation = null;
   trialDay(s);
-  tickEvents(s, offline);
+  tickEvents(s, offline, live);
   if (!s.disciples.length && !s.parties.length) fallSect(s, 'empty');
 }

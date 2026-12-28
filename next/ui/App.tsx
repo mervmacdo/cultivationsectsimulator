@@ -16,6 +16,7 @@ import { ExplorePanel } from './panels/Explore';
 import { WorldPanel } from './panels/World';
 import { Events, TribulationCard } from './Moments';
 import { TribulationScene } from './TribulationScene';
+import { BattleScene } from './BattleScene';
 import { Chronicle } from './Chronicle';
 import { OfflineModal } from './OfflineModal';
 import { TaleModal } from './Tales';
@@ -56,7 +57,7 @@ function Game({ initial }: { initial: Boot }) {
   autoRef.current = autoPause;
   const onUrgent = useCallback(() => { if (autoRef.current) setSpeed(0); }, [setSpeed]);
   const { alerts, dismiss } = useAlerts(state, onUrgent);
-  const openAlert = (a: Alert) => (a.target === 'tale' ? setTale(a.ref ?? null) : a.target === 'rank' ? setTab('build') : a.target === 'calendar' ? setTab('calendar') : a.target === 'disciple' ? select(a.ref ?? null) : setFlash((n) => n + 1));
+  const openAlert = (a: Alert) => (a.target === 'tale' ? setTale(a.ref ?? null) : a.target === 'rank' ? setTab('build') : a.target === 'world' ? setTab('world') : a.target === 'calendar' ? setTab('calendar') : a.target === 'disciple' ? select(a.ref ?? null) : setFlash((n) => n + 1));
   const select = (id: string | null) => {
     setSelected(id);
     if (!id) return;
@@ -112,6 +113,8 @@ function Game({ initial }: { initial: Boot }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [confirmNew, setConfirmNew] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  // A tribulation or battle fills the screen: only refusals may show over it.
+  const inScene = !!state.tribulation?.live || !!state.battle;
   const st = state.stones;
   const upcoming = state.calendar.filter((c) => c.kind === 'realm' && state.day >= c.announce && state.day < c.opens).length;
 
@@ -213,14 +216,15 @@ function Game({ initial }: { initial: Boot }) {
             {tab === 'calendar' && <CalendarPanel state={state} run={run} />}
             {tab === 'stores' && <StoresPanel state={state} run={run} />}
             {tab === 'build' && <BuildPanel state={state} run={run} />}
-            {tab === 'world' && <><WorldPanel state={state} /><Chronicle log={state.log} /></>}
+            {tab === 'world' && <><WorldPanel state={state} run={run} /><Chronicle log={state.log} /></>}
           </section>
         </aside>
       </div>
       <TribulationScene state={state} run={run} />
+      <BattleScene state={state} run={run} />
       <ItemSheet state={state} run={run} id={sheet} onClose={() => setSheet(null)} onGo={(w) => { setTab(w); if (window.matchMedia('(max-width: 820px)').matches) setTimeout(() => document.querySelector('.side')?.scrollIntoView({ behavior: 'smooth' }), 50); }} />
-      {!state.tribulation?.live && <ResultCard result={game.result} onWatch={watch} onClose={game.dismissResult} />}
-      <Toasts alerts={alerts} onOpen={openAlert} onDismiss={dismiss} />
+      {(!inScene || game.result?.ok === false) && <ResultCard result={game.result} onWatch={watch} onClose={game.dismissResult} />}
+      {!inScene && <Toasts alerts={alerts} onOpen={openAlert} onDismiss={dismiss} />}
       {openTale && <TaleModal tale={openTale} onClose={() => setTale(null)} />}
       {game.report && <OfflineModal report={game.report} onClose={game.dismissReport} />}
     </div>

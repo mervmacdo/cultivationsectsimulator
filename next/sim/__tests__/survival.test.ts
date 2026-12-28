@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advanceDays, chooseEvent, dailyQi, defence, newGame, type GameState } from '..';
+import { advanceDays, chooseEvent, eldersCommand, escapeSect, dailyQi, defence, newGame, type GameState } from '..';
 import { shareTreasures } from '../spoils';
 import { takeItem } from '../state';
 
@@ -30,7 +30,7 @@ describe('the sect can fall', () => {
     s.rivals[0].strength = 5000;
     s.events.push({ id: 'v1', kind: 'raid', day: s.day, expires: s.day + 5, ref: s.rivals[0].id });
     const before = levels(s);
-    s = ok(chooseEvent(s, 'v1', 0));
+    s = ok(eldersCommand(ok(chooseEvent(s, 'v1', 0))));
     expect(levels(s)).toBeLessThan(before);
     expect(s.stones.low).toBeLessThan(1000);
   });
@@ -97,7 +97,9 @@ describe('a fallen sect rebuilds', () => {
     s.rivals[0].strength = 1e6;
     s.events.push({ id: 'v1', kind: 'raid', day: s.day, expires: s.day + 5, ref: s.rivals[0].id });
     const n = s.disciples.length;
-    s = ok(chooseEvent(s, 'v1', 0));
+    s = ok(eldersCommand(ok(chooseEvent(s, 'v1', 0))));
+    expect(s.battle?.done).toBe('fallen');
+    s = ok(escapeSect(s, s.disciples.map((d) => d.id)));
     expect(s.falls).toBe(1);
     expect(s.buildings.wall).toBe(2);
     expect(s.buildings.hall).toBe(1);

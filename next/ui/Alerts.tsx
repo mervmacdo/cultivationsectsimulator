@@ -1,9 +1,9 @@
 // Pop-up alerts in the top-right corner, visible whatever panel is open. They fire once per thing:
 // a new event to decide, a disciple ready to break through, a realm/auction/tournament announced or about to open.
 import { useEffect, useRef, useState } from 'react';
-import { ITEMS, NEXT_REALM, POSTS, REALMS, SECRET_REALMS, atPeak, breakthroughReady, SECT_RANKS, eventView, rankGoals, rankOf, stonesValue, upkeep, type GameState } from '../sim';
+import { ITEMS, NEXT_REALM, POSTS, REALMS, SECRET_REALMS, atPeak, breakthroughReady, allianceNeeds, SECT_RANKS, eventView, rankGoals, rankOf, stonesValue, upkeep, type GameState } from '../sim';
 
-export type AlertTarget = 'tale' | 'event' | 'calendar' | 'disciple' | 'news' | 'rank';
+export type AlertTarget = 'tale' | 'event' | 'calendar' | 'disciple' | 'news' | 'rank' | 'world';
 export interface Alert { key: string; icon: string; text: string; target: AlertTarget; ref?: string; urgent: boolean; at: number }
 
 const SOON = 6;
@@ -42,6 +42,7 @@ function candidates(s: GameState): Omit<Alert, 'at'>[] {
     if (d.realm !== 'qi' && d.signature && d.signature.value === undefined) out.push({ key: `resig-${d.id}`, icon: '✴️', text: `${d.name} can choose their signature path again, from paths of their own.`, target: 'disciple', ref: d.id, urgent: false });
     if (d.realm !== 'qi' && !d.signature) out.push({ key: `sig-${d.id}`, icon: '✴️', text: `${d.name} can now form a signature skill.`, target: 'disciple', ref: d.id, urgent: false });
   }
+  for (const r of s.rivals) if (!r.ally && allianceNeeds(s, r).every((n) => n.done)) out.push({ key: `ally-${r.id}`, icon: '🤝', text: `The ${r.name} would accept an alliance now, if you propose it.`, target: 'world', ref: r.id, urgent: false });
   // Every goal of the rank met: the trial can be called.
   const goals = rankGoals(s);
   const rank = s.sectRank ?? 0;

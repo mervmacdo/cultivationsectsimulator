@@ -162,7 +162,7 @@ function TideCard({ state }: { state: PanelProps['state'] }) {
       <div className={`card ${known && horde > def ? 'danger' : ''}`}>
         <p className="small">
           {known
-            ? `A horde about ${Math.round(horde)} strong arrives in ${c.opens - state.day} days. Your defence at home: ${Math.round(def)}. Call parties home, set guardians and gate guards, and build walls. Losing ruins buildings and can kill disciples; winning brings demon cores and sometimes a sect treasure.`
+            ? `A horde about ${Math.round(horde)} strong arrives in ${c.opens - state.day} days. Your defence at home: ${Math.round(def)}. You lead the defence when it comes. Call parties home, make talismans, win allies (World tab), set guardians and gate guards, and build walls. Losing ruins buildings and can kill disciples; winning brings demon cores and sometimes a sect treasure.`
             : `Beasts gather in the wilds. Scouts expect the next tide around ${dateLabel(c.opens)}. Each one is stronger than the last.`}
         </p>
       </div>

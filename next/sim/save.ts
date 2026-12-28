@@ -141,7 +141,7 @@ export interface OfflineReport {
 
 export function applyOffline(state: GameState, ms: number): { state: GameState; report: OfflineReport | null } {
   const { days, capped } = offlineDays(ms);
-  if (days < 1) return { state, report: null };
+  if (days < 1 || state.tribulation?.live || state.battle) return { state, report: null };
   const next = advanceDays(state, days, { offline: true });
   return { state: next, report: { days, capped, entries: next.log.filter((e) => e.day > state.day) } };
 }

@@ -576,3 +576,37 @@ button.link { background: none; border: none; padding: 0 0 0 2px; color: var(--s
 .breakBox p { margin: 6px 0 0; }
 .needs { list-style: none; padding: 0; margin: 6px 0 0; }
 .event.trib { scroll-margin-top: 140px; }
+
+/* ---------- Battle at the walls ---------- */
+.bsides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 4px; }
+.btactics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.bduel { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-top: 6px; }
+.bduel select { min-width: 0; min-height: 42px; background: #24223a; color: #f1ecdf; border: 1px solid #4b4470; border-radius: 4px; }
+.baids { grid-template-columns: 1fr 1fr; }
+.baids button { font-size: 0.76rem; line-height: 1.25; }
+.tribCard .good { color: #8fdcb8; }
+.tribCard button.wide { width: 100%; margin-top: 6px; }
+.tribCard button.linkish { background: none; border: none; text-decoration: underline; width: 100%; }
+.breport { margin: 6px 0 0; padding-left: 18px; }
+.bescape h4 { margin: 8px 0 0; }
+.bpick { display: grid; gap: 4px; max-height: 38vh; overflow-y: auto; }
+.bpick label { display: flex; gap: 8px; align-items: center; min-height: 42px; padding: 4px 8px; background: #24223a; border: 1px solid #4b4470; border-radius: 4px; }
+.bpick label.on { border-color: #c9962a; background: #33301f; }
+.diplomacy .row { flex-wrap: wrap; margin-top: 6px; }
+.barrive { animation: barrive 1.4s ease-out; }
+@keyframes barrive { from { transform: translateX(110px); } }
+.bsurge { animation: bsurge 1.1s ease-in-out; }
+@keyframes bsurge { 45% { transform: translateX(82px); } }
+.bsurgeL { animation: bsurgeL 1.1s ease-in-out; }
+@keyframes bsurgeL { 45% { transform: translateX(-88px); } }
+.bbrace { animation: bbrace 1.1s ease-in-out; }
+@keyframes bbrace { 45% { transform: translateX(10px); } 60% { transform: translateX(-8px); } }
+.bbraceL { animation: bbraceL 1.1s ease-in-out; }
+@keyframes bbraceL { 45% { transform: translateX(-8px); } 60% { transform: translateX(16px); } }
+.bclash > path { opacity: 0; animation: tbolt 0.7s 0.35s ease-out; }
+.bclash .tdmg { opacity: 0; animation: fxUp 1.8s 0.4s ease-out both; }
+.bclash .tdmg.foe { fill: #ffd86b; }
+.bword { font: 700 18px Georgia, serif; fill: #ffd86b; stroke: #171624; stroke-width: 3px; paint-order: stroke; animation: feedIn 0.6s ease-out; }
+.bfire { transform-box: fill-box; transform-origin: bottom; animation: bfire 0.5s ease-in-out infinite alternate; }
+@keyframes bfire { to { transform: scaleY(1.25); } }
+.bpatriarch { animation: feedIn 0.8s ease-out; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advanceDays, chooseEvent, newGame, power, setHuntGround, setPost, type GameState } from '..';
+import { advanceDays, chooseEvent, eldersCommand, newGame, power, setHuntGround, setPost, type GameState } from '..';
 import { receive, takePill } from '../spoils';
 
 function ok(r: { ok: boolean; state?: GameState; error?: string }): GameState {
@@ -76,7 +76,7 @@ describe('talismans and scrolls', () => {
     let s = newGame(45);
     s.items.thunderTalisman = 6;
     s.events.push({ id: 'v1', kind: 'raid', day: s.day, expires: s.day + 5, ref: s.rivals[0].id });
-    s = ok(chooseEvent(s, 'v1', 0));
+    s = ok(eldersCommand(ok(chooseEvent(s, 'v1', 0))));
     expect(s.items.thunderTalisman).toBe(2);
   });
 });

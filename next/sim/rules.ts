@@ -10,7 +10,7 @@ import { masterOf, partyBond } from './memory';
 import type { Element } from './types';
 
 export { postSpeed };
-import type { BuildingId, Disciple, GameState, Rank, RealmId, Stones } from './types';
+import type { BuildingId, Disciple, GameState, Rank, RealmId, Rival, Stones } from './types';
 
 export const REALM_ORDER: RealmId[] = ['qi', 'foundation', 'core'];
 export const realmIndex = (r: RealmId) => REALM_ORDER.indexOf(r);
@@ -134,13 +134,16 @@ export function partyPower(s: GameState, members: Disciple[], element?: Element)
   return members.some((d) => d.traits.includes('kind')) ? sum * 1.1 : sum;
 }
 
-const ALLIANCE_HELP = ALLIANCE.help;
+/** Strength an ally sends when you are attacked. */
+export function allyHelp(r: Rival): number {
+  return r.ally ? r.strength * ALLIANCE.help : 0;
+}
 
 export function defence(s: GameState): number {
   let total = s.buildings.wall * WALL_DEFENCE + s.buildings.array * ARRAY_DEFENCE;
   const wallElder = elderOf(s, 'wall');
   if (wallElder) total += (HALL_ELDER.wall?.work ?? 0) + power(s, wallElder) * 0.7;
-  for (const r of s.rivals) if (r.ally) total += r.strength * ALLIANCE_HELP;
+  for (const r of s.rivals) total += allyHelp(r);
   total += TREASURE_EFFECT.formationDisk.defence * Math.min(TREASURE_EFFECT.formationDisk.max, s.items.formationDisk ?? 0);
   total += TREASURE_EFFECT.beastEgg.defence * Math.min(TREASURE_EFFECT.beastEgg.max, s.items.beastEgg ?? 0);
   for (const d of s.disciples) {
