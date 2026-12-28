@@ -122,6 +122,16 @@ export function craftStatus(s: GameState, recipe: string): { text: string; ok: b
   return { text: busy ? `Waiting its turn: ${busy.name} is on a ${ITEMS[ITEMS[busy.making!].makes!].label} first.` : `Next in line for ${able[0].name}.`, ok: true };
 }
 
+/** Workshops standing ready with something wanted, but nobody on the order. */
+export function idleWorkshops(s: GameState): { post: PostId; makes: string[] }[] {
+  return (Object.keys(KIND) as PostId[]).flatMap((post) => {
+    const needs = POSTS[post].needs;
+    if ((needs && s.buildings[needs] < 1) || s.disciples.some((d) => d.post === post)) return [];
+    const makes = craftsOf(post).filter((id) => (s.items[id] ?? 0) > 0 && (s.items[ITEMS[id].makes!] ?? 0) < craftTarget(s, id)).map((id) => ITEMS[id].makes!);
+    return makes.length ? [{ post, makes }] : [];
+  });
+}
+
 /** Things made that never pile up because disciples buy them from the Contribution Hall. */
 export function boughtUp(s: GameState, item: string): number {
   if (s.policies.hall[item] === undefined || (s.items[item] ?? 0) > 1) return 0;

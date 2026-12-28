@@ -11,9 +11,11 @@ import { OnTheRoad, OrderPicker, PastTales } from '../Tales';
 
 /** The best person to put on an order: someone free in seclusion first, then whoever is best suited. */
 export function bestFor(s: GameState, post: PostId): Disciple | undefined {
+  // Not the only one on their order, if anyone else will do.
+  const only = (d: Disciple) => Number(s.disciples.filter((o) => o.post === d.post).length === 1);
   return s.disciples
     .filter((d) => isAvailable(d) && !d.hallElder && d.post !== post && !POSTS[d.post].staysHome && (!POSTS[post].minRealm || d.realm !== 'qi'))
-    .sort((a, b) => Number(b.post === 'none') - Number(a.post === 'none') || aptitude(b, post) - aptitude(a, post))[0];
+    .sort((a, b) => Number(b.post === 'none') - Number(a.post === 'none') || only(a) - only(b) || aptitude(b, post) - aptitude(a, post))[0];
 }
 
 export function ExplorePanel({ state, run }: PanelProps) {

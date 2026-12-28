@@ -3,6 +3,7 @@
 import type { Disciple, Talent as Path } from '../../sim';
 import { TALENTS as PATHS } from '../../sim';
 import { robeColor } from './robe';
+import { BLADE, WOODEN } from './weapon';
 
 const INK = '#1f2522';
 const SKINS = ['#f1d5b5', '#e2b98f', '#c99368'];
@@ -30,12 +31,13 @@ function auraSize(d: Disciple): number {
   return d.realm === 'core' ? 120 + d.layer * 6 : d.realm === 'foundation' ? 56 + d.layer * 6 : 14 + d.layer * 4;
 }
 
-function Item({ path, accent }: { path: Path; accent: string }) {
+function Item({ path, accent, blade }: { path: Path; accent: string; blade: string }) {
   switch (path) {
     case 'sword':
       return (
         <g>
-          <line x1="122" y1="146" x2="150" y2="52" stroke="#8d99a3" strokeWidth="4" strokeLinecap="round" />
+          <line x1="122" y1="146" x2="150" y2="52" stroke={INK} strokeWidth="6" strokeLinecap="round" />
+          <line x1="122" y1="146" x2="150" y2="52" stroke={blade} strokeWidth="4" strokeLinecap="round" />
           <line x1="113" y1="138" x2="133" y2="144" stroke={INK} strokeWidth="4" strokeLinecap="round" />
         </g>
       );
@@ -92,6 +94,7 @@ export function Portrait({ d, size = 120 }: { d: Disciple; size?: number }) {
   const hair = d.talent === 'body' ? 'shaved' : HAIRS[(h >>> 3) % HAIRS.length];
   const { robe, trim } = robeColors(d);
   const accent = rankOf(d) === 'core' ? '#b8862b' : PATHS[d.talent].color;
+  const blade = d.weapon ? BLADE[d.weapon] ?? BLADE.ironSword : WOODEN;
   const a = auraSize(d);
   const injured = d.injuryDays > 0;
   const cap = 'M61 70 Q60 50 80 50 Q100 50 99 70 Q92 58 80 58 Q68 58 61 70 Z';
@@ -100,6 +103,14 @@ export function Portrait({ d, size = 120 }: { d: Disciple; size?: number }) {
       <ellipse cx="80" cy="112" rx={a} ry={a * 1.25} fill={accent} opacity="0.16" />
       <ellipse cx="80" cy="112" rx={a * 0.72} ry={a * 0.9} fill={accent} opacity="0.14" />
       <ellipse cx="80" cy="190" rx="36" ry="5" fill={INK} opacity="0.15" />
+      {/* Sword cultivators hold theirs; everyone else wears it across the back. */}
+      {d.weapon && d.talent !== 'sword' && (
+        <g>
+          <line x1="122" y1="34" x2="44" y2="168" stroke={INK} strokeWidth="8" strokeLinecap="round" />
+          <line x1="122" y1="34" x2="44" y2="168" stroke={blade} strokeWidth="5" strokeLinecap="round" />
+          <line x1="100" y1="50" x2="120" y2="62" stroke="#6b4b2a" strokeWidth="5" strokeLinecap="round" />
+        </g>
+      )}
       {hair === 'long' && <path d="M60 64 Q54 100 64 118 L96 118 Q106 100 100 64 Z" fill={INK} />}
       <path d="M56 94 L32 142 L46 150 L64 112 Z" fill={robe} stroke={trim} strokeWidth="2" />
       <path d="M104 94 L128 142 L114 150 L96 112 Z" fill={robe} stroke={trim} strokeWidth="2" />
@@ -124,7 +135,7 @@ export function Portrait({ d, size = 120 }: { d: Disciple; size?: number }) {
       )}
       {(hair === 'short' || hair === 'long') && <path d="M61 72 Q58 50 80 50 Q102 50 99 72 Q94 60 80 59 Q66 60 61 72 Z" fill={INK} />}
       {hair === 'shaved' && <path d="M62 64 Q64 52 80 52 Q96 52 98 64" fill="none" stroke="#6b6257" strokeWidth="2" strokeDasharray="1 3" />}
-      <Item path={d.talent} accent={accent} />
+      <Item path={d.talent} accent={accent} blade={blade} />
       {injured && (
         <g>
           <rect x="62" y="60" width="36" height="7" rx="2" fill="#f4f1ea" stroke="#c9bfa8" transform="rotate(-8 80 63)" />

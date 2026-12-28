@@ -212,7 +212,7 @@ it('a version 8 save with a party already out loads and plays on', () => {
   const raw = JSON.parse(serialize(s, 1));
   raw.version = 8;
   const save = parseSave(JSON.stringify(raw));
-  expect(save.version).toBe(10);
+  expect(save.version).toBe(11);
   expect(save.state.disciples).toHaveLength(s.disciples.length);
   expect(bondKind(save.state.disciples[0], save.state.disciples[1])).toBe('friend');
   const later = advanceDays(save.state, 200, watch);

@@ -2,7 +2,7 @@
 import type { BackgroundId, BattleMove, BattleTactic, BuildingId, Element, SignatureKind, Grade, ItemKind, PartyOrder, PostId, Rank, RealmId, Root, Talent, Trait } from './types';
 
 export const GAME_TITLE = 'Sect Patriarch';
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 export const STORAGE_KEY = 'sect-patriarch-next';
 export const DAYS_PER_MONTH = 30;
 export const DAYS_PER_YEAR = 360;
@@ -182,6 +182,7 @@ export const ITEMS: Record<string, ItemInfo> = {
   // Talismans and scrolls, written by talisman masters and scripture keepers
   thunderTalisman: { label: 'Thunder Talisman', kind: 'talisman', icon: '⚡', value: 90, element: 'metal', text: 'Hurled from the walls: +20 defence in a raid or beast tide (up to 4 used per battle).' },
   escapeTalisman: { label: 'Escape Talisman', kind: 'talisman', icon: '🌀', value: 140, element: 'water', text: 'Carried by a party: whisks away a disciple who would have died.' },
+  practiceScroll: { label: 'Scroll of Practice', kind: 'talisman', icon: '📃', value: 40, text: 'Notes on one art, copied out by a scripture keeper. Reading it is worth three uses of a disciple\'s least practised technique.' },
   insightScroll: { label: 'Scroll of Insight', kind: 'talisman', icon: '📃', value: 600, element: 'earth', text: 'A master\'s notes: reading it raises one of their techniques a level.' },
   // Artifacts
   ironSword: { label: 'Iron Spirit Sword', kind: 'artifact', icon: '🗡️', value: 60, power: 12, element: 'metal', text: '+12 power.' },
@@ -222,12 +223,13 @@ export const ITEMS: Record<string, ItemInfo> = {
   talismanPattern: { label: 'Pattern: Talisman', kind: 'pattern', icon: '🖌️', value: 40, makes: 'talismanCharge', inputs: { herb: 1 }, days: 3, by: 'talisman', text: 'The basic warding talisman, inked with spirit herb.' },
   thunderPattern: { label: 'Pattern: Thunder Talisman', kind: 'pattern', icon: '🖌️', value: 400, makes: 'thunderTalisman', inputs: { wolfFang: 1, demonCore: 1 }, days: 5, by: 'talisman', text: 'Teaches talisman masters the Thunder Talisman.' },
   escapePattern: { label: 'Pattern: Escape Talisman', kind: 'pattern', icon: '🖌️', value: 600, tier: 2, makes: 'escapeTalisman', inputs: { serpentBile: 1, spiritMushroom: 2 }, days: 6, by: 'talisman', text: 'Teaches talisman masters the Escape Talisman.' },
+  practiceText: { label: 'Text: Scroll of Practice', kind: 'pattern', icon: '🖌️', value: 40, makes: 'practiceScroll', inputs: { herb: 2 }, days: 8, by: 'scripture', text: 'The sect\'s own notes. Scripture keepers copy them with spirit herb ink.' },
   insightText: { label: 'Text: Scroll of Insight', kind: 'pattern', icon: '🖌️', value: 1200, tier: 2, makes: 'insightScroll', inputs: { boneMarrow: 1, demonCore: 1 }, days: 10, by: 'scripture', text: 'Teaches scripture keepers to write the Scroll of Insight.' },
   ironSwordPlan: { label: 'Plan: Iron Spirit Sword', kind: 'plan', icon: '📐', value: 80, makes: 'ironSword', inputs: { ore: 5 }, days: 6, text: 'Teaches blacksmiths the Iron Spirit Sword.' },
   jadeSwordPlan: { label: 'Plan: Jade Flying Sword', kind: 'plan', icon: '📐', value: 900, tier: 2, makes: 'jadeSword', inputs: { ore: 12, demonCore: 2 }, days: 15, text: 'Teaches blacksmiths the Jade Flying Sword.' },
 };
 export const STARTING_ITEMS: Record<string, number> = {
-  basicBreath: 1, talismanPattern: 1, qiPillRecipe: 1, healPillRecipe: 1, ironSwordPlan: 1, herb: 20, ore: 10, qiPill: 3, healPill: 2,
+  basicBreath: 1, talismanPattern: 1, qiPillRecipe: 1, healPillRecipe: 1, ironSwordPlan: 1, practiceText: 1, herb: 20, ore: 10, qiPill: 3, healPill: 2,
 };
 export const LEARN_DAYS = 20; // to learn a manual, halved with a scripture keeper
 
@@ -581,14 +583,24 @@ export const TREASURE_EFFECT = {
 export const INSTITUTE_RATE = 0.8;
 /** Chance per working day that an alchemist or smith works out an unknown recipe whose ingredients are all in stock. */
 export const DISCOVER_CHANCE = 0.01;
+/** The same for smiths, talisman masters and scripture keepers, whose better pieces would otherwise take years to appear. */
+export const DISCOVER_PLAN = 0.03;
+/** Everyday pills the Hall sells only down to half their target, so the stores visibly fill. */
+export const EVERYDAY_PILLS = ['qiPill', 'mushroomPill', 'wolfBloodPill'];
+/** Days a disciple takes over a scroll before buying another. */
+export const SCROLL_REST = 30;
+/** A smith with nothing to forge digs ore for the next piece, and learns the metal, so the forge never stands dead. */
+export const SMITH_DIG = { perDay: 2, upTo: 30, skill: 0.1 };
+/** Uses of a technique one Scroll of Practice is worth. */
+export const PRACTICE_USES = 3;
 /** Chance a hunted demon drops its ground's ingredient. */
 export const DROP_CHANCE = 0.35;
 /** Days a power or strong-qi pill lasts. */
 export const BOOST_DAYS = { wolfBlood: 15, mushroom: 10 };
 /** Hall prices and stock targets for the crafted goods, for new games and upgraded saves. */
-export const NEW_HALL: Record<string, number> = { clarityPill: 90, meridianPill: 600, thunderWardPill: 380, longevityPill: 2200, daoFruit: 1500, insightScroll: 450, mushroomPill: 30, wolfBloodPill: 35, serpentElixir: 50, marrowPill: 220, lotusPill: 700, fangSword: 110, starSword: 500, boneSaber: 1600 };
+export const NEW_HALL: Record<string, number> = { clarityPill: 90, meridianPill: 600, thunderWardPill: 380, longevityPill: 2200, daoFruit: 1500, practiceScroll: 25, insightScroll: 450, mushroomPill: 30, wolfBloodPill: 35, serpentElixir: 50, marrowPill: 220, lotusPill: 700, fangSword: 110, jadeSword: 350, starSword: 500, boneSaber: 1600 };
 export const NEW_PILL_TARGETS: Record<string, number> = { clarityPill: 2, meridianPill: 1, thunderWardPill: 1, longevityPill: 1, mushroomPill: 4, wolfBloodPill: 3, serpentElixir: 2, marrowPill: 1, lotusPill: 1 };
-export const NEW_FORGE_TARGETS: Record<string, number> = { fangSword: 2, starSword: 1, boneSaber: 1, talismanCharge: 8, thunderTalisman: 4, escapeTalisman: 2, insightScroll: 1 };
+export const NEW_FORGE_TARGETS: Record<string, number> = { fangSword: 2, starSword: 1, boneSaber: 1, talismanCharge: 8, thunderTalisman: 4, escapeTalisman: 2, practiceScroll: 3, insightScroll: 1 };
 export const THUNDER = { defence: 20, max: 4 };
 
 // ---- Rival personalities and hard choices ----

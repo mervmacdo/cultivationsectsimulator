@@ -86,6 +86,8 @@ export interface Disciple {
   method: string; // cultivation method item id
   skills: string[]; // up to 3 skill item ids
   weapon: string | null; // artifact item id
+  /** Day they may next buy a scroll. */
+  readAgain?: number;
   learning: { item: string; days: number } | null;
   purse: number; // own low-grade stones
   contribution: number;
@@ -376,6 +378,10 @@ export interface GameState {
   /** After a failed trial, the next may start on this day. */
   trialAfter?: number;
   /** Results worth a pop-up: a building finished, a party home. Newest last, kept short. */
+  /** What was made and who got it, newest last, kept short: the Stores show it. */
+  ledger?: { day: number; item: string; text: string }[];
+  /** Kinds of artifact, talisman and scroll the sect has made at least once. */
+  firsts?: string[];
   news?: { id: string; day: number; icon: string; text: string }[];
   /** After a fall, raiders leave the ruins alone until this day. */
   truceUntil?: number;

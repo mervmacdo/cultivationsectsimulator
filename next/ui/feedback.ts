@@ -1,6 +1,6 @@
 // Turns "state before" and "state after" a player action into a plain result: what changed, in numbers,
 // and who it is about. Shown in a card at the bottom of the screen wherever the player has scrolled.
-import { BUILDINGS, HALL_ELDER, dailyQi, ITEMS, POSTS, RANK_LABEL, REALMS, defence, rankOf, stonesValue, trialFor, trialOdds, type GameState } from '../sim';
+import { BUILDINGS, HALL_ELDER, dailyQi, ITEMS, POSTS, RANK_LABEL, REALMS, defence, power, rankOf, stonesValue, trialFor, trialOdds, type GameState } from '../sim';
 
 export interface Result {
   id: number;
@@ -39,6 +39,19 @@ export function describe(a: GameState, b: GameState): Omit<Result, 'id' | 'ok'> 
       title ||= `${d.name} casts a technique`;
       who ??= d.id;
       lines.push(`Qi in their dantian ${Math.round(was.spirit)} → ${Math.round(d.spirit)}.`);
+    }
+    if (d.weapon && was.weapon !== d.weapon) {
+      title ||= `${ITEMS[d.weapon].icon} ${d.name} carries the ${label(d.weapon)}`;
+      who ??= d.id;
+      lines.push(`Power ${Math.round(power(a, was))} → ${Math.round(power(b, d))}. You can see it on their back in the sect view.`);
+    }
+    if (d.learning && !was.learning) {
+      title ||= `📖 ${d.name} studies the ${label(d.learning.item)}`;
+      who ??= d.id;
+    }
+    if (d.skills.concat('sig').some((k) => (d.tech?.[k]?.lvl ?? 1) > (was.tech?.[k]?.lvl ?? 1) || (d.tech?.[k]?.uses ?? 0) > (was.tech?.[k]?.uses ?? 0)) && (a.items.practiceScroll ?? 0) + (a.items.insightScroll ?? 0) > (b.items.practiceScroll ?? 0) + (b.items.insightScroll ?? 0)) {
+      title ||= `📃 ${d.name} studies a scroll`;
+      who ??= d.id;
     }
     if (was.hallElder !== d.hallElder) {
       title ||= d.hallElder === 'hall' ? `🏯 ${d.name} joins the Main Hall council` : d.hallElder ? `${d.name}: elder of the ${BUILDINGS[d.hallElder].label}` : `${d.name} steps down`;
@@ -143,7 +156,11 @@ export function describe(a: GameState, b: GameState): Omit<Result, 'id' | 'ok'> 
   }
   // Events answered and new log lines.
   if (b.events.length < a.events.length) title ||= 'Decision made';
-  const fresh = b.log.length >= a.log.length ? b.log.slice(a.log.length) : [];
+  // The log is capped, so find where the old one ended rather than counting lines.
+  const end = a.log[a.log.length - 1];
+  let from = end ? b.log.length : 0;
+  while (from > 0 && !(b.log[from - 1].day === end.day && b.log[from - 1].text === end.text)) from--;
+  const fresh = b.log.slice(from);
   for (const l of fresh.slice(-3)) if (!/takes up a new order|takes a seat on the Main Hall|is made elder of/.test(l.text)) lines.push(l.text);
   return { title: title || 'Done', lines: lines.slice(0, 7), who };
 }

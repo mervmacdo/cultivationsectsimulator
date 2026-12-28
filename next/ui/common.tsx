@@ -1,6 +1,7 @@
 import type { ActionResult, Disciple, GameState } from '../sim';
 import { BACKGROUNDS, ELEMENTS, ITEMS, POSTS, RANK_LABEL, REALMS, TALENTS, TRAITS, ageYears, ambitionText, qiFor, rankOf, realmLabel, rootName } from '../sim';
 import { Portrait } from './art/Portrait';
+import { ItemLink } from './ItemSheet';
 
 export interface PanelProps {
   state: GameState;
@@ -74,9 +75,9 @@ export function Thought({ d }: { d: Disciple }) {
 export function Kit({ d }: { d: Disciple }) {
   return (
     <div className="small kit">
-      <span title="Cultivation method">{ITEMS[d.method].icon} {ITEMS[d.method].label}</span>
-      {d.weapon && <span>{ITEMS[d.weapon].icon} {ITEMS[d.weapon].label}</span>}
-      {d.skills.map((k) => <span key={k}>{ITEMS[k].icon} {ITEMS[k].label}</span>)}
+      <span className="gear"><b>Weapon</b> {d.weapon ? <><ItemLink id={d.weapon} /> (+{ITEMS[d.weapon].power})</> : 'none yet'}</span>
+      <span className="gear"><b>Manual</b> <ItemLink id={d.method} /></span>
+      <span className="gear"><b>Arts learnt</b> {d.skills.length ? d.skills.map((k) => <ItemLink key={k} id={k} />) : 'none yet'}</span>
       {d.signature && <span className="sig">✴️ {d.signature.name}</span>}
       {(d.boosts?.wolfBlood ?? 0) > 0 && <span>🔴 Wolf blood {d.boosts!.wolfBlood}d</span>}
       {(d.boosts?.mushroom ?? 0) > 0 && <span>🟢 Mushroom pill {d.boosts!.mushroom}d</span>}

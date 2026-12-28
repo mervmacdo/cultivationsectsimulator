@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { GAME_TITLE, SECT_RANKS, dateLabel, rankGoals, renameSect, type GameState, type Speed } from '../sim';
+import { GAME_TITLE, SECT_RANKS, dateLabel, rankGoals, renameSect, setPost, type GameState, type PostId, type Speed } from '../sim';
 import { boot, useGame, type Boot } from './useGame';
 import { WorldView } from './art/World';
 import { SelectedPanel } from './panels/Selected';
@@ -57,7 +57,8 @@ function Game({ initial }: { initial: Boot }) {
   autoRef.current = autoPause;
   const onUrgent = useCallback(() => { if (autoRef.current) setSpeed(0); }, [setSpeed]);
   const { alerts, dismiss } = useAlerts(state, onUrgent);
-  const openAlert = (a: Alert) => (a.target === 'tale' ? setTale(a.ref ?? null) : a.target === 'rank' ? setTab('build') : a.target === 'world' ? setTab('world') : a.target === 'calendar' ? setTab('calendar') : a.target === 'disciple' ? select(a.ref ?? null) : setFlash((n) => n + 1));
+  const giveOrder = (ref: string) => { const [post, id] = ref.split(':'); run((s) => setPost(s, id, post as PostId)); };
+  const openAlert = (a: Alert) => (a.target === 'post' ? giveOrder(a.ref!) : a.target === 'tale' ? setTale(a.ref ?? null) : a.target === 'rank' ? setTab('build') : a.target === 'world' ? setTab('world') : a.target === 'calendar' ? setTab('calendar') : a.target === 'disciple' ? select(a.ref ?? null) : setFlash((n) => n + 1));
   const select = (id: string | null) => {
     setSelected(id);
     if (!id) return;

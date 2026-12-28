@@ -94,6 +94,14 @@ export const MIGRATIONS: Record<number, Migration> = {
     for (const d of st.disciples) if ((d.activity as string) === 'tribulation') d.activity = 'cultivating';
     return { ...save, version: 10 };
   },
+  // v11: every scripture keeper can write a basic scroll, and the Hall offers the sword most disciples dream of.
+  10: (save) => {
+    const st = save.state;
+    st.items.practiceText = Math.max(1, st.items.practiceText ?? 0);
+    st.policies.hall = { practiceScroll: NEW_HALL.practiceScroll, jadeSword: NEW_HALL.jadeSword, ...st.policies.hall };
+    st.policies.forgeTargets = { practiceScroll: NEW_FORGE_TARGETS.practiceScroll, ...st.policies.forgeTargets };
+    return { ...save, version: 11 };
+  },
 };
 
 export function serialize(state: GameState, speed: Speed): string {

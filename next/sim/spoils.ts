@@ -4,7 +4,8 @@
 import { BOOST_DAYS, GRADE_VALUE, GREEDY_TITHE, INSTITUTE_RATE, ITEMS, SELL_RATE, NEXT_REALM, PURSE_BURN, STONES_PER_POINT, TITHE, TRIBULATION_PILL } from './data';
 import { gain, pay } from './stones';
 import { chance } from './rng';
-import { addItem, log } from './state';
+import { addItem, log, note, pushNews } from './state';
+import { fulfil } from './ai';
 import type { Disciple, GameState, Grade } from './types';
 
 function keepRate(d: Disciple): number {
@@ -69,6 +70,18 @@ export function shareTreasures(s: GameState, finders: Disciple[], items: string[
   return kept;
 }
 
+/** Mutates. They take up a new weapon (how: 'buys the % from the Hall'); the old one goes back to the sect armoury for someone else. */
+export function arm(s: GameState, d: Disciple, id: string, how: string): void {
+  const old = d.weapon;
+  if (old) addItem(s, old);
+  d.weapon = id;
+  const text = `${d.name} ${how.replace('%', ITEMS[id].label)}${old ? ` and returns the ${ITEMS[old].label} to the armoury` : ''}: ${old ? ITEMS[old].power ?? 0 : 0} → ${ITEMS[id].power} weapon power.`;
+  log(s, text, 'good');
+  note(s, id, text);
+  pushNews(s, ITEMS[id].icon, text);
+  if (d.ambition?.kind === 'item' && d.ambition.target === id) fulfil(s, d);
+}
+
 /** A disciple takes a treasure for themselves and decides what to do with it. */
 export function receive(s: GameState, d: Disciple, id: string): void {
   const it = ITEMS[id];
@@ -85,9 +98,7 @@ export function receive(s: GameState, d: Disciple, id: string): void {
     return;
   }
   if (it.kind === 'artifact') {
-    if (d.weapon) addItem(s, d.weapon); // the old one goes to the sect armoury
-    d.weapon = id;
-    log(s, `${d.name} keeps the ${it.label} for themselves.`, 'good');
+    arm(s, d, id, 'keeps the % they found');
   } else if (it.kind === 'skill' || it.kind === 'method') {
     if (!d.learning) d.learning = { item: id, days: 20 };
     else d.bag.push(id);

@@ -1,7 +1,7 @@
 // Techniques are cast, not worn. Each cast spends the disciple's own spiritual qi and lasts a
 // few days: longer at higher realms, with practice (technique level), with a weapon of the same
 // element, and for library techniques, with a root that suits the technique's element.
-import { ITEMS, POSTS, SIG_EFFECTS, SIG_TECH, SKILL_TECH, SPIRIT, TECH_LEVEL } from './data';
+import { ITEMS, POSTS, PRACTICE_USES, SIG_EFFECTS, SIG_TECH, SKILL_TECH, SPIRIT, TECH_LEVEL } from './data';
 import type { TechInfo, TechUse } from './data';
 import { affinity, sigValue } from './persona';
 import { log } from './state';
@@ -65,14 +65,35 @@ export function cast(s: GameState, d: Disciple, id: string, quiet = false): bool
   d.tech ??= {};
   const t = (d.tech[id] ??= { lvl: 1, uses: 0, left: 0 });
   t.left = techDays(d, id);
-  t.uses++;
   d.fx?.push(`✨ ${techName(d, id)}`);
-  if (t.lvl < TECH_LEVEL.max && t.uses >= t.lvl * TECH_LEVEL.usesPer) {
-    t.lvl++;
-    t.uses = 0;
-    if (!quiet) log(s, `${d.name}'s ${techName(d, id)} reaches level ${t.lvl}: it lasts longer and costs less qi.`, 'good');
-  }
+  if (practise(d, id, 1) && !quiet) log(s, `${d.name}'s ${techName(d, id)} reaches level ${t.lvl}: it lasts longer and costs less qi.`, 'good');
   return true;
+}
+
+/** Mutates d. Counts uses toward the next level. True if a level was gained. */
+function practise(d: Disciple, id: string, uses: number): boolean {
+  const t = d.tech[id];
+  t.uses += uses;
+  if (t.lvl >= TECH_LEVEL.max || t.uses < t.lvl * TECH_LEVEL.usesPer) return false;
+  t.uses -= t.lvl * TECH_LEVEL.usesPer;
+  t.lvl++;
+  return true;
+}
+
+/** The technique a scroll would teach them: insight goes to their first, practice to their weakest. */
+export function scrollFor(d: Disciple, scroll: string): string | undefined {
+  const open = techIds(d).filter((id) => techLevel(d, id) < TECH_LEVEL.max);
+  return scroll === 'insightScroll' ? open[0] : scroll === 'practiceScroll' ? open.sort((a, b) => techLevel(d, a) - techLevel(d, b))[0] : undefined;
+}
+
+/** Mutates d. Reads a scroll and says what came of it. */
+export function readScroll(d: Disciple, scroll: string): string {
+  const id = scrollFor(d, scroll)!;
+  d.tech ??= {};
+  const t = (d.tech[id] ??= { lvl: 1, uses: 0, left: 0 });
+  const up = scroll === 'insightScroll' ? !!++t.lvl : practise(d, id, PRACTICE_USES);
+  d.fx?.push(`📃 ${techName(d, id)}`);
+  return up ? `${techName(d, id)} reaches level ${t.lvl}` : `practises the ${techName(d, id)} (${t.uses} of ${t.lvl * TECH_LEVEL.usesPer} uses to level ${t.lvl + 1})`;
 }
 
 /** Casts every technique they know that helps in this situation. */

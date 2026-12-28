@@ -1,6 +1,6 @@
 // New games, new disciples, and small helpers every module shares.
 import {
-  BACKGROUNDS, BUILDINGS, GIVEN, LOG_LIMIT, NEW_FORGE_TARGETS, NEW_HALL, NEW_PILL_TARGETS, SPIRIT, RIVALS, ROOT_WEIGHTS, SAVE_VERSION, STARTING_ITEMS, SURNAMES, TALENTS, TRAITS,
+  BACKGROUNDS, BUILDINGS, GIVEN, ITEMS, LOG_LIMIT, NEW_FORGE_TARGETS, NEW_HALL, NEW_PILL_TARGETS, SPIRIT, RIVALS, ROOT_WEIGHTS, SAVE_VERSION, STARTING_ITEMS, SURNAMES, TALENTS, TRAITS,
 } from './data';
 import { chance, pick, randInt, weighted } from './rng';
 import { rollPersona } from './persona';
@@ -137,6 +137,17 @@ export function ruinBuilding(s: GameState): string | null {
 export function pushNews(s: GameState, icon: string, text: string): void {
   s.news = [...(s.news ?? []), { id: newId(s, 'n'), day: s.day, icon, text }].slice(-10);
 }
+
+/** Remembers that an item was made, bought, given or used, so the player can see where things go. */
+export function note(s: GameState, item: string, text: string): void {
+  // Pills and talismans come and go daily: they get their own share so a sword is not pushed out by them.
+  const all = [...(s.ledger ?? []), { day: s.day, item, text }];
+  const same = all.filter((l) => everyday(l.item) === everyday(item));
+  s.ledger = same.length > 12 ? all.filter((l) => l !== same[0]) : all;
+}
+
+/** Things used up daily, as against swords, books and scrolls. */
+export const everyday = (item: string) => ['pill', 'material'].includes(ITEMS[item].kind);
 
 export function addItem(s: GameState, id: string, qty = 1): void {
   s.items[id] = (s.items[id] ?? 0) + qty;

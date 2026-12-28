@@ -1,5 +1,5 @@
 // The patriarch's decisions. Each returns a new state or a reason it can't happen.
-import { ALLIANCE, GIFT, EXPLORE_PARTY, EXPLORE_SITES, ELDER_SEATS, HALL_ELDER, HEIR, BUILDINGS, ERRAND_DAYS, HUNT_GROUNDS, ITEMS, NEXT_REALM, POSTS, RECRUIT_COST, SECRET_REALMS, SELL_RATE, TRIBULATION, TRIBULATION_PILL } from './data';
+import { ALLIANCE, GIFT, EXPLORE_PARTY, EXPLORE_SITES, ELDER_SEATS, HALL_ELDER, HEIR, BUILDINGS, ERRAND_DAYS, HUNT_GROUNDS, ITEMS, LEARN_DAYS, NEXT_REALM, POSTS, RECRUIT_COST, SECRET_REALMS, SELL_RATE, TRIBULATION, TRIBULATION_PILL } from './data';
 import { battleAid, battleRound, escapeWith, finishBattle } from './battle';
 import { dropCraft } from './craft';
 import { allianceNeeds, giftWait } from './diplomacy';
@@ -9,12 +9,13 @@ import { canBuild, canHunt, rankGoals, trialFor, trialOdds, TRIAL } from './rank
 import { mainHallSeats } from './rules';
 import { buildCost, buildDays, capacity, isAvailable, realmIndex } from './rules';
 import { gain, pay } from './stones';
-import { log, newId, takeItem } from './state';
+import { log, newId, note, takeItem } from './state';
 import { farewell } from './memory';
 import { callDays } from './calls';
 import { makeSignature, signatureOptions } from './persona';
-import { cast, isActive, techCost, techDays, techIds, techName } from './techniques';
-import type { BattleAid, BattleTactic, BuildingId, GameState, PartyOrder, Policies, PostId, SignatureKind, Tribulation } from './types';
+import { arm, desire } from './spoils';
+import { cast, isActive, readScroll, scrollFor, techCost, techDays, techIds, techName } from './techniques';
+import type { BattleAid, BattleTactic, BuildingId, Disciple, GameState, PartyOrder, Policies, PostId, SignatureKind, Tribulation } from './types';
 
 export type ActionResult = { ok: true; state: GameState } | { ok: false; error: string };
 
@@ -79,6 +80,38 @@ export function build(state: GameState, b: BuildingId): ActionResult {
     const days = buildDays(s, b);
     s.construction = { building: b, daysLeft: days, total: days };
     log(s, `Construction begins: ${BUILDINGS[b].label} level ${s.buildings[b] + 1}.`, 'info');
+  });
+}
+
+/** Would this artifact, manual or scroll do anything for them right now? */
+export function canUse(d: Disciple, item: string): boolean {
+  if (d.partyId) return false;
+  return ITEMS[item]?.kind === 'talisman' ? !!scrollFor(d, item) : ['artifact', 'skill', 'method'].includes(ITEMS[item]?.kind) && !(d.learning && ITEMS[item].kind !== 'artifact') && desire(d, item) > 0;
+}
+
+/** The patriarch hands an item from the stores to a disciple, who uses it at once. Free, and they are honoured. */
+export function giveItem(state: GameState, id: string, item: string): ActionResult {
+  return act(state, (s) => {
+    const d = find(s, id);
+    if (!d) return 'No such disciple.';
+    if ((s.items[item] ?? 0) < 1) return `There is no ${ITEMS[item].label} in the stores.`;
+    if (!canUse(d, item)) return `${d.name} has no use for the ${ITEMS[item].label} now.`;
+    const kind = ITEMS[item].kind;
+    if (kind === 'skill' || kind === 'method') {
+      d.learning = { item, days: LEARN_DAYS }; // the book stays in the library
+      const text = `${d.name} begins to study the ${ITEMS[item].label} on your word.`;
+      log(s, text, 'good');
+      note(s, item, text);
+    } else {
+      takeItem(s, item);
+      if (kind === 'artifact') arm(s, d, item, 'receives the % from your hand');
+      else {
+        const text = `${d.name} studies the ${ITEMS[item].label} you gave them: ${readScroll(d, item)}.`;
+        log(s, text, 'good');
+        note(s, item, text);
+      }
+    }
+    d.mood = Math.min(100, d.mood + 3);
   });
 }
 

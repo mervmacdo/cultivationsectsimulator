@@ -68,8 +68,11 @@ function rawForecast(s: GameState, d: Disciple, post: PostId): Forecast {
       const what = craftForecast(s, as, post);
       return { short: what.startsWith('a ') ? `📜 ${what.replace(/^a /, '')}` : what, long: `Writes everything below your targets in turn. First: ${what}.`, qi };
     }
-    case 'scripture':
-      return { short: `≈${r(speed * 2 * 30)} 💠/mo`, long: `Manuals learnt twice as fast for everyone. Writes Scrolls of Insight if it knows the text, otherwise copies scrolls: ≈${r(speed * 2 * 30)} stones a month.`, qi };
+    case 'scripture': {
+      const what = craftForecast(s, as, post);
+      const sells = `≈${r(speed * 2 * 30)} 💠/mo`;
+      return { short: what.startsWith('a ') ? `📃 ${what.replace(/^a /, '')}` : sells, long: `Manuals learnt twice as fast for everyone. Writes the scrolls below your targets (${what}), and between them sells copies for ${sells.replace(' 💠/mo', '')} stones a month.`, qi };
+    }
     case 'gate':
       return { short: `+${r(p * 0.7)} defence`, long: `Defends at full strength (+${r(p * 0.7)} defence over staying inside), warns of raids 4 days early, halves poaching and screens one more recruit a month.`, qi };
     case 'guardian':

@@ -1,9 +1,11 @@
 // Pop-up alerts in the top-right corner, visible whatever panel is open. They fire once per thing:
 // a new event to decide, a disciple ready to break through, a realm/auction/tournament announced or about to open.
 import { useEffect, useRef, useState } from 'react';
-import { ITEMS, NEXT_REALM, POSTS, REALMS, SECRET_REALMS, atPeak, breakthroughReady, allianceNeeds, SECT_RANKS, eventView, rankGoals, rankOf, stonesValue, upkeep, type GameState } from '../sim';
+import { ITEMS, NEXT_REALM, POSTS, REALMS, SECRET_REALMS, atPeak, breakthroughReady, allianceNeeds, SECT_RANKS, eventView, idleWorkshops, rankGoals, rankOf, stonesValue, upkeep, type GameState } from '../sim';
 
-export type AlertTarget = 'tale' | 'event' | 'calendar' | 'disciple' | 'news' | 'rank' | 'world';
+import { bestFor } from './panels/Explore';
+
+export type AlertTarget = 'tale' | 'event' | 'calendar' | 'disciple' | 'news' | 'rank' | 'world' | 'post';
 export interface Alert { key: string; icon: string; text: string; target: AlertTarget; ref?: string; urgent: boolean; at: number }
 
 const SOON = 6;
@@ -19,6 +21,11 @@ function calLabel(ref: string, kind: string): string {
 /** Everything that deserves an alert right now, keyed so each fires only once. */
 function candidates(s: GameState): Omit<Alert, 'at'>[] {
   const out: Omit<Alert, 'at'>[] = [];
+  // A workshop with wanted goods and nobody at it makes nothing, silently: say so, with the fix on the button.
+  for (const { post, makes } of idleWorkshops(s)) {
+    const d = bestFor(s, post);
+    if (d) out.push({ key: `idle-${post}`, icon: POSTS[post].icon, text: `Nobody is making ${makes.slice(0, 2).map((id) => ITEMS[id].label).join(' or ')}. ${d.name} (now ${POSTS[d.post].label}) could take the ${POSTS[post].label} order.`, target: 'post', ref: `${post}:${d.id}`, urgent: false });
+  }
   for (const e of s.events) {
     const urgent = e.kind === 'raid' || e.kind === 'fallen' || e.kind === 'call' || e.kind === 'pillClaim' || e.kind === 'theft';
     out.push({ key: `ev-${e.id}`, icon: e.kind === 'raid' ? '⚔️' : e.kind === 'fallen' ? '🔥' : e.kind === 'call' ? '📨' : e.kind === 'pillClaim' ? '🌕' : '❗', text: eventView(s, e).title.replace(/^(📨|🌕) /, ''), target: 'event', urgent });
@@ -98,7 +105,7 @@ export function Toasts({ alerts, onOpen, onDismiss }: { alerts: Alert[]; onOpen:
         <div key={a.key} className={`toast ${a.urgent ? 'urgent' : ''}`}>
           <span className="ticon">{a.icon}</span>
           <span className="ttext">{a.text}</span>
-          {a.target !== 'news' && <button className="primary small" onClick={() => { onOpen(a); onDismiss(a.key); }}>{a.target === 'calendar' ? 'Open calendar' : a.target === 'disciple' ? 'See them' : a.target === 'rank' ? 'See trial' : a.target === 'tale' ? 'Hear the story' : 'Decide'}</button>}
+          {a.target !== 'news' && <button className="primary small" onClick={() => { onOpen(a); onDismiss(a.key); }}>{a.target === 'calendar' ? 'Open calendar' : a.target === 'disciple' ? 'See them' : a.target === 'rank' ? 'See trial' : a.target === 'post' ? 'Give the order' : a.target === 'tale' ? 'Hear the story' : 'Decide'}</button>}
           <button className="link" aria-label="Dismiss" onClick={() => onDismiss(a.key)}>✕</button>
         </div>
       ))}

@@ -5,7 +5,7 @@ export * from './actions';
 export * from './stones';
 export * from './save';
 export { advanceDays } from './tick';
-export { newGame } from './state';
+export { everyday, newGame } from './state';
 export { eventView } from './events';
 export type { EventOption } from './events';
 export { ambitionText } from './ai';
@@ -17,7 +17,7 @@ export { affinity, affinityText, aptitude, learnSpeed, rootName, rootPurity, sig
 export type { SignatureOption } from './persona';
 export { maxSpirit, techIds, techInfo, techName, techCost, techDays, techLevel, isActive } from './techniques';
 export { desire } from './spoils';
-export { boughtUp, craftStatus, crafterPost } from './craft';
+export { boughtUp, idleWorkshops, craftStatus, crafterPost } from './craft';
 export { postForecast } from './forecast';
 export { heldByDisciples, ingredientsOf, recipeFor, sourcesOf } from './codex';
 export type { Source, SourceAction } from './codex';
