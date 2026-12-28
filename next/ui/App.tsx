@@ -20,6 +20,7 @@ import { BattleScene } from './BattleScene';
 import { Chronicle } from './Chronicle';
 import { OfflineModal } from './OfflineModal';
 import { TaleModal } from './Tales';
+import { NewThing } from './NewThing';
 
 const TABS = [
   { id: 'disciple', label: '👤 Disciple' },
@@ -197,7 +198,7 @@ function Game({ initial }: { initial: Boot }) {
               <div className="dashScroll"><Dashboard state={state} /></div>
             )}
             {view === 'sect' && <button className="zoomBtn mobileOnly" onClick={() => setFit(!fit)}>{fit ? '🔍 Zoom in' : '🗺️ Whole map'}</button>}
-            {speed === 0 && <div className="pausedTag">⏸ Paused</div>}
+            {(speed === 0 || !!state.reveals?.length) && <div className="pausedTag">⏸ Paused</div>}
             {follow && <button className="followTag" onClick={() => setFollow(null)}>👁 Following {state.disciples.find((d) => d.id === follow)?.name} · ✕</button>}
           </div>
           <Feed state={state} />
@@ -227,6 +228,9 @@ function Game({ initial }: { initial: Boot }) {
       {(!inScene || game.result?.ok === false) && <ResultCard result={game.result} onWatch={watch} onClose={game.dismissResult} />}
       {!inScene && <Toasts alerts={alerts} onOpen={openAlert} onDismiss={dismiss} />}
       {openTale && <TaleModal tale={openTale} onClose={() => setTale(null)} />}
+      {!inScene && !game.report && !sheet && !openTale && (
+        <NewThing state={state} run={run} onSheet={setSheet} onGo={(w) => { setTab(w); setTimeout(() => document.querySelector('.side')?.scrollIntoView({ behavior: 'smooth' }), 50); }} />
+      )}
       {game.report && <OfflineModal report={game.report} onClose={game.dismissReport} />}
     </div>
     </ItemSheetContext.Provider>

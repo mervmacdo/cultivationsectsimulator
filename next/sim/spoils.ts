@@ -4,7 +4,7 @@
 import { BOOST_DAYS, GRADE_VALUE, GREEDY_TITHE, INSTITUTE_RATE, ITEMS, SELL_RATE, NEXT_REALM, PURSE_BURN, STONES_PER_POINT, TITHE, TRIBULATION_PILL } from './data';
 import { gain, pay } from './stones';
 import { chance } from './rng';
-import { addItem, log, note, pushNews } from './state';
+import { addItem, log, meet, note, pushNews } from './state';
 import { fulfil } from './ai';
 import type { Disciple, GameState, Grade } from './types';
 
@@ -72,6 +72,7 @@ export function shareTreasures(s: GameState, finders: Disciple[], items: string[
 
 /** Mutates. They take up a new weapon (how: 'buys the % from the Hall'); the old one goes back to the sect armoury for someone else. */
 export function arm(s: GameState, d: Disciple, id: string, how: string): void {
+  meet(s, `item:${id}`);
   const old = d.weapon;
   if (old) addItem(s, old);
   d.weapon = id;
@@ -100,10 +101,14 @@ export function receive(s: GameState, d: Disciple, id: string): void {
   if (it.kind === 'artifact') {
     arm(s, d, id, 'keeps the % they found');
   } else if (it.kind === 'skill' || it.kind === 'method') {
+    meet(s, `item:${id}`);
     if (!d.learning) d.learning = { item: id, days: 20 };
     else d.bag.push(id);
     log(s, `${d.name} keeps the ${it.label} to study.`, 'good');
-  } else if (!takePill(d, id)) d.bag.push(id);
+  } else {
+    meet(s, `item:${id}`);
+    if (!takePill(d, id)) d.bag.push(id);
+  }
 }
 
 /** Pills that act the moment they are taken. False if it should be kept for later. */

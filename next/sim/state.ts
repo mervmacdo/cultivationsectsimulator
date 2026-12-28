@@ -5,6 +5,7 @@ import {
 import { chance, pick, randInt, weighted } from './rng';
 import { rollPersona } from './persona';
 import { seedBonds } from './memory';
+import { knowAll } from './newthings';
 import type { BuildingId, Disciple, GameState, LogTone, Talent, Trait } from './types';
 
 export function log(s: GameState, text: string, tone: LogTone = 'info'): void {
@@ -115,6 +116,7 @@ export function newGame(seed = Date.now() >>> 0): GameState {
   s.disciples[1].post = 'hunter';
   for (let i = 0; i < 3; i++) s.candidates.push(makeDisciple(s));
   seedBonds(s);
+  knowAll(s);
   log(s, `${s.sectName} is founded in a quiet mountain valley. Four disciples kneel before you.`, 'big');
   return s;
 }
@@ -149,7 +151,17 @@ export function note(s: GameState, item: string, text: string): void {
 /** Things used up daily, as against swords, books and scrolls. */
 export const everyday = (item: string) => ['pill', 'material'].includes(ITEMS[item].kind);
 
+/** Mutates s. The first meeting with something waits to be shown; a new recipe is not used until the patriarch says so. */
+export function meet(s: GameState, key: string): void {
+  if (s.seen?.includes(key)) return;
+  s.seen = [...(s.seen ?? []), key];
+  s.reveals = [...(s.reveals ?? []), key];
+  const id = key.replace('item:', '');
+  if (ITEMS[id]?.makes) s.craftMode = { ...s.craftMode, [id]: 'hold' };
+}
+
 export function addItem(s: GameState, id: string, qty = 1): void {
+  if (qty > 0) meet(s, `item:${id}`);
   s.items[id] = (s.items[id] ?? 0) + qty;
 }
 

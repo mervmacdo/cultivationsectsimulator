@@ -1,7 +1,7 @@
 // The patriarch's decisions. Each returns a new state or a reason it can't happen.
 import { ALLIANCE, GIFT, EXPLORE_PARTY, EXPLORE_SITES, ELDER_SEATS, HALL_ELDER, HEIR, BUILDINGS, ERRAND_DAYS, HUNT_GROUNDS, ITEMS, LEARN_DAYS, NEXT_REALM, POSTS, RECRUIT_COST, SECRET_REALMS, SELL_RATE, TRIBULATION, TRIBULATION_PILL } from './data';
 import { battleAid, battleRound, escapeWith, finishBattle } from './battle';
-import { dropCraft } from './craft';
+import { crafterPost, dropCraft } from './craft';
 import { allianceNeeds, giftWait } from './diplomacy';
 import { breakthroughNeeds, startTribulation, strike } from './tribulation';
 import { chooseEventIn } from './events';
@@ -112,6 +112,42 @@ export function giveItem(state: GameState, id: string, item: string): ActionResu
       }
     }
     d.mood = Math.min(100, d.mood + 3);
+  });
+}
+
+/** The patriarch has looked at the newest thing. */
+export function seenIt(state: GameState): ActionResult {
+  return act(state, (s) => {
+    s.reveals = (s.reveals ?? []).slice(1);
+  });
+}
+
+/** Make one of these, ahead of everything else. Optionally puts someone on the order that makes it. */
+export function orderOne(state: GameState, recipe: string, who?: string): ActionResult {
+  const r = act(state, (s) => {
+    if ((s.items[recipe] ?? 0) < 1) return `The sect does not have the ${ITEMS[recipe].label}.`;
+    s.craftMode = { ...s.craftMode, [recipe]: 'once' };
+    log(s, `You order one ${ITEMS[ITEMS[recipe].makes!].label} to be made.`, 'info');
+  });
+  return r.ok && who ? setPost(r.state, who, crafterPost(recipe)) : r;
+}
+
+/** No more of these unless ordered. */
+export function holdCraft(state: GameState, recipe: string): ActionResult {
+  return act(state, (s) => {
+    s.craftMode = { ...s.craftMode, [recipe]: 'hold' };
+  });
+}
+
+/** From now on keep this many in stock without being asked. Only once the sect has made its first. */
+export function automate(state: GameState, recipe: string, target: number): ActionResult {
+  return act(state, (s) => {
+    const makes = ITEMS[recipe].makes!;
+    if (s.craftMode?.[recipe] && !s.seen?.includes(`made:${makes}`)) return `Have the first ${ITEMS[makes].label} made before making it automatic.`;
+    const { [recipe]: _, ...rest } = s.craftMode ?? {};
+    s.craftMode = rest;
+    const key = ITEMS[recipe].kind === 'recipe' ? 'pillTargets' : 'forgeTargets';
+    s.policies[key] = { ...s.policies[key], [makes]: Math.max(1, target) };
   });
 }
 

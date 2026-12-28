@@ -2,10 +2,11 @@
 // come from, with buttons that act on it: raise its target, send hunters, open the market or calendar.
 import { createContext, useContext, useState } from 'react';
 import {
-  HUNT_GROUNDS, ITEMS, POSTS, canUse, crafterPost, craftStatus, giveItem, power, techLevel, TRIBULATION_PILL, setPost, heldByDisciples, ingredientsOf, recipeFor, setHuntGround, setPolicies, sourcesOf,
+  HUNT_GROUNDS, ITEMS, POSTS, canUse, crafterPost, craftStatus, giveItem, power, techLevel, TRIBULATION_PILL, setPost, heldByDisciples, ingredientsOf, recipeFor, setHuntGround, sourcesOf,
   type Disciple, type SourceAction,
 } from '../sim';
 import type { PanelProps } from './common';
+import { CraftControl } from './CraftControl';
 import { bestFor } from './panels/Explore';
 
 export const ItemSheetContext = createContext<(id: string) => void>(() => {});
@@ -28,8 +29,6 @@ export function ItemSheet({ state, run, id, onClose, onGo }: PanelProps & { id: 
   const close = () => { setStack([]); onClose(); };
   const recipe = recipeFor(cur);
   const known = recipe ? (state.items[recipe] ?? 0) > 0 : false;
-  const key = recipe && ITEMS[recipe].kind === 'recipe' ? 'pillTargets' : 'forgeTargets';
-  const target = recipe ? state.policies[key][cur] ?? 0 : 0;
   const ingr = ingredientsOf(state, cur);
   const sources = sourcesOf(state, cur).filter((x) => x.action?.kind !== 'craft');
   const bags = heldByDisciples(state, cur);
@@ -65,12 +64,7 @@ export function ItemSheet({ state, run, id, onClose, onGo }: PanelProps & { id: 
             <b>{known ? 'The sect knows how to make it.' : `Not known yet: the sect needs the ${ITEMS[recipe].label}.`}</b>
             {known && (
               <div className="small targetRow">
-                <span>Keep in stock</span>
-                <span>
-                  <button onClick={() => run((s) => setPolicies(s, { [key]: { ...s.policies[key], [cur]: Math.max(0, target - 1) } }))}>−</button>{' '}
-                  <strong>{target}</strong>{' '}
-                  <button onClick={() => run((s) => setPolicies(s, { [key]: { ...s.policies[key], [cur]: target + 1 } }))}>+</button>
-                </span>
+                <CraftControl state={state} run={run} recipe={recipe} />
               </div>
             )}
             {known && !state.disciples.some((d) => d.post === crafterPost(recipe)) && !craftStatus(state, recipe).ok && bestFor(state, crafterPost(recipe)) && (
@@ -130,7 +124,7 @@ export function ItemSheet({ state, run, id, onClose, onGo }: PanelProps & { id: 
 }
 
 /** Hand it to someone who can use it, and see what it would do for them. */
-function Give({ state, run, id }: PanelProps & { id: string }) {
+export function Give({ state, run, id, max = 6 }: PanelProps & { id: string; max?: number }) {
   const it = ITEMS[id];
   const giveable = ['artifact', 'skill', 'method'].includes(it.kind) || id === 'practiceScroll' || id === 'insightScroll';
   if (!giveable) return null;
@@ -145,7 +139,7 @@ function Give({ state, run, id }: PanelProps & { id: string }) {
         <div className="sheetBox">
           <b>Give it to a disciple</b>
           {who.length === 0 && <span className="small muted">Nobody at home would gain from it now.</span>}
-          {who.slice(0, 6).map((d) => (
+          {who.slice(0, max).map((d) => (
             <button key={d.id} className="small" onClick={() => run((s) => giveItem(s, d.id, id))}>🎁 {d.name} ({now(d)})</button>
           ))}
         </div>

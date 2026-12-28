@@ -13,7 +13,7 @@ import { gain } from './stones';
 import { arm, desire, foundStones, payOwn, shareTreasures, studyOwn, takePill, useOwn } from './spoils';
 import { breakBottleneck, breakerFor, epiphany, rollBottleneck } from './bottleneck';
 import { isActive, readScroll, readyFor, scrollFor, techDay } from './techniques';
-import { addItem, injure, log, note, pushNews, takeItem } from './state';
+import { addItem, injure, log, meet, note, pushNews, takeItem } from './state';
 import { regard } from './memory';
 import { canMaster, craftSpeed, craftsOf, idleReason, takeUpCraft } from './craft';
 import type { HuntGround } from './data';
@@ -229,7 +229,6 @@ function craftToward(s: GameState, d: Disciple): boolean {
     const text = `${d.name} experiments with the ingredients in store and works out how to make the ${ITEMS[ITEMS[id].makes!].label}!`;
     log(s, text, 'big');
     note(s, ITEMS[id].makes!, text);
-    pushNews(s, '💡', text);
     break;
   }
   const before = d.making;
@@ -269,6 +268,8 @@ function finishCraft(s: GameState, d: Disciple, recipe: string): void {
     log(s, `${d.name}'s craft reaches mastery ${Math.floor(d.craftSkill)}: harder recipes are now within reach.`, 'good');
   }
   const n = chance(s, sig(d, 'doubleCraft') / 100) ? 2 : 1;
+  const once = s.craftMode?.[recipe] === 'once';
+  if (once) s.seen = [...(s.seen ?? []), `item:${r.makes}`]; // shown as the first one made instead
   addItem(s, r.makes!, n);
   credit(d, r.makes!, n);
   s.craftedTotal = (s.craftedTotal ?? 0) + n;
@@ -278,10 +279,11 @@ function finishCraft(s: GameState, d: Disciple, recipe: string): void {
   const text = `${d.name} ${verb} ${n > 1 ? 'two' : /^[AEIOU]/.test(it.label) ? 'an' : 'a'} ${it.label}${n > 1 ? 's' : ''}.`;
   log(s, text, it.value >= 300 ? 'good' : 'info');
   note(s, r.makes!, text);
-  // The first of each kind is a moment for the sect.
-  if (!s.firsts?.includes(r.makes!)) {
-    s.firsts = [...(s.firsts ?? []), r.makes!];
-    if (r.kind !== 'recipe') pushNews(s, it.icon, `${text} It waits in the Stores: tap it there to give it to someone, or let disciples buy it. ${it.text}`);
+  // Made on the patriarch's order: no more until they say so, and the first is shown to them.
+  if (once) {
+    s.craftMode = { ...s.craftMode, [recipe]: 'hold' };
+    if (s.seen?.includes(`made:${r.makes}`)) pushNews(s, it.icon, `${text} It waits in the Stores, as you ordered.`);
+    meet(s, `made:${r.makes}`);
   }
 }
 
@@ -290,6 +292,8 @@ function buyFromHall(s: GameState, d: Disciple, item: string, want: () => boolea
   // The sect keeps its last tribulation pill for the sect's own tribulations.
   // Everyday pills are sold only down to half their target, or the stores would never show any.
   const reserve = ['foundationPill', 'corePill', 'thunderWardPill'].includes(item) ? 1 : EVERYDAY_PILLS.includes(item) ? Math.floor((s.policies.pillTargets[item] ?? 0) / 2) : 0;
+  // Nothing new goes on sale until the patriarch has seen it.
+  if (s.reveals?.includes(`item:${item}`) || s.reveals?.includes(`made:${item}`)) return false;
   if (price === undefined || !want() || (s.items[item] ?? 0) <= reserve || !payOwn(s, d, price)) return false;
   takeItem(s, item);
   if (ITEMS[item].kind === 'pill') note(s, item, `${d.name} buys a ${ITEMS[item].label} from the Hall and takes it.`);

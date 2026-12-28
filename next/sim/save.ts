@@ -5,6 +5,7 @@ import { advanceDays } from './tick';
 import { backfillPersona } from './persona';
 import { maxSpirit } from './techniques';
 import { seedBonds } from './memory';
+import { knowAll } from './newthings';
 import type { GameState, LogEntry } from './types';
 
 export type Speed = 0 | 1 | 2 | 5;
@@ -101,6 +102,11 @@ export const MIGRATIONS: Record<number, Migration> = {
     st.policies.hall = { practiceScroll: NEW_HALL.practiceScroll, jadeSword: NEW_HALL.jadeSword, ...st.policies.hall };
     st.policies.forgeTargets = { practiceScroll: NEW_FORGE_TARGETS.practiceScroll, ...st.policies.forgeTargets };
     return { ...save, version: 11 };
+  },
+  // v12: new things stop the clock and are shown. What the sect already knows is not new.
+  11: (save) => {
+    knowAll(save.state);
+    return { ...save, version: 12 };
   },
 };
 

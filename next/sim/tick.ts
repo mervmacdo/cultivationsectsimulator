@@ -5,6 +5,7 @@ import { partiesDay } from './parties';
 import { lifespanDays } from './rules';
 import { log } from './state';
 import { mourn } from './memory';
+import { meetPlaces } from './newthings';
 import { pillDay, theftDay } from './pillclaim';
 import { worldDay } from './world';
 import { trialDay } from './ranks';
@@ -22,6 +23,7 @@ export interface TickOptions {
 export function advanceDays(state: GameState, days: number, opts: TickOptions = {}): GameState {
   const s = structuredClone(state);
   for (let i = 0; i < days; i++) {
+    if (opts.interactive && s.reveals?.length) break; // something new waits to be looked at
     if (s.tribulation?.live || s.battle) break; // the world waits while the heavens strike or the walls are stormed
     step(s, !!opts.offline, !!opts.interactive);
   }
@@ -47,5 +49,6 @@ function step(s: GameState, offline: boolean, interactive: boolean): void {
   if (s.tribulation && !s.disciples.some((d) => d.id === s.tribulation!.discipleId)) s.tribulation = null;
   trialDay(s);
   tickEvents(s, offline, live);
+  meetPlaces(s);
   if (!s.disciples.length && !s.parties.length) fallSect(s, 'empty');
 }

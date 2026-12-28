@@ -380,8 +380,11 @@ export interface GameState {
   /** Results worth a pop-up: a building finished, a party home. Newest last, kept short. */
   /** What was made and who got it, newest last, kept short: the Stores show it. */
   ledger?: { day: number; item: string; text: string }[];
-  /** Kinds of artifact, talisman and scroll the sect has made at least once. */
-  firsts?: string[];
+  /** Everything met so far, and what still waits to be shown (keys: see newthings.ts). */
+  seen?: string[];
+  reveals?: string[];
+  /** New recipes wait for the patriarch: 'hold' makes none, 'once' makes one. Not listed = made automatically up to its target. */
+  craftMode?: Record<string, 'hold' | 'once'>;
   news?: { id: string; day: number; icon: string; text: string }[];
   /** After a fall, raiders leave the ruins alone until this day. */
   truceUntil?: number;

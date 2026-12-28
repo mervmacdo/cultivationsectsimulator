@@ -32,7 +32,7 @@ describe('things get made and used', () => {
       s = advanceDays(s, 60, { offline: true });
       expect(s.disciples.some((d) => d.weapon === 'ironSword'), `sword ${seed}`).toBe(true);
       expect(s.disciples.some((d) => d.skills.includes('flyingSword')), `book ${seed}`).toBe(true);
-      expect(s.firsts, `scroll ${seed}`).toContain('practiceScroll');
+      expect(s.seen, `scroll ${seed}`).toContain('item:practiceScroll');
       expect(s.ledger!.length).toBeGreaterThan(0);
     }
   });

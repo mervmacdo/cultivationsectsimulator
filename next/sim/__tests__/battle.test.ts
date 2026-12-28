@@ -3,6 +3,7 @@ import {
   advanceDays, aidBattle, allianceNeeds, applyOffline, chooseEvent, closeBattle, defence, eldersCommand, escapeSect, fightRound,
   newGame, parseSave, proposeAlliance, sendGift, serialize, type ActionResult, type BattleTactic, type GameState,
 } from '..';
+import { watchDays } from './watch';
 import { startBattle } from '../battle';
 
 const ok = (r: ActionResult): GameState => { if (!r.ok) throw new Error(r.error); return r.state; };
@@ -25,14 +26,14 @@ describe('battles at the walls', () => {
   it('a raid and a beast tide both wait on screen for the patriarch, and the clock stops', () => {
     let s = newGame(60);
     s.events.push({ id: 'v1', kind: 'raid', day: 0, expires: 1, ref: s.rivals[0].id });
-    s = advanceDays(s, 5, { interactive: true });
+    s = watchDays(s, 5);
     expect(s.battle?.kind).toBe('raid');
     expect(s.day).toBe(1);
     expect(applyOffline(s, 3600_000).state).toBe(s);
 
     s = advanceDays(newGame(61), 1);
     s.day = s.calendar.find((c) => c.kind === 'tide')!.opens - 1;
-    expect(advanceDays(s, 5, { interactive: true }).battle?.kind).toBe('tide');
+    expect(watchDays(s, 5).battle?.kind).toBe('tide');
   });
 
   it('reading the enemy wins battles that misreading loses', () => {

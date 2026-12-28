@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advanceDays, chooseEvent, eldersCommand, newGame, power, setHuntGround, setPost, type GameState } from '..';
+import { advanceDays, chooseEvent, eldersCommand, newGame, orderOne, power, setHuntGround, setPost, type GameState } from '..';
 import { receive, takePill } from '../spoils';
 
 function ok(r: { ok: boolean; state?: GameState; error?: string }): GameState {
@@ -68,8 +68,9 @@ describe('talismans and scrolls', () => {
       s.stones.low = 100000;
       s.truceUntil = 9999; // no raids or tides, to watch the craft alone
       s = ok(setPost(s, s.disciples[0].id, 'talisman'));
-      s = advanceDays(s, 300);
+      s = advanceDays(s, 220);
       expect(s.disciples.some((d) => d.made?.talismanCharge)).toBe(true);
+      if (s.items.thunderPattern) s = advanceDays(ok(orderOne(s, 'thunderPattern')), 40); // a new pattern waits for the order
       if (s.disciples.some((d) => d.made?.thunderTalisman)) found++;
     }
     expect(found).toBeGreaterThanOrEqual(6);

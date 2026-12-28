@@ -3,6 +3,7 @@ import {
   advanceDays, bondKind, bondOf, chooseEvent, dailyQi, eventView, newGame, parseSave, partyPower, regard, sendExplore, serialize, survivalOdds,
   type Disciple, type GameState, type PendingEvent,
 } from '..';
+import { watchDays } from './watch';
 import { bond, mourn, remember } from '../memory';
 import { likelyReaction } from '../pillclaim';
 
@@ -10,7 +11,6 @@ function ok(r: { ok: boolean; state?: GameState; error?: string }): GameState {
   if (!r.ok) throw new Error(r.error);
   return r.state!;
 }
-const watch = { interactive: true };
 const calm = (d: Disciple) => { d.traits = ['calm']; d.loyalty = 80; };
 
 // Why: Merv wants to be asked while a party is out, not only told the result at the end.
@@ -22,21 +22,21 @@ describe('expeditions that call home', () => {
   };
 
   it('the party stops and waits for the answer, then the choice becomes part of the tale', () => {
-    let s = advanceDays(depart(1), 2, watch);
+    let s = watchDays(depart(1), 2);
     const call = s.events.find((e) => e.kind === 'call')!;
     expect(call).toBeTruthy();
     const left = s.parties[0].daysLeft;
-    s = advanceDays(s, 1, watch);
+    s = watchDays(s, 1);
     expect(s.parties[0].daysLeft).toBe(left);
     s = ok(chooseEvent(s, call.id, 0));
     const line = s.parties[0].story![0];
-    s = advanceDays(s, 8, watch);
+    s = watchDays(s, 8);
     expect(s.tales!.at(-1)!.lines).toContain(line);
   });
 
   it('with no answer they follow the standing order and still come home', () => {
     for (const order of ['safe', 'together', 'treasure'] as const) {
-      const s = advanceDays(depart(2, order), 16, watch);
+      const s = watchDays(depart(2, order), 16);
       expect(s.parties).toHaveLength(0);
       expect(s.tales!.at(-1)!.lines.length).toBeGreaterThan(1);
     }
@@ -56,7 +56,7 @@ describe('expeditions that call home', () => {
       s.items.talismanCharge = 5;
       s = ok(sendExplore(s, 'drownedShrine', s.disciples.slice(0, 3).map((d) => d.id)));
       for (let i = 0; i < 25 && s.parties.length; i++) {
-        s = advanceDays(s, 1, watch);
+        s = watchDays(s, 1);
         const e = s.events.find((x) => x.kind === 'call');
         if (!e) continue;
         const v = eventView(s, e);
@@ -83,7 +83,7 @@ describe('one pill, several disciples', () => {
     return s;
   };
   const claim = (s: GameState) => {
-    const n = advanceDays(s, 1, watch);
+    const n = watchDays(s, 1);
     return { s: n, e: n.events.find((x) => x.kind === 'pillClaim') as PendingEvent };
   };
 
@@ -125,7 +125,7 @@ describe('one pill, several disciples', () => {
     const [t, v] = s.disciples;
     v.bag.push('foundationPill');
     s.theft = { thief: t.id, victim: v.id, day: 1 };
-    s = advanceDays(s, 1, watch);
+    s = watchDays(s, 1);
     const e = s.events.find((x) => x.kind === 'theft')!;
     const forgiven = ok(chooseEvent(s, e.id, 2));
     expect(regard(forgiven.disciples.find((d) => d.id === t.id)!)).toBeGreaterThan(0);
@@ -212,10 +212,10 @@ it('a version 8 save with a party already out loads and plays on', () => {
   const raw = JSON.parse(serialize(s, 1));
   raw.version = 8;
   const save = parseSave(JSON.stringify(raw));
-  expect(save.version).toBe(11);
+  expect(save.version).toBe(12);
   expect(save.state.disciples).toHaveLength(s.disciples.length);
   expect(bondKind(save.state.disciples[0], save.state.disciples[1])).toBe('friend');
-  const later = advanceDays(save.state, 200, watch);
+  const later = watchDays(save.state, 200);
   expect(later.day).toBe(s.day + 200);
   expect(later.parties.some((p) => p.id === s.parties[0].id)).toBe(false);
 });

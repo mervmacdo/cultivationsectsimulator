@@ -1,6 +1,6 @@
 // Turns "state before" and "state after" a player action into a plain result: what changed, in numbers,
 // and who it is about. Shown in a card at the bottom of the screen wherever the player has scrolled.
-import { BUILDINGS, HALL_ELDER, dailyQi, ITEMS, POSTS, RANK_LABEL, REALMS, defence, power, rankOf, stonesValue, trialFor, trialOdds, type GameState } from '../sim';
+import { BUILDINGS, HALL_ELDER, dailyQi, ITEMS, POSTS, RANK_LABEL, REALMS, craftStatus, defence, power, rankOf, stonesValue, trialFor, trialOdds, type GameState } from '../sim';
 
 export interface Result {
   id: number;
@@ -128,6 +128,13 @@ export function describe(a: GameState, b: GameState): Omit<Result, 'id' | 'ok'> 
   const df = Math.round(defence(b) - defence(a));
   if (df) lines.push(`Defence ${Math.round(defence(a))} → ${Math.round(defence(b))}.`);
   // Policies.
+  for (const id of new Set([...Object.keys(a.craftMode ?? {}), ...Object.keys(b.craftMode ?? {})])) {
+    const now = b.craftMode?.[id];
+    if (a.craftMode?.[id] === now) continue;
+    const name = label(ITEMS[id].makes!);
+    title ||= now === 'once' ? `One ${name} ordered` : now ? `${name}: only on your order` : `${name} is now made automatically`;
+    lines.push(craftStatus(b, id).text);
+  }
   for (const key of ['pillTargets', 'forgeTargets'] as const) {
     for (const id of new Set([...Object.keys(a.policies[key]), ...Object.keys(b.policies[key])])) {
       const x = a.policies[key][id] ?? 0;

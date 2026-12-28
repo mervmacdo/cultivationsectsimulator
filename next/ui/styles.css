@@ -621,3 +621,11 @@ button.link { background: none; border: none; padding: 0 0 0 2px; color: var(--s
 .ledger li { overflow-wrap: anywhere; }
 .idleShops button { margin-top: 4px; white-space: normal; text-align: left; }
 .idleShops > div { overflow-wrap: anywhere; }
+
+/* Something new, shown while the clock waits */
+.newThing { z-index: 65; }
+.newThing .modal { text-align: center; }
+.newThing .bigIcon { font-size: 3.4rem; line-height: 1.2; animation: toastIn 0.35s ease-out; }
+.newThing .row { justify-content: center; margin-top: 12px; }
+.newThing .ingr, .newThing .sheetBox, .newThing .targetRow { text-align: left; }
+.craftControl { display: inline-flex; flex-wrap: wrap; gap: 6px; }

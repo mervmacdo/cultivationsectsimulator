@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ITEMS, SELL_RATE, boughtUp, craftStatus, everyday, heldByDisciples, isAvailable, recipeFor, sell, sendErrand, setPolicies, type GameState } from '../../sim';
 import { ItemLink } from '../ItemSheet';
+import { CraftControl } from '../CraftControl';
 import { IdleWorkshops } from '../Workshops';
 import { type PanelProps } from '../common';
 
@@ -33,8 +34,6 @@ export function StoresPanel({ state, run }: PanelProps) {
     else delete next[id];
     run((s) => setPolicies(s, { hall: next }));
   };
-  const target = (key: 'pillTargets' | 'forgeTargets', id: string, n: number) =>
-    run((s) => setPolicies(s, { [key]: { ...s.policies[key], [id]: Math.max(0, n) } }));
 
   return (
     <div>
@@ -77,7 +76,7 @@ export function StoresPanel({ state, run }: PanelProps) {
                     <span>
                       <ItemLink id={id}>{it.icon} <strong>{it.label}</strong></ItemLink> {consumable && <b>× {n}</b>}
                       {manual && <span className="small muted"> · {n ? 'in the library' : 'not in the library'}{learnt(state, id).length ? ` · learnt by ${learnt(state, id).length === state.disciples.length ? 'everyone' : learnt(state, id).join(', ')}` : ''}</span>}
-                      {recipe && (known ? <span className="small muted"> · keep {tgt}</span> : <span className="small muted"> · {ITEMS[recipe].kind === 'recipe' ? 'recipe' : ITEMS[recipe].kind === 'plan' ? 'refining plan' : ITEMS[recipe].by === 'scripture' ? 'scroll text' : 'talisman pattern'} not known</span>)}
+                      {recipe && (known ? <span className="small muted"> · {state.craftMode?.[recipe] ? 'made on your order' : `keep ${tgt}`}</span> : <span className="small muted"> · {ITEMS[recipe].kind === 'recipe' ? 'recipe' : ITEMS[recipe].kind === 'plan' ? 'refining plan' : ITEMS[recipe].by === 'scripture' ? 'scroll text' : 'talisman pattern'} not known</span>)}
                       {carried(state, id).length > 0 && <span className="small good"> · carried by {carried(state, id).join(', ')}</span>}
                       {heldByDisciples(state, id) > 0 && <span className="small muted"> · {heldByDisciples(state, id)} in disciples' bags</span>}
                     </span>
@@ -103,7 +102,7 @@ export function StoresPanel({ state, run }: PanelProps) {
       })}
 
       <h3>Production targets</h3>
-      <p className="muted small">Alchemists, blacksmiths, talisman masters and scripture keepers work through everything below its target in turn, on their own. Each line says whether it is being made, and if not, why.</p>
+      <p className="muted small">Alchemists, blacksmiths, talisman masters and scripture keepers work through everything below its target in turn, on their own. A new recipe waits for you: order the first one, then you can make it automatic. Each line says whether it is being made, and if not, why.</p>
       <div className="targets">
         {Object.keys(ITEMS).filter((id) => ITEMS[id].kind === 'recipe' || ITEMS[id].kind === 'plan' || ITEMS[id].kind === 'pattern').filter((id) => (state.items[id] ?? 0) > 0).map((id) => {
           const r = ITEMS[id];
@@ -116,7 +115,7 @@ export function StoresPanel({ state, run }: PanelProps) {
               <span><ItemLink id={r.makes!} /> <span className="muted">({Object.entries(r.inputs ?? {}).map(([m, q]) => `${q} ${ITEMS[m].label}`).join(', ')})</span>
                 <span className={`craftWhy ${st.ok ? 'muted' : 'bad'}`}>{st.text}{cur > 0 && gone > 0 ? ` ${gone} made so far, but disciples buy them from the Hall (untick Hall above to keep them).` : ''}</span></span>
               <span>
-                <span className="muted">{state.items[r.makes!] ?? 0} of</span> <button onClick={() => target(key, r.makes!, cur - 1)}>−</button> <strong>{cur}</strong> <button onClick={() => target(key, r.makes!, cur + 1)}>+</button>
+                <CraftControl state={state} run={run} recipe={id} />
               </span>
             </div>
           );

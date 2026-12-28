@@ -26,6 +26,12 @@ export function craftTarget(s: GameState, recipe: string): number {
   return t[ITEMS[recipe].makes!] ?? 0;
 }
 
+/** Does the sect want one more of these made? On the patriarch's order, or up to the target. */
+function wanted(s: GameState, recipe: string): boolean {
+  const mode = s.craftMode?.[recipe];
+  return mode ? mode === 'once' : (s.items[ITEMS[recipe].makes!] ?? 0) < craftTarget(s, recipe);
+}
+
 /** Days of craft one day of work is worth. */
 export function craftSpeed(s: GameState, d: Disciple, post: PostId): number {
   const hall = HALL[post];
@@ -40,8 +46,10 @@ function blocked(s: GameState, recipe: string): string | null {
   const it = ITEMS[recipe];
   const have = s.items[it.makes!] ?? 0;
   const target = craftTarget(s, recipe);
-  if (!target) return 'the target is 0: raise it to make some';
-  if (have >= target) return `stock is at its target (${have} of ${target})`;
+  const mode = s.craftMode?.[recipe];
+  if (mode === 'hold') return s.seen?.includes(`made:${it.makes}`) ? 'made only when you order one' : 'it waits for your order to make the first one';
+  if (!mode && !target) return 'the target is 0: raise it to make some';
+  if (!mode && have >= target) return `stock is at its target (${have} of ${target})`;
   if (it.makes === 'foundationPill') {
     const wait = FOUNDATION_BREW_GAP - (s.day - (s.foundationBrewed ?? -FOUNDATION_BREW_GAP));
     if (wait > 0) return `its moonflowers ripen in ${wait} days (one brewing per half year)`;
@@ -53,7 +61,8 @@ function blocked(s: GameState, recipe: string): string | null {
 /** What this crafter could work on today. */
 function choices(s: GameState, d: Disciple, post: PostId): string[] {
   const brewing = s.disciples.some((o) => o !== d && o.making === 'foundationRecipe'); // one brewing per half year
-  return craftsOf(post).filter((id) => (s.items[id] ?? 0) > 0 && canMaster(d, id) && !blocked(s, id) && !(brewing && id === 'foundationRecipe'));
+  const ordered = (id: string) => s.craftMode?.[id] === 'once' && s.disciples.some((o) => o !== d && o.making === id); // one was asked for
+  return craftsOf(post).filter((id) => (s.items[id] ?? 0) > 0 && canMaster(d, id) && !ordered(id) && !blocked(s, id) && !(brewing && id === 'foundationRecipe'));
 }
 
 /**
@@ -66,7 +75,8 @@ export function nextCraft(s: GameState, d: Disciple, post: PostId): string | und
   const free = all.filter((id) => !taken.has(id));
   const start = (id: string) => Math.max(d.turns?.next[id] ?? 0, d.turns?.now ?? 0);
   const fill = (id: string) => (s.items[ITEMS[id].makes!] ?? 0) / craftTarget(s, id);
-  return (free.length ? free : all).sort((a, b) => start(a) - start(b) || fill(a) - fill(b))[0];
+  const asked = (id: string) => Number(s.craftMode?.[id] === 'once'); // the patriarch's own order goes first
+  return (free.length ? free : all).sort((a, b) => asked(b) - asked(a) || start(a) - start(b) || fill(a) - fill(b))[0];
 }
 
 /** Mutates s. Keeps to the piece in hand until it is done, then takes up the next and its ingredients. */
@@ -93,9 +103,9 @@ export function dropCraft(s: GameState, d: Disciple): void {
 export function idleReason(s: GameState, d: Disciple, post: PostId): string {
   const known = craftsOf(post).filter((id) => (s.items[id] ?? 0) > 0);
   if (!known.length) return 'the sect knows nothing for me to make yet';
-  const wanted = known.filter((id) => (s.items[ITEMS[id].makes!] ?? 0) < craftTarget(s, id));
-  if (!wanted.length) return 'stocks are at target: raise a target to make more';
-  const id = wanted.find((x) => canMaster(d, x)) ?? wanted[0];
+  const wants = known.filter((id) => wanted(s, id));
+  if (!wants.length) return 'stocks are at target: raise a target to make more';
+  const id = wants.find((x) => canMaster(d, x)) ?? wants[0];
   const name = ITEMS[ITEMS[id].makes!].label;
   return canMaster(d, id) ? `${name}: ${blocked(s, id)}` : `${name} needs craft mastery ${CRAFT_TIER[ITEMS[id].tier ?? 1]}, mine is ${Math.floor(d.craftSkill ?? 0)}`;
 }
@@ -108,7 +118,7 @@ export function craftStatus(s: GameState, recipe: string): { text: string; ok: b
   if (maker) return { text: `${maker.name} is making one now (${Math.min(99, Math.floor((maker.craft / it.days!) * 100))}%).`, ok: true };
   const needs = POSTS[post].needs;
   const why = blocked(s, recipe);
-  const full = (s.items[it.makes!] ?? 0) >= craftTarget(s, recipe);
+  const full = !wanted(s, recipe);
   if (why && full) return { text: `Not being made: ${why}.`, ok: true };
   if (needs && s.buildings[needs] < 1) return { text: `Not being made: the sect has no ${BUILDINGS[needs].label}.`, ok: false };
   const crew = s.disciples.filter((d) => d.post === post);
@@ -127,7 +137,7 @@ export function idleWorkshops(s: GameState): { post: PostId; makes: string[] }[]
   return (Object.keys(KIND) as PostId[]).flatMap((post) => {
     const needs = POSTS[post].needs;
     if ((needs && s.buildings[needs] < 1) || s.disciples.some((d) => d.post === post)) return [];
-    const makes = craftsOf(post).filter((id) => (s.items[id] ?? 0) > 0 && (s.items[ITEMS[id].makes!] ?? 0) < craftTarget(s, id)).map((id) => ITEMS[id].makes!);
+    const makes = craftsOf(post).filter((id) => (s.items[id] ?? 0) > 0 && wanted(s, id)).map((id) => ITEMS[id].makes!);
     return makes.length ? [{ post, makes }] : [];
   });
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { advanceDays, aidTribulation, beginBreakthrough, breakthroughReady, cancelBreakthrough, parseSave, prepareBreakthrough, serialize, closeTribulation, newGame, tribulationStrike, type GameState } from '..';
+import { watchDays } from './watch';
 
 function ok(r: { ok: boolean; state?: GameState; error?: string }): GameState {
   if (!r.ok) throw new Error(r.error);
@@ -27,8 +28,8 @@ describe('breakthroughs wait for the patriarch', () => {
     const { s, id } = peak(25);
     const prepared = ok(prepareBreakthrough(s, id));
     for (const start of [s, prepared]) {
-      for (const opts of [{ interactive: true }, {}, { offline: true }]) {
-        const later = advanceDays(start, 90, opts);
+      for (const go of [watchDays, advanceDays, (x: GameState, n: number) => advanceDays(x, n, { offline: true })]) {
+        const later = go(start, 90);
         expect(later.day).toBe(start.day + 90);
         expect(later.disciples.find((d) => d.id === id)?.realm ?? 'qi').toBe('qi');
         expect(later.tribulation?.live).toBeUndefined();
@@ -64,7 +65,7 @@ describe('breakthroughs wait for the patriarch', () => {
     raw.state.events.push({ id: 'v99', kind: 'tribulation', day: s.day, expires: s.day + 15, a: id });
     const st = parseSave(JSON.stringify(raw)).state;
     expect(st.events.some((e) => e.kind === 'tribulation')).toBe(false);
-    const later = advanceDays(st, 20, { interactive: true });
+    const later = watchDays(st, 20);
     expect(later.tribulation?.live).toBeUndefined();
     expect(ok(beginBreakthrough(st)).tribulation!.live).toBeTruthy();
   });
@@ -76,7 +77,7 @@ describe('live tribulations', () => {
     const s = liveTribulation(21);
     expect(s.tribulation?.live?.struck).toBe(0);
     const day = s.day;
-    expect(advanceDays(s, 5, { interactive: true }).day).toBe(day);
+    expect(watchDays(s, 5).day).toBe(day);
   });
 
   it("the patriarch's hand stops a whole strike, once", () => {
@@ -103,6 +104,6 @@ describe('live tribulations', () => {
     expect(s.tribulation!.live!.done).not.toBeNull();
     s = ok(closeTribulation(s));
     expect(s.tribulation).toBeNull();
-    expect(advanceDays(s, 3, { interactive: true }).day).toBe(s.day + 3);
+    expect(watchDays(s, 3).day).toBe(s.day + 3);
   });
 });
