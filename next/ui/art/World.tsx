@@ -2,7 +2,7 @@
 // to their post, work you can see, a walk home, evening cultivation. Hunters go out to the
 // Demon Woods and fight; what they gain floats up over their heads.
 import type { BuildingId, Disciple, GameState } from '../../sim';
-import { BUILDINGS, SECRET_REALMS, SECT_RANKS, TALENTS } from '../../sim';
+import { BUILDINGS, SECRET_REALMS, SECT_RANKS, TALENTS, stonesValue } from '../../sim';
 
 export const T = 16;
 export const W = 64;
@@ -159,8 +159,22 @@ function Roof({ r, color, label, level, tiers = 1 }: { r: Rect; color: string; l
       {Array.from({ length: Math.floor((w - 20) / 6) }, (_, i) => (
         <line key={i} x1={x + 12 + i * 6} y1={y + 4} x2={x + 10 + i * 6 - (i - (w - 20) / 12) * 0.5} y2={y + roofH - 1} stroke="#000" opacity="0.18" />
       ))}
-      {tiers > 1 && <path d={eave(y - roofH * 0.45, w * 0.18, roofH * 0.6)} fill={color} stroke="#1f2522" strokeWidth="1" />}
-      <path d={`M${x + 8} ${y + 3} H${x + w - 8}`} stroke="#1f2522" strokeWidth="3" strokeLinecap="round" />
+      {/* Higher levels stack more storeys upward, so a grown building visibly towers over a new one. */}
+      {Array.from({ length: tiers - 1 }, (_, i) => (
+        <g key={i}>
+          <rect x={x + w * (0.2 + i * 0.1)} y={y - roofH * (0.25 + i * 0.45)} width={w * (0.6 - i * 0.2)} height={roofH * 0.35} fill="#efe3c8" stroke="#6b5a44" strokeWidth="0.6" />
+          <path d={eave(y - roofH * (0.45 + i * 0.45), w * (0.18 + i * 0.1), roofH * 0.6)} fill={color} stroke="#1f2522" strokeWidth="1" />
+          <path d={eave(y - roofH * (0.45 + i * 0.45), w * (0.18 + i * 0.1), roofH * 0.6)} fill="url(#roofShade)" />
+        </g>
+      ))}
+      <path d={`M${x + 8} ${y + 3} H${x + w - 8}`} stroke={level >= 3 ? '#d9a93a' : '#1f2522'} strokeWidth="3" strokeLinecap="round" />
+      {level >= 4 && [0.2, 0.8].map((fx) => (
+        <g key={fx}>
+          <line x1={x + w * fx} y1={fy - 2} x2={x + w * fx} y2={fy + 5} stroke="#3b2f22" />
+          <ellipse cx={x + w * fx} cy={fy + 9} rx="4" ry="5" fill="#d2382b" stroke="#7a1f17" strokeWidth="0.6" className="lantern" />
+        </g>
+      ))}
+      {level >= 5 && <circle cx={x + w / 2} cy={y - (tiers - 1) * roofH * 0.45 - 4} r="4" fill="#f2c84b" stroke="#8a6a1f" className="glow" />}
       <path d={`M${x + 8} ${y + 3} q -3 -1 -4 -5 M${x + w - 8} ${y + 3} q 3 -1 4 -5`} stroke="#1f2522" strokeWidth="2" fill="none" />
       {label && <text x={x + w / 2} y={y + h + 13} textAnchor="middle" className="lbl">{label}{level > 1 ? ` · ${level}` : ''}</text>}
     </g>
@@ -303,6 +317,67 @@ function Tool({ post }: { post: Disciple['post'] }) {
   }
 }
 
+/** Wealth, fame and power made visible: stone lanterns line the path as renown grows, the treasury's
+ *  chests fill with stones, blossom trees are planted, and the strongest cultivator's realm shows as
+ *  qi clouds over the hall (jade for Foundation, gold for Core). */
+function Prosperity({ s, L }: { s: GameState; L: Layout }) {
+  const P = L.plots;
+  const renownTier = [50, 150, 300, 600, 1000, 2000].filter((n) => s.renown >= n).length;
+  const wealth = stonesValue(s);
+  const chests = [100, 500, 1500, 4000, 10000].filter((n) => wealth >= n).length;
+  const top = s.disciples.some((d) => d.realm === 'core') ? 'core' : s.disciples.some((d) => d.realm === 'foundation') ? 'foundation' : 'qi';
+  const pathTop = P.hall.y + P.hall.h + 1;
+  const pathLen = L.gate.y - pathTop - 1.5;
+  const cx = (P.hall.x + P.hall.w / 2) * T;
+  const blossoms = Math.min(4, renownTier + (s.sectRank ?? 0) - 1);
+  const spots: Pt[] = [
+    { x: L.c.x + 3, y: L.c.y + L.c.h * 0.62 },
+    { x: L.c.x + L.c.w - 3, y: L.c.y + L.c.h * 0.45 },
+    { x: L.mid - 7, y: L.c.y + 13 },
+    { x: L.mid + 13, y: L.c.y + L.c.h - 9 },
+  ];
+  return (
+    <g className="prosperity">
+      {Array.from({ length: renownTier }, (_, i) => {
+        const y = (pathTop + ((i + 0.5) * pathLen) / Math.max(renownTier, 3)) * T;
+        return [-1, 1].map((side) => (
+          <g key={`${i}${side}`} transform={`translate(${(L.gate.x + side * 1.9) * T} ${y})`}>
+            <rect x="-3" y="-2" width="6" height="8" fill="#9a958a" stroke="#4a4740" strokeWidth="0.6" />
+            <rect x="-4.5" y="-5" width="9" height="3.5" fill="#6f6b62" />
+            <circle cy="1" r="1.8" fill="#ffd77a" className="glow" />
+          </g>
+        ));
+      })}
+      {chests > 0 && (
+        <g transform={`translate(${(P.hall.x - 0.2) * T} ${(P.hall.y + P.hall.h + 1.4) * T})`}>
+          {Array.from({ length: chests }, (_, i) => (
+            <g key={i} transform={`translate(${(i % 3) * 13} ${-Math.floor(i / 3) * 9})`}>
+              <rect width="11" height="8" fill="#8a5a2b" stroke="#3b2414" strokeWidth="0.8" rx="1" />
+              <rect y="2.5" width="11" height="1.5" fill="#d9a93a" />
+              <circle cx="5.5" cy="-1" r="2.4" fill="#7fd6f0" stroke="#2c6f86" strokeWidth="0.6" />
+            </g>
+          ))}
+          <text x="0" y="18" className="lbl dim">Treasury</text>
+        </g>
+      )}
+      {spots.slice(0, Math.max(0, blossoms)).map((p, i) => (
+        <g key={i} transform={`translate(${p.x * T} ${p.y * T})`}>
+          <rect x="-1.5" y="0" width="3" height="9" fill="#6b4a30" />
+          {[[-5, -2], [5, -2], [0, -7], [-2, 2], [3, 2]].map(([dx, dy], j) => <circle key={j} cx={dx} cy={dy} r="5.5" fill={j % 2 ? '#f3b9c8' : '#f7cdd8'} stroke="#d78fa3" strokeWidth="0.5" />)}
+        </g>
+      ))}
+      {top !== 'qi' && (
+        <g className="qiClouds" opacity={top === 'core' ? 0.85 : 0.6}>
+          {[-1, 0, 1].map((i) => (
+            <ellipse key={i} cx={cx + i * 3.5 * T} cy={(P.hall.y - 1.2 + Math.abs(i) * 0.4) * T} rx={2.2 * T} ry={0.7 * T} fill={top === 'core' ? '#f6d77a' : '#bfe6da'} className="cloud" style={{ animationDelay: `${i}s` }} />
+          ))}
+          {top === 'core' && <rect x={cx - 3} y={0} width="6" height={P.hall.y * T} fill="#f6d77a" opacity="0.35" className="glow" />}
+        </g>
+      )}
+    </g>
+  );
+}
+
 /** Sect rank on show at the gate: one banner per rank on each side, the rank's name under the arch,
  *  red war banners while a promotion trial runs, and a burst of colour for a few days after a promotion. */
 function RankBanners({ s, gx, gy }: { s: GameState; gx: number; gy: number }) {
@@ -401,7 +476,9 @@ export function WorldView({ state, progress, selected, onSelect }: { state: Game
       <path d={`M${L.gate.x * T} ${L.gate.y * T} ${L.trail.map((p) => `L${p.x * T} ${p.y * T}`).join(' ')}`} stroke="#b9a77a" strokeWidth="7" fill="none" strokeLinejoin="round" strokeLinecap="round" opacity="0.8" />
       <text x={(W - 1) * T} y={(H - 4.6) * T} textAnchor="end" className="lbl big">To Jade Lake market, jobs and secret realms →</text>
       {/* Courtyard */}
-      <rect x={L.c.x * T} y={L.c.y * T} width={L.c.w * T} height={L.c.h * T} fill="url(#flag)" />
+      {/* Ground: packed earth for a fledgling sect, stone flags once it rises, white jade for the great. */}
+      <rect x={L.c.x * T} y={L.c.y * T} width={L.c.w * T} height={L.c.h * T} fill={(state.sectRank ?? 0) === 0 ? '#c9b48a' : 'url(#flag)'} />
+      {(state.sectRank ?? 0) >= 3 && <rect x={L.c.x * T} y={L.c.y * T} width={L.c.w * T} height={L.c.h * T} fill="#f4f1e8" opacity="0.45" />}
       <rect x={L.c.x * T} y={L.c.y * T} width={L.c.w * T} height={L.c.h * T} fill="url(#light)" />
       {/* Stone path from the gate to the hall */}
       <rect x={(L.gate.x - 1.2) * T} y={(P.hall.y + P.hall.h) * T} width={2.4 * T} height={(L.gate.y - P.hall.y - P.hall.h) * T} fill="#d9ccae" />
@@ -415,6 +492,16 @@ export function WorldView({ state, progress, selected, onSelect }: { state: Game
           {[[L.c.x, L.c.y], [L.c.x + L.c.w, L.c.y], [L.c.x, L.c.y + L.c.h], [L.c.x + L.c.w, L.c.y + L.c.h]].map(([cx, cy], i) => (
             <rect key={i} x={cx * T - 9} y={cy * T - 9} width="18" height="18" fill="#7a7468" stroke="#3d4a47" strokeWidth="2" />
           ))}
+          {/* One more watchtower pair along the side walls per wall level after the first. */}
+          {Array.from({ length: Math.max(0, b.wall - 1) }, (_, i) => {
+            const fy = L.c.y + ((i + 1) * L.c.h) / b.wall;
+            return [L.c.x, L.c.x + L.c.w].map((cx) => (
+              <g key={`${i}-${cx}`}>
+                <rect x={cx * T - 8} y={fy * T - 8} width="16" height="16" fill="#7a7468" stroke="#3d4a47" strokeWidth="2" />
+                <path d={`M${cx * T - 10} ${fy * T - 8} l10 -8 l10 8 Z`} fill="#2c3e3a" stroke="#1f2522" />
+              </g>
+            ));
+          })}
         </g>
       ) : (
         <g>
@@ -433,6 +520,7 @@ export function WorldView({ state, progress, selected, onSelect }: { state: Game
       <circle cx={(L.pond.x - 0.8) * T} cy={(L.pond.y - 0.2) * T} r="4" fill="#5f8a4a" /><circle cx={(L.pond.x + 0.6) * T} cy={(L.pond.y + 0.4) * T} r="3.5" fill="#5f8a4a" /><circle cx={(L.pond.x + 0.6) * T} cy={(L.pond.y + 0.4) * T} r="1.4" fill="#f0b8c4" />
       <rect x={L.yard.x * T} y={L.yard.y * T} width={L.yard.w * T} height={L.yard.h * T} fill="#d8c79e" stroke="#b9a678" rx="4" />
       <text x={(L.yard.x + L.yard.w / 2) * T} y={(L.yard.y + L.yard.h) * T + 12} textAnchor="middle" className="lbl">Training yard</text>
+      <Prosperity s={state} L={L} />
       {state.disciples.map((_, i) => {
         const m = mat(L, i);
         return <rect key={i} x={(m.x - 0.8) * T} y={(m.y - 0.3) * T} width={1.6 * T} height={1.1 * T} rx="3" fill="#b9a678" opacity="0.6" />;
@@ -484,7 +572,7 @@ export function WorldView({ state, progress, selected, onSelect }: { state: Game
         if (k === 'dorms') {
           return <g key={k}>{Array.from({ length: Math.max(1, lvl) }, (_, i) => <Roof key={i} r={{ x: r.x, y: r.y + i * 3, w: r.w, h: 2.4 }} color={ROOF.dorms} label={i === lvl - 1 ? 'Dormitories' : ''} level={0} />)}</g>;
         }
-        return <Roof key={k} r={r} color={ROOF[k]} label={BUILDINGS[k].label} level={lvl} tiers={k === 'hall' && lvl >= 2 ? 2 : 1} />;
+        return <Roof key={k} r={r} color={ROOF[k]} label={BUILDINGS[k].label} level={lvl} tiers={k === 'hall' ? Math.min(4, lvl) : 1 + (lvl >= 3 ? 1 : 0) + (lvl >= 5 ? 1 : 0)} />;
       })}
       {cons && b[cons.building] > 0 && (
         <text x={(P[cons.building].x + P[cons.building].w / 2) * T} y={P[cons.building].y * T - 4} textAnchor="middle" className="lbl">🏗️ {Math.round((1 - cons.daysLeft / cons.total) * 100)}%</text>

@@ -531,3 +531,7 @@ button.link { background: none; border: none; padding: 0 0 0 2px; color: var(--s
 .elderBtns button .fc { display: block; font-size: 0.7rem; opacity: 0.8; }
 .elderBtns button.on { background: var(--jade); color: white; }
 @media (max-width: 820px) { .followTag { bottom: 50px; } }
+.world .qiClouds .cloud { animation: drift 7s ease-in-out infinite alternate; }
+@keyframes drift { to { transform: translateX(14px); } }
+.world .lantern { transform-box: fill-box; transform-origin: top center; animation: sway 3s ease-in-out infinite; }
+@keyframes sway { 50% { transform: rotate(6deg); } }
