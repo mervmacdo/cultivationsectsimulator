@@ -220,7 +220,7 @@ function Figure({ x, d, pose, fight, showFx, day, selected, facing, heir }: Plac
     <g className={`fig pose-${pose}`} style={{ transform: `translate(${x.x * T}px, ${x.y * T}px)` }}>
       <g transform="scale(1.45)">
       <circle r="16" fill="transparent" />
-      {(heir || d.hallElder) && <text y="-19" textAnchor="middle" fontSize="9">{heir ? '👑' : '🏛️'}</text>}
+      {(heir || d.hallElder) && <text y="-19" textAnchor="middle" fontSize="9">{heir ? '👑' : d.hallElder === 'hall' ? '🏯' : '🏛️'}</text>}
       {selected && <circle r="15" fill="none" stroke="#b23a2e" strokeWidth="2" strokeDasharray="4 3" className="spin selRing" />}
       {d.postDay !== undefined && day - d.postDay <= 1 && <circle r="12" fill="none" stroke="#3f7d6e" strokeWidth="2.5" className="orderPing" />}
       {d.realm !== 'qi' && <circle r={d.realm === 'core' ? 15 : 13} fill={glow} opacity="0.28" className="aura" />}

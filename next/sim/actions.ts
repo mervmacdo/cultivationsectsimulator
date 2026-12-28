@@ -3,6 +3,7 @@ import { ELDER_SEATS, HALL_ELDER, HEIR, BUILDINGS, ERRAND_DAYS, HUNT_GROUNDS, IT
 import { strike } from './tribulation';
 import { chooseEventIn } from './events';
 import { canBuild, canHunt, rankGoals, trialFor, trialOdds, TRIAL } from './ranks';
+import { mainHallSeats } from './rules';
 import { buildCost, buildDays, capacity, isAvailable, realmIndex } from './rules';
 import { gain, pay } from './stones';
 import { log, newId, takeItem } from './state';
@@ -307,13 +308,24 @@ export function appointElder(state: GameState, id: string, hall: BuildingId | nu
     }
     const seats = ELDER_SEATS[s.sectRank ?? 0] ?? 0;
     if (!seats) return 'Hall elders come with rank 4, Regional Power.';
+    if (hall === 'hall') {
+      if (d.realm === 'qi') return 'Only a Foundation cultivator or higher can sit on the Main Hall council.';
+      if (d.partyId) return `${d.name} is away.`;
+      const council = s.disciples.filter((x) => x.hallElder === 'hall' && x !== d).length;
+      if (council >= mainHallSeats(s)) return `The Main Hall has ${mainHallSeats(s)} elder seats, all filled. A higher Main Hall adds seats.`;
+      d.hallElder = 'hall';
+      d.mood = Math.min(100, d.mood + 10);
+      d.fx = ['🏯 Main Hall elder'];
+      log(s, `${d.name} takes a seat on the Main Hall elder council. ${HALL_ELDER.hall!.text}`, 'good');
+      return;
+    }
     if (!HALL_ELDER[hall]) return 'That building needs no elder.';
     if (s.buildings[hall] < 1) return `Build the ${BUILDINGS[hall].label} first.`;
     if (d.realm === 'qi') return 'Only a Foundation cultivator or higher can run a hall.';
     if (d.partyId) return `${d.name} is away.`;
     const taken = s.disciples.find((x) => x.hallElder === hall && x !== d);
     if (taken) return `${taken.name} already runs the ${BUILDINGS[hall].label}.`;
-    if (!d.hallElder && s.disciples.filter((x) => x.hallElder).length >= seats) return `A sect of this rank has ${seats} elder seats, all filled.`;
+    if ((!d.hallElder || d.hallElder === 'hall') && s.disciples.filter((x) => x.hallElder && x.hallElder !== 'hall').length >= seats) return `A sect of this rank has ${seats} elder seats, all filled.`;
     d.hallElder = hall;
     d.mood = Math.min(100, d.mood + 10);
     d.fx = [`🏛️ Elder of the ${BUILDINGS[hall].label}`];

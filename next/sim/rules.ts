@@ -3,7 +3,7 @@ import {
   ALLIANCE, DROUGHT, TREASURE_EFFECT,
   ARRAY_DEFENCE, ARRAY_QI, BASE_CAPACITY, BASE_QI, BUILD_DAYS, BUILDINGS, DORM_CAPACITY, FORMATION_QI, GRADE_VALUE,
   INSTRUCTOR_QI, ITEMS, NEXT_REALM, PILL_QI, POST_QI, PURSE_BURN, PURSE_QI, REALMS, ROOT_MULT, SECLUSION_QI,
-  WALL_DEFENCE, BACKGROUNDS, MAP_TIERS, HALL_ELDER, HEIR,
+  WALL_DEFENCE, BACKGROUNDS, MAP_TIERS, HALL_ELDER, HEIR, MAIN_HALL_SEATS,
 } from './data';
 import { affinity, postSpeed, rootPurity, sig } from './persona';
 import type { Element } from './types';
@@ -55,6 +55,16 @@ export function elderOf(s: GameState, b: BuildingId): Disciple | undefined {
 /** Output multiplier a hall gets from its elder (1 when it has none). */
 export function elderBoost(s: GameState, b: BuildingId): number {
   return elderOf(s, b) ? 1 + (HALL_ELDER[b]?.work ?? 0) : 1;
+}
+
+/** Seats on the Main Hall elder council (0 below Regional Power). */
+export function mainHallSeats(s: GameState): number {
+  if ((s.sectRank ?? 0) < MAIN_HALL_SEATS.fromRank) return 0;
+  return MAIN_HALL_SEATS.base + Math.max(0, s.buildings.hall - MAIN_HALL_SEATS.perHallAbove);
+}
+
+export function mainHallElders(s: GameState): Disciple[] {
+  return s.disciples.filter((d) => d.hallElder === 'hall');
 }
 
 export function capacity(s: GameState): number {
@@ -141,7 +151,8 @@ export function buildCost(s: GameState, b: BuildingId): number {
   return BUILDINGS[b].cost * 2 ** s.buildings[b];
 }
 export function buildDays(s: GameState, b: BuildingId): number {
-  return BUILD_DAYS * (s.buildings[b] + 1);
+  const council = s.disciples.filter((d) => d.hallElder === 'hall' && isAvailable(d)).length;
+  return Math.max(1, Math.round(BUILD_DAYS * (s.buildings[b] + 1) * Math.max(0.6, 1 - (HALL_ELDER.hall?.work ?? 0) * council)));
 }
 
 export function stoneValue(st: Stones): number {

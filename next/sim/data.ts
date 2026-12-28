@@ -599,6 +599,7 @@ export const BOTTLENECK = {
 // ---- Hall elders and the heir (top sect ranks) ----
 /** What a hall gains when an elder runs it. Work halls: output x(1 + work). */
 export const HALL_ELDER: Partial<Record<BuildingId, { work?: number; text: string }>> = {
+  hall: { work: 0.1, text: 'Each Main Hall elder: construction 10% faster and +2 renown a month.' },
   garden: { work: 0.25, text: 'Gardeners grow 25% more.' },
   alchemy: { work: 0.25, text: 'Alchemists brew 25% faster.' },
   forge: { work: 0.25, text: 'Smiths forge 25% faster.' },
@@ -607,6 +608,9 @@ export const HALL_ELDER: Partial<Record<BuildingId, { work?: number; text: strin
   array: { work: 0.1, text: 'Everyone cultivates 10% faster.' },
   wall: { work: 40, text: '+40 defence, and the elder fights at full strength.' },
 };
-/** Elder seats by sect rank index. */
+/** Elder seats for the other halls, by sect rank index. */
 export const ELDER_SEATS = [0, 0, 0, 2, 4];
+/** Main Hall elder council: seats from Regional Power, one more per Main Hall level above 4. */
+export const MAIN_HALL_SEATS = { base: 3, fromRank: 3, perHallAbove: 4 };
+export const MAIN_HALL_RENOWN = 2;
 export const HEIR = { qi: 0.2, renown: 3, lossMood: 15 };

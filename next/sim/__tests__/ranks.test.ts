@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advanceDays, appointElder, chooseHeir, sendToJob, beginTrial, build, newGame, parseSave, rankGoals, serialize, setHuntGround, trialFor, trialOdds, type GameState } from '..';
+import { advanceDays, buildDays, appointElder, chooseHeir, sendToJob, beginTrial, build, newGame, parseSave, rankGoals, serialize, setHuntGround, trialFor, trialOdds, type GameState } from '..';
 
 function ok(r: { ok: boolean; state?: GameState; error?: string }): GameState {
   if (!r.ok) throw new Error(r.error);
@@ -115,5 +115,38 @@ describe('hall elders and the heir', () => {
     s = advanceDays(s, 1);
     expect(s.heir).toBeUndefined();
     expect(s.disciples[0].mood).toBeLessThan(moods[0]);
+  });
+});
+
+// Why: Merv wants a Main Hall council with 3 seats (more as it grows), and at least 2 elders to rise to Great Sect.
+describe('Main Hall council', () => {
+  const council = (n: number, hall = 4) => {
+    let s = newGame(80);
+    s.sectRank = 3;
+    s.buildings.hall = hall;
+    for (let i = 0; i < 6; i++) s.disciples.push(structuredClone(s.disciples[0]));
+    s.disciples.forEach((d, i) => { d.id = `x${i}`; d.realm = 'foundation'; });
+    for (let i = 0; i < n; i++) { const r = appointElder(s, `x${i}`, 'hall'); if (!r.ok) return { s, error: r.error }; s = r.state; }
+    return { s, error: '' };
+  };
+
+  it('has 3 seats, separate from the other halls, and more with a higher Main Hall', () => {
+    expect(council(3).error).toBe('');
+    expect(council(4).error).toContain('3 elder seats');
+    expect(council(4, 5).error).toBe('');
+    const { s } = council(3);
+    expect(ok(appointElder(s, 'x5', 'garden')).disciples.find((d) => d.id === 'x5')!.hallElder).toBe('garden');
+  });
+
+  it('the promotion to Great Sect needs at least 2 Main Hall elders', () => {
+    const goal = (n: number) => rankGoals(council(n).s).find((g) => g.text === 'Main Hall elders')!;
+    expect(goal(1).done).toBe(false);
+    expect(goal(2).done).toBe(true);
+  });
+
+  it('council elders speed up construction', () => {
+    const plain = council(0).s;
+    const full = council(3).s;
+    expect(buildDays(full, 'wall')).toBeLessThan(buildDays(plain, 'wall'));
   });
 });

@@ -1,7 +1,7 @@
 // Sect ranks: the slow climb. Each rank has goals; when all are met the patriarch can call a promotion
 // trial. Passing it raises the rank, which unlocks buildings, Main Hall levels and hunting grounds.
-import { BUILDINGS, ELDER_SEATS, HEIR, HUNT_GROUNDS } from './data';
-import { defence, power, rankOf } from './rules';
+import { BUILDINGS, ELDER_SEATS, HEIR, HUNT_GROUNDS, MAIN_HALL_RENOWN } from './data';
+import { defence, mainHallSeats, power, rankOf } from './rules';
 import { chance } from './rng';
 import { gain, stonesValue } from './stones';
 import { log, makeDisciple, pushNews } from './state';
@@ -64,7 +64,7 @@ export function rankGoals(s: GameState): Goal[] {
       ];
     case 3:
       return [
-        g('Halls run by elders', s.disciples.filter((d) => d.hallElder).length, 2),
+        g('Main Hall elders', s.disciples.filter((d) => d.hallElder === 'hall').length, 2),
         g('Allied sects', s.rivals.filter((r) => r.ally).length, 1),
         g('Hunting in the Black Serpent Marsh or beyond', ['serpentMarsh', 'boneCanyon'].includes(s.policies.huntGround ?? '') ? 1 : 0, 1),
         g('Disciples at Foundation or higher', s.disciples.filter((d) => d.realm !== 'qi').length, 3),
@@ -80,7 +80,8 @@ export function rankGoals(s: GameState): Goal[] {
 /** A Great Sect's legacy: what it can still do at the top. */
 export function legacyGoals(s: GameState): Goal[] {
   return [
-    g('Halls run by elders', s.disciples.filter((d) => d.hallElder).length, ELDER_SEATS[4]),
+    g('Main Hall council seats filled', s.disciples.filter((d) => d.hallElder === 'hall').length, mainHallSeats(s)),
+    g('Other halls run by elders', s.disciples.filter((d) => d.hallElder && d.hallElder !== 'hall').length, ELDER_SEATS[4]),
     g('An heir named', s.heir ? 1 : 0, 1),
   ];
 }
@@ -146,7 +147,12 @@ export function trialDay(s: GameState): void {
 function heirDay(s: GameState): void {
   // Elders who fell back below Foundation, or seats lost with a rank, free their halls.
   let seats = ELDER_SEATS[s.sectRank ?? 0] ?? 0;
-  for (const d of s.disciples) if (d.hallElder && (d.realm === 'qi' || seats-- <= 0)) d.hallElder = undefined;
+  let council = mainHallSeats(s);
+  for (const d of s.disciples) {
+    if (!d.hallElder) continue;
+    if (d.realm === 'qi' || (d.hallElder === 'hall' ? council-- <= 0 : seats-- <= 0)) d.hallElder = undefined;
+  }
+  if (s.day % 30 === 1) s.renown += MAIN_HALL_RENOWN * s.disciples.filter((d) => d.hallElder === 'hall' && !d.partyId).length;
   if (!s.heir) return;
   if (!s.disciples.some((d) => d.id === s.heir) && !s.parties.some((p) => p.memberIds.includes(s.heir!))) {
     s.heir = undefined;

@@ -1,5 +1,5 @@
 // The sect's rank: where it stands, what it must do to rise, and the promotion trial.
-import { BUILDINGS, ELDER_SEATS, HUNT_GROUNDS, SECT_RANKS, TRIAL, beginTrial, legacyGoals, rankGoals, trialFor, trialOdds, type Goal } from '../../sim';
+import { BUILDINGS, ELDER_SEATS, HUNT_GROUNDS, SECT_RANKS, TRIAL, beginTrial, legacyGoals, mainHallElders, mainHallSeats, rankGoals, trialFor, trialOdds, type Goal } from '../../sim';
 import { type PanelProps } from '../common';
 
 export function RankCard({ state, run }: PanelProps) {
@@ -22,8 +22,9 @@ export function RankCard({ state, run }: PanelProps) {
       </div>
       {(ELDER_SEATS[r] ?? 0) > 0 && (
         <div className="small">
-          🏛️ Hall elders ({state.disciples.filter((d) => d.hallElder).length}/{ELDER_SEATS[r]}):{' '}
-          {state.disciples.filter((d) => d.hallElder).map((d) => `${d.name} (${BUILDINGS[d.hallElder!].label})`).join(', ') || 'none yet. Appoint Foundation disciples from their page.'}
+          🏯 Main Hall council ({mainHallElders(state).length}/{mainHallSeats(state)}): {mainHallElders(state).map((d) => d.name).join(', ') || 'empty'}.
+          {' '}🏛️ Hall elders ({state.disciples.filter((d) => d.hallElder && d.hallElder !== 'hall').length}/{ELDER_SEATS[r]}):{' '}
+          {state.disciples.filter((d) => d.hallElder && d.hallElder !== 'hall').map((d) => `${d.name} (${BUILDINGS[d.hallElder!].label})`).join(', ') || 'none yet. Appoint Foundation disciples from their page.'}
           {state.heir && <> · 👑 Heir: {state.disciples.find((d) => d.id === state.heir)?.name}</>}
         </div>
       )}

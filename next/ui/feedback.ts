@@ -40,9 +40,10 @@ export function describe(a: GameState, b: GameState): Omit<Result, 'id' | 'ok'> 
       lines.push(`Qi in their dantian ${Math.round(was.spirit)} → ${Math.round(d.spirit)}.`);
     }
     if (was.hallElder !== d.hallElder) {
-      title ||= d.hallElder ? `${d.name}: elder of the ${BUILDINGS[d.hallElder].label}` : `${d.name} steps down`;
+      title ||= d.hallElder === 'hall' ? `🏯 ${d.name} joins the Main Hall council` : d.hallElder ? `${d.name}: elder of the ${BUILDINGS[d.hallElder].label}` : `${d.name} steps down`;
       who ??= d.id;
-      lines.push(d.hallElder ? `${BUILDINGS[d.hallElder].label} now has an elder: ${HALL_ELDER[d.hallElder]?.text ?? ''} ${d.name} stays home from now on. 🏛️ shows above them.` : `The ${BUILDINGS[was.hallElder!].label} loses its elder bonus.`);
+      if (d.hallElder === 'hall') lines.push(`Council ${a.disciples.filter((x) => x.hallElder === 'hall').length} → ${b.disciples.filter((x) => x.hallElder === 'hall').length} elders. ${d.name} stays home from now on; 🏯 shows above them.`);
+      else lines.push(d.hallElder ? `${BUILDINGS[d.hallElder].label} now has an elder: ${HALL_ELDER[d.hallElder]?.text ?? ''} ${d.name} stays home from now on. 🏛️ shows above them.` : `The ${BUILDINGS[was.hallElder!].label} loses its elder bonus.`);
     }
     if (b.heir === d.id && a.heir !== d.id) {
       title ||= `👑 ${d.name} named heir`;
@@ -123,6 +124,6 @@ export function describe(a: GameState, b: GameState): Omit<Result, 'id' | 'ok'> 
   // Events answered and new log lines.
   if (b.events.length < a.events.length) title ||= 'Decision made';
   const fresh = b.log.length >= a.log.length ? b.log.slice(a.log.length) : [];
-  for (const l of fresh.slice(-3)) if (!l.text.includes('takes up a new order')) lines.push(l.text);
+  for (const l of fresh.slice(-3)) if (!/takes up a new order|takes a seat on the Main Hall|is made elder of/.test(l.text)) lines.push(l.text);
   return { title: title || 'Done', lines: lines.slice(0, 7), who };
 }

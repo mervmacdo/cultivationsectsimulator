@@ -2,7 +2,7 @@
 // An order is a standing order: they repeat it every day until you change it.
 import { useState } from 'react';
 import {
-  BACKGROUNDS, ELEMENTS, ITEMS, POSTS, TALENTS, TECH_LEVEL, TITHE, TRAITS, castTechnique, isActive, maxSpirit, realmLabel, techCost, techDays, techIds, techInfo, techLevel, techName, signatureText, affinityText, aptitude, dismiss, formSignature, power, realmIndex, setPost, signatureOptions, postForecast, appointElder, chooseHeir, BUILDINGS, ELDER_SEATS, HALL_ELDER, HEIR,
+  BACKGROUNDS, ELEMENTS, ITEMS, POSTS, TALENTS, TECH_LEVEL, TITHE, TRAITS, castTechnique, isActive, maxSpirit, realmLabel, techCost, techDays, techIds, techInfo, techLevel, techName, signatureText, affinityText, aptitude, dismiss, formSignature, power, realmIndex, setPost, signatureOptions, postForecast, appointElder, chooseHeir, mainHallElders, mainHallSeats, BUILDINGS, ELDER_SEATS, HALL_ELDER, HEIR,
   type Disciple, type PostId, type SignatureKind,
 } from '../../sim';
 import { ROBE } from '../art/World';
@@ -46,8 +46,10 @@ function SectRoles({ d, state, run }: PanelProps & { d: Disciple }) {
   const rank = state.sectRank ?? 0;
   const seats = ELDER_SEATS[rank] ?? 0;
   if (!seats && rank < 4) return null;
-  const used = state.disciples.filter((x) => x.hallElder).length;
-  const halls = (Object.keys(HALL_ELDER) as (keyof typeof HALL_ELDER)[]).filter((b) => state.buildings[b] > 0);
+  const used = state.disciples.filter((x) => x.hallElder && x.hallElder !== 'hall').length;
+  const council = mainHallElders(state);
+  const councilSeats = mainHallSeats(state);
+  const halls = (Object.keys(HALL_ELDER) as (keyof typeof HALL_ELDER)[]).filter((b) => b !== 'hall' && state.buildings[b] > 0);
   const low = d.realm === 'qi';
   return (
     <div className="roles">
@@ -55,13 +57,23 @@ function SectRoles({ d, state, run }: PanelProps & { d: Disciple }) {
       {state.heir === d.id && <p className="small good">👑 Heir to the patriarch: cultivates {Math.round(HEIR.qi * 100)}% faster, +{HEIR.renown} renown a month for the sect. Losing them upsets everyone.</p>}
       {seats > 0 && (
         <div className="small">
-          <b>Hall elder</b> ({used}/{seats} seats used){d.hallElder ? `: runs the ${BUILDINGS[d.hallElder].label}. ${HALL_ELDER[d.hallElder]?.text} Stays home.` : low ? ': needs Foundation or higher.' : ':'}
+          <b>🏯 Main Hall council</b> ({council.length}/{councilSeats} seats{council.length ? `: ${council.map((x) => x.name).join(', ')}` : ''}). {HALL_ELDER.hall?.text}
+          {!low && (
+            <div className="elderBtns">
+              <button className={d.hallElder === 'hall' ? 'on' : ''} disabled={!!d.partyId || (d.hallElder !== 'hall' && council.length >= councilSeats)}
+                onClick={() => run((s) => appointElder(s, d.id, d.hallElder === 'hall' ? null : 'hall'))}>
+                🏯 {d.hallElder === 'hall' ? 'Leave the council' : council.length >= councilSeats ? 'Council full' : 'Join the Main Hall council'}
+                <span className="fc">{council.length >= councilSeats && d.hallElder !== 'hall' ? 'A higher Main Hall adds seats.' : 'Many may sit here.'}</span>
+              </button>
+            </div>
+          )}
+          <b>Hall elder</b> ({used}/{seats} seats used){d.hallElder && d.hallElder !== 'hall' ? `: runs the ${BUILDINGS[d.hallElder].label}. ${HALL_ELDER[d.hallElder]?.text} Stays home.` : low ? ': needs Foundation or higher.' : ':'}
           {!low && (
             <div className="elderBtns">
               {halls.map((b) => {
                 const other = state.disciples.find((x) => x.hallElder === b && x !== d);
                 return (
-                  <button key={b} className={d.hallElder === b ? 'on' : ''} disabled={!!other || !!d.partyId || (!d.hallElder && used >= seats)} title={HALL_ELDER[b]?.text}
+                  <button key={b} className={d.hallElder === b ? 'on' : ''} disabled={!!other || !!d.partyId || ((!d.hallElder || d.hallElder === 'hall') && used >= seats)} title={HALL_ELDER[b]?.text}
                     onClick={() => run((s) => appointElder(s, d.id, d.hallElder === b ? null : b))}>
                     {BUILDINGS[b].icon} {d.hallElder === b ? 'Step down' : other ? `${other.name.split(' ')[1] ?? other.name}` : BUILDINGS[b].label}
                     <span className="fc">{HALL_ELDER[b]?.text}</span>
