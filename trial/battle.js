@@ -53,17 +53,18 @@
   async function dash(h, b, n, last) {
     const f = h.fig, x = Math.max(f.w * 0.45, b.fig.x - b.fig.w * 0.3 - f.w * 0.2) - f.x, y = b.fig.y - f.y + f.h * 0.25;
     await over(0.16, (k) => { f.lean = -0.08 * k; f.squash = 0.05 * k; });
-    Sound.play('swing');
+    Sound.play('swing'); f.pose('act'); f.lift(true);
     let g = 0;
     await over(0.17, (k, raw) => { f.dx = x * k; f.dy = y * k; f.lean = 0.14 * (1 - k); f.squash = 0; f.zoom = 1 - 0.18 * k; if (raw > g) { g += 0.22; f.ghost(h.glow); } }, ease.in);
     slash(b.fig.cx, b.fig.cy, b.fig.h * 0.62, rnd(-0.9, 0.5), h.glow); Sound.play('steel'); Sound.play('hit');
     burst(b.fig.cx, b.fig.cy, 18, h.glow, 560); hitStop(0.07); shake(last ? 14 : 8); hurt(b, n, 1);
-    await wait(0.14);
+    await wait(0.2); f.pose('idle');
     await over(0.3, (k) => { f.dx = x * (1 - k); f.dy = y * (1 - k) - Math.sin(k * 3.14) * 40; f.lean = 0; f.zoom = 0.82 + 0.18 * k; }, ease.io);
+    f.lift(false);
   }
   async function cutIn(h) {
-    const c = $('cut'), i = c.querySelector('img'); i.src = h.src; c.style.setProperty('--robe', h.robe); c.querySelector('b').textContent = h.move;
-    crop(i, h, Math.min(W * 0.62, 330)); c.classList.remove('go'); void c.offsetWidth; c.classList.add('go');
+    const c = $('cut'), i = c.querySelector('img'); const art = h.act ?? h; i.src = art.src; c.style.setProperty('--robe', h.robe); c.querySelector('b').textContent = h.move;
+    crop(i, art, Math.min(W * 0.62, 330)); c.classList.remove('go'); void c.offsetWidth; c.classList.add('go');
     Sound.play('rise'); Sound.play('drum'); h.fig.glow(0.7, 0.9);
     for (let k = 0; k < 24; k++) spark(h.fig.cx + rnd(-60, 60), h.fig.y, 0, rnd(-260, -90), { tint: h.glow, life: rnd(0.6, 1.2), size: rnd(8, 18), drag: 0.4 });
     await wait(0.92); c.classList.remove('go');
@@ -94,7 +95,8 @@
       line = Math.min(LINE, line + 18); bars(); number(h.fig.cx, h.fig.cy - 90, '+18', 0x9ff0d5);
     },
     async thunder(h) {
-      burst(h.fig.x + h.fig.w * 0.25, h.fig.y - h.fig.h * 0.77, 26, 0x9fdcff, 420); // from the talisman in the raised hand
+      const tx = h.fig.x + h.fig.h * 0.316, ty = h.fig.y - h.fig.h * 0.837; // the talisman in the outstretched hand
+      burst(tx, ty, 26, 0x9fdcff, 420); lightning(tx, ty, 0.5, 0x7fc8ff);
       const b = alive().at(-1), y = b.fig.y - b.fig.h * 0.1;
       await over(0.5, (k) => { world.tint = PIXI.Color.shared.setValue([1 - 0.55 * k, 1 - 0.55 * k, 1 - 0.4 * k]).toNumber(); });
       for (let i = 0; i < 2; i++) { lightning(b.fig.cx + rnd(-60, 60), y, 0.2); Sound.play('steel'); flash(0xcfc4ff, 0.3, 0.2); await wait(0.24); }
@@ -104,7 +106,7 @@
       await over(0.6, (k) => { world.tint = PIXI.Color.shared.setValue([0.45 + 0.55 * k, 0.45 + 0.55 * k, 0.6 + 0.4 * k]).toNumber(); });
     },
   };
-  async function technique(h) { h.qi -= COST; await cutIn(h); await MOVES[h.kind](h); }
+  async function technique(h) { h.qi -= COST; await cutIn(h); h.fig.pose('act'); await MOVES[h.kind](h); await wait(0.25); h.fig.pose('idle'); }
   async function together() {
     for (const h of heroes) { const b = alive()[0]; if (!b) break; await dash(h, b, 16 + Math.floor(rnd(0, 6)), h === heroes.at(-1)); }
   }
@@ -114,7 +116,8 @@
     const h = heroes[Math.floor(rnd(0, 3))], f = b.fig, x = h.fig.x - f.x + f.w * 0.42, y = h.fig.y - f.y - h.fig.h * 0.12;
     if (b.king) { Sound.play('roar'); shake(6); await over(0.35, (k) => { f.zoom = 1 + 0.12 * k; f.lean = 0.04 * k; }); }
     else await over(0.2, (k) => { f.squash = 0.12 * k; });
-    await over(0.2, (k) => { f.dx = x * k; f.dy = y * k; f.squash = 0; f.zoom = 1 + 0.3 * k; }, ease.in);
+    f.pose('act'); f.lift(true);
+    await over(0.26, (k) => { f.dx = x * k; f.dy = y * k - Math.sin(k * 3.14) * f.h * 0.3; f.squash = 0; f.zoom = 1 + 0.3 * k; }, ease.in);
     if (seal) {
       Sound.play('bell'); shake(6); ring(f.cx, h.fig.cy, 190, 0x7fe0c4); burst(f.cx, h.fig.cy, 20, 0x7fe0c4, 480); power = Math.round(power * 0.3);
     } else {
@@ -122,7 +125,9 @@
       for (let i = -1; i < 2; i++) slash(h.fig.cx + i * 26, h.fig.cy, h.fig.h * 0.36, 0.9, 0xff5a3a, 0.4);
     }
     line -= power; bars(); number(h.fig.cx, Math.max(100, h.fig.cy - 40), power, 0xff8a6e, 46); h.fig.recoil(-1, seal ? 0.4 : 1);
+    await wait(0.28); f.pose('idle');
     await over(0.35, (k) => { f.dx = x * (1 - k); f.dy = y * (1 - k); f.zoom = 1.3 - 0.3 * k; f.lean = 0; }, ease.io);
+    f.lift(false);
   }
   async function beastsTurn() {
     for (const b of alive()) { if (line <= 0) return; await strike(b, b.king ? (omen ? 38 : 14) : 8); }
@@ -155,7 +160,7 @@
   function reset() {
     line = LINE; round = 0; omen = null; seal?.destroy({ children: true }); seal = null;
     heroes.forEach((h) => { h.qi = QI; });
-    beasts.forEach((b) => { b.hp = b.max; Object.assign(b.fig, { dx: 0, dy: 0, squash: 0, lean: 0, zoom: 1 }); b.fig.root.alpha = 1; });
+    beasts.forEach((b) => { b.hp = b.max; Object.assign(b.fig, { dx: 0, dy: 0, squash: 0, lean: 0, zoom: 1 }); b.fig.pose('idle'); b.fig.root.alpha = 1; });
     $('end').hidden = true; $('intro').hidden = true; $('panel').hidden = false; busy = false;
     bars(); cards(); layout(); say('Choose who acts. A technique costs two qi, and one returns each round.'); Sound.music(true); arrive();
   }
@@ -170,7 +175,7 @@
     $('stage').append(app.canvas);
     dotTex = softDot(64, [[0, '#fff'], [0.25, 'rgba(255,255,255,.75)'], [1, 'rgba(255,255,255,0)']]);
     mistTex = softDot(256, [[0, 'rgba(255,255,255,.55)'], [0.5, 'rgba(255,255,255,.2)'], [1, 'rgba(255,255,255,0)']]);
-    const all = [ART.scene, ...ART.heroes, ...ART.beasts];
+    const people = [...ART.heroes, ...ART.beasts], all = [...new Set([ART.scene, ...people, ...people.map((a) => a.act).filter(Boolean)])];
     let n = 0;
     await Promise.all(all.map(async (a) => { a.img = await load(a.src); a.tex = PIXI.Texture.from(a.img); a.tex.source.autoGenerateMipmaps = true; a.tex.source.updateMipmaps?.(); $('begin').textContent = `Loading the art: ${++n} of ${all.length}`; }));
 
@@ -178,8 +183,8 @@
     shaker.addChild(back, foesL, heroesL, front, fx);
     scene = new PIXI.Sprite(ART.scene.tex); back.addChild(scene);
     mist = [back, foesL, front].map((l) => { const m = new PIXI.Sprite(mistTex); m.anchor.set(0.5); m.tint = 0xc9b6cf; l.addChild(m); return m; });
-    beasts = ART.beasts.map((b) => ({ ...b, max: b.hp, fig: new Figure(b.tex, foesL, { wind: 0.012, breath: 0.018, tint: b.tint }) }));
-    heroes = ART.heroes.map((h) => ({ ...h, qi: QI, fig: new Figure(h.tex, heroesL, { wind: 0.009, breath: 0.006, flip: h.flip }) }));
+    beasts = ART.beasts.map((b) => ({ ...b, max: b.hp, fig: new Figure(b.tex, foesL, { wind: 0.012, breath: 0.018, tint: b.tint, act: b.act }) }));
+    heroes = ART.heroes.map((h) => ({ ...h, qi: QI, fig: new Figure(h.tex, heroesL, { wind: 0.009, breath: 0.006, flip: h.flip, act: h.act }) }));
     layout(); app.renderer.on('resize', () => { layout(); if (!$('panel').hidden) cards(); });
 
     app.ticker.add((tk) => {
@@ -198,6 +203,6 @@
   $('again').onclick = reset;
   $('charge').onclick = () => turn(together);
   $('mute').onclick = () => { const m = Sound.toggle(); $('mute').textContent = m ? 'Sound off' : 'Sound on'; $('mute').setAttribute('aria-pressed', m); };
-  window.trial = { get state() { return { busy, line, round, foes: beasts.map((b) => b.hp), qi: heroes.map((h) => h.qi) }; }, Clock }; // for the browser check
+  window.trial = { get rows() { return [foesL, heroesL].map((l) => l.children.length); }, get state() { return { busy, line, round, foes: beasts.map((b) => b.hp), qi: heroes.map((h) => h.qi) }; }, Clock }; // for the browser check
   boot().catch((e) => { $('begin').textContent = 'The scene could not load'; $('intro').querySelector('p').textContent = String(e.message ?? e); });
 }

@@ -155,34 +155,48 @@ class Figure {
   constructor(tex, layer, o) {
     this.o = o; this.tex = tex; this.root = new PIXI.Container();
     this.shade = new PIXI.Sprite(dotTex); this.shade.anchor.set(0.5); this.shade.tint = 0x0a0610; layer.addChild(this.shade, this.root);
-    this.mesh = new PIXI.MeshPlane({ texture: tex, verticesX: 7, verticesY: 14 });
-    this.light = new PIXI.Mesh({ geometry: this.mesh.geometry, texture: tex }); this.light.blendMode = 'add'; this.light.alpha = 0;
-    this.root.addChild(this.mesh, this.light); this.mesh.tint = o.tint ?? 0xffffff;
-    this.buf = this.mesh.geometry.getBuffer('aPosition'); this.rest = Float32Array.from(this.buf.data);
+    this.poses = { idle: this.skin(tex, 0.5, 1) };
+    if (o.act) this.poses.act = this.skin(o.act.tex, o.act.cx, o.act.size);
     this.phase = rnd(0, 6); this.lean = 0; this.squash = 0; this.dx = 0; this.dy = 0; this.zoom = 1; this.tw = tex.width; this.th = tex.height;
+    this.pose('idle');
+  }
+  skin(tex, cx, size) {
+    const mesh = new PIXI.MeshPlane({ texture: tex, verticesX: 7, verticesY: 14 }), light = new PIXI.Mesh({ geometry: mesh.geometry, texture: tex }), buf = mesh.geometry.getBuffer('aPosition');
+    mesh.tint = this.o.tint ?? 0xffffff; light.blendMode = 'add'; light.alpha = 0; this.root.addChild(mesh, light);
+    return { tex, mesh, light, buf, rest: Float32Array.from(buf.data), cx, size };
+  }
+  /** Brings the figure in front of everyone while it acts, then puts it back in its row. */
+  lift(on) {
+    if (on) { this.spot = [this.root.parent, this.root.parent.getChildIndex(this.root)]; heroesL.addChild(this.root); }
+    else { const [row, i] = this.spot; row.addChildAt(this.root, Math.min(i, row.children.length)); }
+  }
+  /** Switches between the painted poses. */
+  pose(name) {
+    this.now = this.poses[name] ?? this.poses.idle;
+    for (const p of Object.values(this.poses)) p.mesh.visible = p.light.visible = p === this.now;
   }
   place(x, y, h) { this.x = x; this.y = y; this.h = h; this.w = (h * this.tw) / this.th; }
   get cx() { return this.x + this.dx; }
   get cy() { return this.y + this.dy - this.h * 0.55; }
   update(t) {
-    const d = this.buf.data, r = this.rest, w = this.tw, h = this.th, wind = this.o.wind * h;
+    const p = this.now, d = p.buf.data, r = p.rest, w = p.tex.width, h = p.tex.height, wind = this.o.wind * h;
     for (let i = 0; i < d.length; i += 2) {
       const u = r[i] / w - 0.5, v = 1 - r[i + 1] / h; // v: 0 at the feet, 1 at the head
       const edge = Math.abs(u) * 2;
       d[i] = r[i] + wind * (Math.sin(t * 1.5 + this.phase) * v * 0.5 + Math.sin(t * 2.6 + v * 5 + u * 3 + this.phase) * edge * edge * 1.1 * Math.min(1, v * 3)) + this.lean * v * v * h;
       d[i + 1] = r[i + 1] - Math.sin(t * 2 + this.phase) * v * h * this.o.breath + this.squash * v * h;
     }
-    this.buf.update();
-    const s = (this.h / h) * this.zoom;
-    this.root.scale.set(s * (this.o.flip ? -1 : 1), s); this.root.pivot.set(w / 2, h);
+    p.buf.update();
+    const s = ((this.h * p.size) / h) * this.zoom;
+    this.root.scale.set(s * (this.o.flip ? -1 : 1), s); this.root.pivot.set(w * p.cx, h);
     this.root.position.set(this.x + this.dx, this.y + this.dy);
     this.shade.position.set(this.x + this.dx, this.y + this.dy - this.h * 0.03); this.shade.scale.set((this.w * 0.95) / 64, (this.h * 0.13) / 64); this.shade.alpha = 0.6 * this.root.alpha;
   }
-  glow(peak = 0.9, sec = 0.3) { return over(sec, (k) => { this.light.alpha = peak * (1 - k); }); }
+  glow(peak = 0.9, sec = 0.3) { return over(sec, (k) => { for (const p of Object.values(this.poses)) p.light.alpha = peak * (1 - k); }); }
   /** Leaves a fading copy behind while moving fast. */
   ghost(tint) {
-    const s = new PIXI.Sprite(this.tex); s.anchor.set(0.5, 1); s.position.copyFrom(this.root.position); s.scale.copyFrom(this.root.scale); s.tint = tint; s.blendMode = 'add';
-    this.root.parent.addChildAt(s, 0); over(0.32, (k) => { s.alpha = 0.4 * (1 - k); }).then(() => s.destroy());
+    const s = new PIXI.Sprite(this.now.tex); s.anchor.set(this.now.cx, 1); s.position.copyFrom(this.root.position); s.scale.copyFrom(this.root.scale); s.tint = tint; s.blendMode = 'add';
+    this.root.parent.addChildAt(s, 0); over(0.32, (k) => { s.alpha = 0.22 * (1 - k); }).then(() => s.destroy());
   }
   recoil(dir, pow = 1) {
     this.glow(); return over(0.5, (k, raw) => { const q = Math.sin(raw * Math.PI) * (1 - raw); this.dx = dir * q * 60 * pow; this.lean = (this.o.flip ? -1 : 1) * dir * q * 0.35 * pow; this.squash = q * 0.12 * pow; }, ease.line);
