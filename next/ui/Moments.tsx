@@ -1,7 +1,8 @@
 // Things that need you, shown above every tab: pending events and a tribulation being prepared.
+import { ItemLink } from './ItemSheet';
 import { useState } from 'react';
 import {
-  ITEMS, NEXT_REALM, REALMS, TRIBULATION, TRIBULATION_PILL, chooseEvent, endurance, eventView, isAvailable, realmIndex,
+  NEXT_REALM, REALMS, TRIBULATION, TRIBULATION_PILL, chooseEvent, endurance, eventView, isAvailable, realmIndex,
   setTribulation, survivalOdds, tribulationShield,
 } from '../sim';
 import { type PanelProps } from './common';
@@ -58,7 +59,7 @@ export function TribulationCard({ state, run }: PanelProps) {
         <label>
           <input type="checkbox" checked={t.usePill} disabled={!t.usePill && (state.items[pill] ?? 0) < 1}
             onChange={(e) => run((s) => setTribulation(s, { usePill: e.target.checked }))} />{' '}
-          {ITEMS[pill].icon} {ITEMS[pill].label} (−30%) · have {state.items[pill] ?? 0}
+          <ItemLink id={pill} /> (−30%) · have {state.items[pill] ?? 0}{(state.items[pill] ?? 0) < 1 ? ' · tap the name to see how to get one' : ''}
         </label>
         <label>
           🛡️ Protector (−25%):{' '}

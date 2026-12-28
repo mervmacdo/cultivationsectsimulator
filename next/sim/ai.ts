@@ -265,7 +265,9 @@ function craftToward(s: GameState, d: Disciple, kind: 'recipe' | 'plan' | 'patte
 
 function buyFromHall(s: GameState, d: Disciple, item: string, want: () => boolean, apply: () => void): boolean {
   const price = s.policies.hall[item];
-  if (price === undefined || !want() || (s.items[item] ?? 0) < 1 || !payOwn(s, d, price)) return false;
+  // The sect keeps its last tribulation pill for the sect's own tribulations.
+  const reserve = ['foundationPill', 'corePill', 'thunderWardPill'].includes(item) ? 1 : 0;
+  if (price === undefined || !want() || (s.items[item] ?? 0) <= reserve || !payOwn(s, d, price)) return false;
   takeItem(s, item);
   apply();
   return true;

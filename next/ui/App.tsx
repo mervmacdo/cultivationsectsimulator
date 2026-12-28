@@ -7,6 +7,7 @@ import { Dashboard } from './panels/Dashboard';
 import { MapView } from './art/RegionMap';
 import { Toasts, useAlerts, type Alert } from './Alerts';
 import { ResultCard } from './ResultCard';
+import { ItemSheet, ItemSheetContext } from './ItemSheet';
 import { DisciplesPanel } from './panels/Disciples';
 import { CalendarPanel } from './panels/Calendar';
 import { StoresPanel } from './panels/Stores';
@@ -102,6 +103,7 @@ function Game({ initial }: { initial: Boot }) {
       setFollow(id);
     }, 60);
   };
+  const [sheet, setSheet] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [confirmNew, setConfirmNew] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -109,6 +111,7 @@ function Game({ initial }: { initial: Boot }) {
   const upcoming = state.calendar.filter((c) => c.kind === 'realm' && state.day >= c.announce && state.day < c.opens).length;
 
   return (
+    <ItemSheetContext.Provider value={setSheet}>
     <div className={`app desktop ${game.result ? 'hasResult' : ''}`}>
       <header className="top">
         <div className="title">
@@ -209,10 +212,12 @@ function Game({ initial }: { initial: Boot }) {
         </aside>
       </div>
       <TribulationScene state={state} run={run} />
+      <ItemSheet state={state} run={run} id={sheet} onClose={() => setSheet(null)} onGo={(w) => { setTab(w); if (window.matchMedia('(max-width: 820px)').matches) setTimeout(() => document.querySelector('.side')?.scrollIntoView({ behavior: 'smooth' }), 50); }} />
       <ResultCard result={game.result} onWatch={watch} onClose={game.dismissResult} />
       <Toasts alerts={alerts} onOpen={openAlert} onDismiss={dismiss} />
       {game.report && <OfflineModal report={game.report} onClose={game.dismissReport} />}
     </div>
+    </ItemSheetContext.Provider>
   );
 }
 
