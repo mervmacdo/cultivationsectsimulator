@@ -52,7 +52,11 @@ export function ItemSheet({ state, run, id, onClose, onGo }: PanelProps & { id: 
         </div>
         <h3>{it.icon} {it.label}</h3>
         <p className="small">{it.text}{forTrib ? ' Used in tribulations: tick it on the tribulation card.' : ''}</p>
-        <p className="small"><b>In the storehouse: {state.items[cur] ?? 0}</b>{bags ? ` · ${bags} more in disciples' own bags` : ''}{state.policies.hall[cur] !== undefined ? ` · in the Contribution Hall for ${state.policies.hall[cur]} pts` : ''}</p>
+        {(it.kind === 'method' || it.kind === 'skill') ? (
+          <p className="small"><b>{(state.items[cur] ?? 0) > 0 ? 'In the library: disciples can study it there.' : 'Not in the library yet.'}</b>{' '}
+            {(() => { const who = state.disciples.filter((d) => d.method === cur || d.skills.includes(cur) || d.learning?.item === cur); return who.length ? `Learnt or studying: ${who.map((d) => d.name).join(', ')}.` : 'Nobody has learnt it.'; })()}
+          </p>
+        ) : <p className="small"><b>In the storehouse: {state.items[cur] ?? 0}</b>{bags ? ` · ${bags} more in disciples' own bags` : ''}{state.policies.hall[cur] !== undefined ? ` · in the Contribution Hall for ${state.policies.hall[cur]} pts` : ''}</p>}
 
         {recipe && (
           <div className="sheetBox">

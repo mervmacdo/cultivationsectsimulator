@@ -6,14 +6,15 @@ import { type PanelProps } from '../common';
 type Group = { label: string; ids: (s: GameState) => string[]; hint?: string };
 const all = (pred: (id: string) => boolean) => Object.keys(ITEMS).filter(pred);
 const have = (s: GameState, id: string) => (s.items[id] ?? 0) > 0;
+const learnt = (s: GameState, id: string) => s.disciples.filter((d) => d.method === id || d.skills.includes(id)).length;
 const knowsHow = (s: GameState, id: string) => { const r = recipeFor(id); return !!r && have(s, r); };
 // Pills and ingredients are always listed, at 0 too, so the player sees what is missing and can tap to find out how to get it.
 const GROUPS: Group[] = [
   { label: 'Pills', ids: (s) => all((id) => ITEMS[id].kind === 'pill').sort((a, b) => Number(have(s, b)) - Number(have(s, a)) || Number(knowsHow(s, b)) - Number(knowsHow(s, a))), hint: 'Greyed pills: recipe not known yet. Tap any pill to see its ingredients and where to find them.' },
-  { label: 'Talismans and scrolls', ids: (s) => all((id) => (ITEMS[id].kind === 'talisman' || id === 'talismanCharge') && (have(s, id) || knowsHow(s, id))) },
+  { label: 'Talismans and scrolls', ids: (s) => all((id) => ITEMS[id].kind === 'talisman' || id === 'talismanCharge').sort((a, b) => Number(have(s, b)) - Number(have(s, a)) || Number(knowsHow(s, b)) - Number(knowsHow(s, a))), hint: 'Greyed: the sect lacks the pattern or text to write it. Tap to see how to get it.' },
   { label: 'Ingredients', ids: () => all((id) => ITEMS[id].kind === 'material' && id !== 'talismanCharge'), hint: 'Tap an ingredient to see where it comes from and send hunters there.' },
   { label: 'Artifacts', ids: (s) => all((id) => ITEMS[id].kind === 'artifact' && (have(s, id) || knowsHow(s, id))) },
-  { label: 'Cultivation manuals and skills (library)', ids: (s) => all((id) => (ITEMS[id].kind === 'method' || ITEMS[id].kind === 'skill') && have(s, id)) },
+  { label: 'Cultivation manuals and skills (library)', ids: (s) => all((id) => ITEMS[id].kind === 'method' || ITEMS[id].kind === 'skill').sort((a, b) => Number(have(s, b)) - Number(have(s, a))), hint: 'Greyed: not in the library yet. Tap a manual to see where to find it and who has learnt it.' },
   { label: 'Known recipes, plans and texts', ids: (s) => all((id) => ['recipe', 'plan', 'pattern'].includes(ITEMS[id].kind) && have(s, id)) },
   { label: 'Sect treasures', ids: (s) => all((id) => ITEMS[id].kind === 'treasure' && have(s, id)) },
 ];
@@ -46,15 +47,17 @@ export function StoresPanel({ state, run }: PanelProps) {
                 const it = ITEMS[id];
                 const n = state.items[id] ?? 0;
                 const consumable = ['pill', 'artifact', 'material', 'talisman'].includes(it.kind);
+                const manual = it.kind === 'method' || it.kind === 'skill';
                 const recipe = recipeFor(id);
                 const known = recipe ? have(state, recipe) : true;
                 const key = recipe && ITEMS[recipe].kind === 'recipe' ? 'pillTargets' : 'forgeTargets';
                 const tgt = recipe ? state.policies[key][id] ?? 0 : 0;
                 return (
-                  <li key={id} className={`storeRow ${!n && !known ? 'unknown' : ''}`}>
+                  <li key={id} className={`storeRow ${(!n && !known) || (manual && !n) ? 'unknown' : ''}`}>
                     <span>
                       <ItemLink id={id}>{it.icon} <strong>{it.label}</strong></ItemLink> {consumable && <b>× {n}</b>}
-                      {recipe && (known ? <span className="small muted"> · keep {tgt}{n < tgt ? ' (making more)' : ''}</span> : <span className="small muted"> · recipe not known</span>)}
+                      {manual && <span className="small muted"> · {n ? 'in the library' : 'not in the library'}{learnt(state, id) ? ` · learnt by ${learnt(state, id)}` : ''}</span>}
+                      {recipe && (known ? <span className="small muted"> · keep {tgt}{n < tgt ? ' (making more)' : ''}</span> : <span className="small muted"> · {ITEMS[recipe].kind === 'recipe' ? 'recipe' : ITEMS[recipe].kind === 'plan' ? 'refining plan' : ITEMS[recipe].by === 'scripture' ? 'scroll text' : 'talisman pattern'} not known</span>)}
                       {heldByDisciples(state, id) > 0 && <span className="small muted"> · {heldByDisciples(state, id)} in disciples' bags</span>}
                     </span>
                     {n > 0 && (
