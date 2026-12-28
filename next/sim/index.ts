@@ -21,3 +21,7 @@ export type { Source, SourceAction } from './codex';
 export { SECT_RANKS, TRIAL, canBuild, canHunt, legacyGoals, rankGoals, trialFor, trialOdds } from './ranks';
 export type { Goal, SectRank, Trial } from './ranks';
 export type { Forecast } from './forecast';
+export { bondKind, bondOf, masterOf, partyBond, regard, studentsOf } from './memory';
+export type { BondKind } from './memory';
+export { partyLabel } from './calls';
+export { claimOf, likelyReaction } from './pillclaim';

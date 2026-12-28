@@ -4,6 +4,7 @@ import { MS_PER_DAY, NEW_FORGE_TARGETS, NEW_HALL, NEW_PILL_TARGETS, OFFLINE_CAP_
 import { advanceDays } from './tick';
 import { backfillPersona } from './persona';
 import { maxSpirit } from './techniques';
+import { seedBonds } from './memory';
 import type { GameState, LogEntry } from './types';
 
 export type Speed = 0 | 1 | 2 | 5;
@@ -78,6 +79,12 @@ export const MIGRATIONS: Record<number, Migration> = {
     save.state.sectRank = rankForExisting(save.state);
     save.state.rankSince = save.state.day;
     return { ...save, version: 8 };
+  },
+  // v9: memories, bonds and expeditions that call home. The people already here get their first friends and rivals.
+  8: (save) => {
+    seedBonds(save.state);
+    save.state.allotment = save.state.day + 3;
+    return { ...save, version: 9 };
   },
 };
 

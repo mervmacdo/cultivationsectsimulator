@@ -7,6 +7,8 @@ import { isAvailable, onPost, realmIndex } from './rules';
 import { injure, log, takeItem } from './state';
 import { isActive, readyFor } from './techniques';
 import { useOwn } from './spoils';
+import { bond, mourn, remember } from './memory';
+import { claimantsFor, passOver } from './pillclaim';
 import { progressAmbition } from './ai';
 import type { Disciple, GameState, RealmId, Tribulation } from './types';
 
@@ -15,7 +17,7 @@ export function tribulationShield(s: GameState, t: Tribulation): number {
   if (!d) return 0;
   let shield = 0;
   const pill = TRIBULATION_PILL[d.realm];
-  if (t.usePill && (s.items[pill] ?? 0) > 0) shield += TRIBULATION.pill * affinity(d, ITEMS[pill].element);
+  if (d.bag?.includes(pill) || (t.usePill && (s.items[pill] ?? 0) > 0)) shield += TRIBULATION.pill * affinity(d, ITEMS[pill].element);
   const prot = t.protectorId ? s.disciples.find((x) => x.id === t.protectorId) : undefined;
   if (prot && isAvailable(prot) && realmIndex(prot.realm) >= 1) shield += TRIBULATION.protector;
   shield += Math.min(0.3, s.buildings.array * TRIBULATION.arrayPerLevel);
@@ -57,12 +59,15 @@ function prepare(s: GameState, t: Tribulation, d: Disciple): number {
   if (ward) log(s, `${d.name} swallows a Thunder-Warding Pill.`, 'good');
   if (d.spirit < before) log(s, `${d.name} pours their qi into their techniques to meet the lightning (${Math.round(before - d.spirit)} qi).`, 'info');
   const pill = TRIBULATION_PILL[d.realm];
-  if (!(t.usePill && (s.items[pill] ?? 0) > 0) && useOwn(d, pill)) {
+  const own = useOwn(d, pill);
+  if (own) {
     s.items[pill] = (s.items[pill] ?? 0) + 1;
     t.usePill = true;
-    log(s, `${d.name} swallows the ${ITEMS[pill].label} they kept from their own share.`, 'good');
+    log(s, `${d.name} swallows the ${ITEMS[pill].label} they carry.`, 'good');
   }
   const shield = tribulationShield(s, t) + ward;
+  // The sect's pill, taken without asking those who hoped for it.
+  if (t.usePill && !own && pill === 'foundationPill' && (s.items[pill] ?? 0) > 0) passOver(s, d, claimantsFor(s).filter((x) => x !== d));
   if (t.usePill) takeItem(s, TRIBULATION_PILL[d.realm]);
   takeItem(s, 'talismanCharge', Math.min(4, t.talismans, s.items.talismanCharge ?? 0));
   return shield;
@@ -93,7 +98,7 @@ export function resolveTribulation(s: GameState, offline: boolean): void {
     }
     log(s, `Wave ${w} strikes for ${dmg}. ${d.name} endures.`, 'info');
   }
-  finish(s, d, next, hp, offline);
+  finish(s, d, next, hp, offline, t);
 }
 
 /** Mutates s. Opens a live tribulation the player watches strike by strike. */
@@ -124,10 +129,10 @@ export function strike(s: GameState): boolean {
   L.block = 0;
   if (L.hp <= 0) {
     log(s, `Strike ${L.struck} hits for ${dmg}. ${d.name} falls.`, 'bad');
-    L.done = finish(s, d, next, L.hp, false);
+    L.done = finish(s, d, next, L.hp, false, t);
   } else if (L.struck >= L.waves) {
     log(s, `Strike ${L.struck} hits for ${dmg}. ${d.name} endures.`, 'info');
-    L.done = finish(s, d, next, L.hp, false);
+    L.done = finish(s, d, next, L.hp, false, t);
   } else {
     log(s, `Strike ${L.struck} hits for ${dmg}. ${d.name} endures.`, 'info');
   }
@@ -135,7 +140,13 @@ export function strike(s: GameState): boolean {
 }
 
 /** Applies the result. Returns what happened. */
-function finish(s: GameState, d: Disciple, next: RealmId, hp: number, offline: boolean): 'ascended' | 'fallen' | 'died' {
+function finish(s: GameState, d: Disciple, next: RealmId, hp: number, offline: boolean, t: Tribulation): 'ascended' | 'fallen' | 'died' {
+  const guard = hp > 0 && t.protectorId ? s.disciples.find((x) => x.id === t.protectorId && x !== d) : undefined;
+  if (guard) {
+    bond(s, d, guard, 30);
+    remember(s, d, '⚡', `${guard.name} stood under the lightning with me.`);
+  }
+  if (hp > 0 && t.live?.patriarchUsed) remember(s, d, '⚡', 'The patriarch rose into the storm and took a strike meant for me.', 20);
   if (hp > 0) {
     d.realm = next;
     d.layer = 1;
@@ -152,6 +163,7 @@ function finish(s: GameState, d: Disciple, next: RealmId, hp: number, offline: b
     s.disciples = s.disciples.filter((x) => x !== d);
     log(s, `${d.name} is reduced to ash by the heavens. The sect mourns.`, 'bad');
     for (const o of s.disciples) o.mood = Math.max(0, o.mood - 10);
+    mourn(s, d, 'under heavenly lightning');
     return 'died';
   }
   injure(d, 60);

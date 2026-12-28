@@ -4,6 +4,7 @@ import {
 } from './data';
 import { chance, pick, randInt, weighted } from './rng';
 import { rollPersona } from './persona';
+import { seedBonds } from './memory';
 import type { BuildingId, Disciple, GameState, LogTone, Talent, Trait } from './types';
 
 export function log(s: GameState, text: string, tone: LogTone = 'info'): void {
@@ -114,6 +115,7 @@ export function newGame(seed = Date.now() >>> 0): GameState {
   s.disciples[0].post = 'gardener';
   s.disciples[1].post = 'hunter';
   for (let i = 0; i < 3; i++) s.candidates.push(makeDisciple(s));
+  seedBonds(s);
   log(s, `${s.sectName} is founded in a quiet mountain valley. Four disciples kneel before you.`, 'big');
   return s;
 }

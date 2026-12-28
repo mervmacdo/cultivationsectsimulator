@@ -6,14 +6,23 @@ import {
   setTribulation, survivalOdds, tribulationShield,
 } from '../sim';
 import { type PanelProps } from './common';
+import { Portrait } from './art/Portrait';
+
+/** What can't wait comes first: people on the road, raids, the pill. */
+const FIRST = ['call', 'raid', 'theft', 'pillClaim', 'tribulation'];
+const urgency = (kind: string) => (FIRST.includes(kind) ? FIRST.indexOf(kind) : FIRST.length);
 
 export function Events({ state, run }: PanelProps) {
   const [idx, setIdx] = useState(0);
   if (!state.events.length) return null;
   const i = Math.min(idx, state.events.length - 1);
-  const e = state.events[i];
+  const e = [...state.events].sort((a, b) => urgency(a.kind) - urgency(b.kind))[i];
   const v = eventView(state, e);
   const left = e.expires - state.day;
+  // Faces of those it is about, for the choices between people.
+  const faces = ['call', 'pillClaim', 'theft', 'apprentice', 'quarrel'].includes(e.kind)
+    ? (e.ids ?? [e.a, e.b]).map((id) => state.disciples.find((d) => d.id === id)).filter((d) => !!d)
+    : [];
   return (
     <div className="event">
       <div className="eventHead">
@@ -23,11 +32,16 @@ export function Events({ state, run }: PanelProps) {
           {state.events.length > 1 && <button className="link" onClick={() => setIdx((i + 1) % state.events.length)}> · {i + 1} of {state.events.length} ›</button>}
         </span>
       </div>
-      <p className="small">{v.text}</p>
+      {faces.length > 0 && (
+        <div className="faces">
+          {faces.map((d) => <figure key={d.id}><Portrait d={d} size={44} /><figcaption>{d.name}</figcaption></figure>)}
+        </div>
+      )}
+      <p className="small eventText">{v.text}</p>
       <div className="eventOpts">
         {v.options.map((o, k) => (
           <button key={k} disabled={!!o.disabled} onClick={() => run((s) => chooseEvent(s, e.id, k))}>
-            {o.label}{o.disabled && <span className="why"> · {o.disabled}</span>}
+            {o.label}{o.hint && <span className="hintLine">{o.hint}</span>}{o.disabled && <span className="why"> · {o.disabled}</span>}
           </button>
         ))}
       </div>
@@ -43,6 +57,7 @@ export function TribulationCard({ state, run }: PanelProps) {
   const next = NEXT_REALM[d.realm]!;
   const pill = TRIBULATION_PILL[d.realm];
   const protectors = state.disciples.filter((x) => x.id !== d.id && isAvailable(x) && realmIndex(x.realm) >= 1);
+  const carries = !!d.bag?.includes(pill);
   const odds = survivalOdds(state, t);
   const shield = tribulationShield(state, t);
   return (
@@ -57,9 +72,9 @@ export function TribulationCard({ state, run }: PanelProps) {
       </p>
       <div className="tribOpts small">
         <label>
-          <input type="checkbox" checked={t.usePill} disabled={!t.usePill && (state.items[pill] ?? 0) < 1}
+          <input type="checkbox" checked={t.usePill || carries} disabled={carries || (!t.usePill && (state.items[pill] ?? 0) < 1)}
             onChange={(e) => run((s) => setTribulation(s, { usePill: e.target.checked }))} />{' '}
-          <ItemLink id={pill} /> (−30%) · have {state.items[pill] ?? 0}{(state.items[pill] ?? 0) < 1 ? ' · tap the name to see how to get one' : ''}
+          <ItemLink id={pill} /> (−30%) · {carries ? 'they carry their own' : `have ${state.items[pill] ?? 0}`}{!carries && (state.items[pill] ?? 0) < 1 ? ' · tap the name to see how to get one' : ''}
         </label>
         <label>
           🛡️ Protector (−25%):{' '}

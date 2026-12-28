@@ -1,8 +1,8 @@
 // Every tunable and every definition lives here. Numbers are first guesses for playtesting.
-import type { BackgroundId, BuildingId, Element, SignatureKind, Grade, ItemKind, PostId, Rank, RealmId, Root, Talent, Trait } from './types';
+import type { BackgroundId, BuildingId, Element, SignatureKind, Grade, ItemKind, PartyOrder, PostId, Rank, RealmId, Root, Talent, Trait } from './types';
 
 export const GAME_TITLE = 'Sect Patriarch';
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 export const STORAGE_KEY = 'sect-patriarch-next';
 export const DAYS_PER_MONTH = 30;
 export const DAYS_PER_YEAR = 360;
@@ -166,7 +166,7 @@ export const ITEMS: Record<string, ItemInfo> = {
   thunderWardPill: { label: 'Thunder-Warding Pill', kind: 'pill', icon: '🟡', value: 500, element: 'metal', text: 'Kept for their own tribulation: absorbs another 15% of the lightning.' },
   longevityPill: { label: 'Longevity Pill', kind: 'pill', icon: '🍑', value: 3000, element: 'wood', text: 'Adds ten years to their lifespan.' },
   daoFruit: { label: 'Dao Enlightenment Fruit', kind: 'pill', icon: '🍐', value: 2000, element: 'wood', text: 'A heaven-grown fruit found in secret realms: breaks any bottleneck at once.' },
-  foundationPill: { label: 'Foundation Pill', kind: 'pill', icon: '🌕', value: 400, element: 'earth', text: 'Absorbs 30% of Foundation tribulation lightning.' },
+  foundationPill: { label: 'Foundation Pill', kind: 'pill', icon: '🌕', value: 400, element: 'earth', text: 'Absorbs 30% of Foundation tribulation lightning. Rare: its moonflowers ripen only twice a year, so the sect can brew one every half year. The valley also gives each sect one a year.' },
   corePill: { label: 'Golden Core Pill', kind: 'pill', icon: '🌟', value: 6000, element: 'fire', text: 'Absorbs 30% of Core tribulation lightning.' },
   // Materials
   herb: { label: 'Spirit herb', kind: 'material', icon: '🌿', value: 2, text: 'Common alchemy ingredient.' },
@@ -628,3 +628,25 @@ export const EXPLORE_SITES: Record<string, ExploreSite> = {
   emberPeak: { label: 'Ember Peak Caldera', icon: '🌋', days: 10, danger: [250, 520], element: 'fire', renown: 400, text: 'A living volcano. Fire lotus seeds bloom at the rim; fire beasts below.', loot: { stones: [300, 700], grade: 'low', items: ['fireLotus', 'fireLotus', 'starIron', 'lotusRecipe', 'nineSuns', 'spiritVein', 'coreRecipe'], picks: 2 } },
 };
 export const EXPLORE_PARTY = 4;
+
+// ---- Memories and bonds ----
+export const MEMORY = { max: 10, regardCap: 40 };
+export const BOND = { friend: 40, rival: -40, monthly: 12, trip: 5, party: 0.08, partyCap: 0.2 };
+export const MASTER = { layersAbove: 3, maxStudents: 2, qi: 0.2, heartDemon: 0.4, driveDays: 60 };
+
+// ---- Expeditions that call home ----
+export const PARTY_ORDERS: Record<PartyOrder, { label: string; icon: string; text: string; loot: number; injury: number; death: number }> = {
+  safe: { label: 'Come home safe', icon: '🏠', text: 'Fewer finds, far fewer wounds. They avoid every risk.', loot: 0.8, injury: 0.6, death: 0.4 },
+  together: { label: 'Leave nobody behind', icon: '🤝', text: 'They look after each other. Deaths are rare and bonds grow.', loot: 1, injury: 1, death: 0.5 },
+  treasure: { label: 'Bring back the treasure', icon: '💰', text: 'More finds, more wounds, more graves.', loot: 1.25, injury: 1.25, death: 1.3 },
+};
+export const CALLS = { waitDays: 3, twoFrom: 7, disobey: 0.12, rivalParty: 0.4 };
+/** Chance a companion steps in when someone would have died. */
+export const RESCUE = { base: 0.15, together: 0.25, close: 0.35, savedDays: 25, saverDays: 8 };
+
+// ---- One pill, several disciples ----
+/** The valley's sects share out Foundation Pills once a year: one for each. */
+export const ALLOTMENT = { first: 180, every: 360 };
+/** Moonflowers ripen twice a year: at most one brewing of Foundation Pills per this many days. */
+export const FOUNDATION_BREW_GAP = 180;
+export const PILL_CLAIM = { fromLayer: 6, askAgain: 45, surprise: 0.2, drive: 0.25, driveDays: 60 };

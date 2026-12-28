@@ -546,3 +546,27 @@ button.link { background: none; border: none; padding: 0 0 0 2px; color: var(--s
 .exploreRow { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-bottom: 1px solid #0001; }
 .exploreRow.on { background: var(--paper-2); padding: 8px; border-radius: 6px; }
 .partyPick { display: flex; flex-direction: column; gap: 4px; }
+
+/* ---------- Stories: decisions, people, tales ---------- */
+.eventOpts .hintLine { display: block; font-size: 0.72rem; opacity: 0.8; font-weight: 400; margin-top: 2px; }
+.eventOpts button:has(.hintLine) { text-align: left; flex: 1 1 200px; }
+.faces { display: flex; gap: 14px; margin: 8px 0 2px; }
+.faces figure { margin: 0; text-align: center; }
+.faces figcaption { font-size: 0.72rem; }
+.orderPick { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.orderPick .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+.partyStatus { background: var(--paper-2); border-left: 4px solid var(--jade); border-radius: 4px; padding: 6px 10px; margin-bottom: 6px; }
+.partyStatus.waits { border-left-color: var(--seal); }
+.people { margin: 8px 0; }
+.bonds { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.bond { text-align: left; font-size: 0.82rem; }
+.bond .fc { display: block; font-size: 0.7rem; opacity: 0.75; }
+.bond-rival { border-color: var(--seal); }
+.bond-master, .bond-student { border-color: var(--gold); }
+.memories { list-style: none; padding: 0; margin: 4px 0; display: flex; flex-direction: column; gap: 6px; }
+.memories li { display: grid; grid-template-columns: 1.5em 1fr; }
+.taleLines { padding-left: 1.2em; display: flex; flex-direction: column; gap: 8px; line-height: 1.45; }
+.tale summary { cursor: pointer; padding: 6px 0; }
+.eventText { white-space: pre-line; }
+/* On a phone, more than two toasts would cover the decision they are about. The rest follow as these go. */
+@media (max-width: 820px) { .toasts .toast:nth-child(n+3) { display: none; } }

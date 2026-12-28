@@ -29,8 +29,8 @@ describe('exploring', () => {
       let s = newGame(seed);
       s.renown = 500;
       const ids = s.disciples.slice(0, 2).map((d) => d.id);
-      s = ok(sendExplore(s, 'emberPeak', ids));
-      s = advanceDays(s, 11);
+      s = ok(sendExplore(s, 'emberPeak', ids, 'treasure'));
+      s = advanceDays(s, 20);
       hurt += ids.filter((id) => { const d = s.disciples.find((x) => x.id === id); return !d || d.injuryDays > 0; }).length;
     }
     expect(hurt).toBeGreaterThan(3);

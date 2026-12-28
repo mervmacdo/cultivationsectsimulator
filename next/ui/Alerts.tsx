@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ITEMS, POSTS, SECRET_REALMS, SECT_RANKS, eventView, rankGoals, rankOf, stonesValue, upkeep, type GameState } from '../sim';
 
-export type AlertTarget = 'event' | 'calendar' | 'disciple' | 'news' | 'rank';
+export type AlertTarget = 'tale' | 'event' | 'calendar' | 'disciple' | 'news' | 'rank';
 export interface Alert { key: string; icon: string; text: string; target: AlertTarget; ref?: string; urgent: boolean; at: number }
 
 const SOON = 6;
@@ -20,8 +20,8 @@ function calLabel(ref: string, kind: string): string {
 function candidates(s: GameState): Omit<Alert, 'at'>[] {
   const out: Omit<Alert, 'at'>[] = [];
   for (const e of s.events) {
-    const urgent = e.kind === 'raid' || e.kind === 'tribulation' || e.kind === 'fallen';
-    out.push({ key: `ev-${e.id}`, icon: e.kind === 'raid' ? '⚔️' : e.kind === 'tribulation' ? '⚡' : e.kind === 'fallen' ? '🔥' : '❗', text: eventView(s, e).title, target: 'event', urgent });
+    const urgent = e.kind === 'raid' || e.kind === 'tribulation' || e.kind === 'fallen' || e.kind === 'call' || e.kind === 'pillClaim' || e.kind === 'theft';
+    out.push({ key: `ev-${e.id}`, icon: e.kind === 'raid' ? '⚔️' : e.kind === 'tribulation' ? '⚡' : e.kind === 'fallen' ? '🔥' : e.kind === 'call' ? '📨' : e.kind === 'pillClaim' ? '🌕' : '❗', text: eventView(s, e).title.replace(/^(📨|🌕) /, ''), target: 'event', urgent });
   }
   if (s.tribulation && !s.tribulation.live) {
     const d = s.disciples.find((x) => x.id === s.tribulation!.discipleId);
@@ -49,6 +49,7 @@ function candidates(s: GameState): Omit<Alert, 'at'>[] {
   const goals = rankGoals(s);
   const rank = s.sectRank ?? 0;
   if (goals.length && goals.every((g) => g.done) && !s.trial && (s.trialAfter ?? 0) <= s.day) out.push({ key: `rank-${rank}-${s.trialAfter ?? 0}`, icon: '🎌', text: `Every goal is met. The sect can take its trial to become a ${SECT_RANKS[rank + 1].label}.`, target: 'rank', urgent: false });
+  for (const t of s.tales ?? []) if (t.day >= s.day - 6) out.push({ key: `tale-${t.id}`, icon: t.good ? '🎉' : '🩸', text: `${t.members.join(', ')} ${t.members.length > 1 ? 'are' : 'is'} back from ${t.title}: ${t.outcome.toLowerCase()}.`, target: 'tale', ref: t.id, urgent: false });
   // Results: a building finished, a party home.
   for (const n of s.news ?? []) if (n.day >= s.day - 3) out.push({ key: `news-${n.id}`, icon: n.icon, text: n.text, target: 'news', urgent: false });
   // A week after an order is given, report what it has produced, so the choice visibly pays off (or doesn't).
@@ -97,7 +98,7 @@ export function Toasts({ alerts, onOpen, onDismiss }: { alerts: Alert[]; onOpen:
         <div key={a.key} className={`toast ${a.urgent ? 'urgent' : ''}`}>
           <span className="ticon">{a.icon}</span>
           <span className="ttext">{a.text}</span>
-          {a.target !== 'news' && <button className="primary small" onClick={() => { onOpen(a); onDismiss(a.key); }}>{a.target === 'calendar' ? 'Open calendar' : a.target === 'disciple' ? 'See them' : a.target === 'rank' ? 'See trial' : 'Decide'}</button>}
+          {a.target !== 'news' && <button className="primary small" onClick={() => { onOpen(a); onDismiss(a.key); }}>{a.target === 'calendar' ? 'Open calendar' : a.target === 'disciple' ? 'See them' : a.target === 'rank' ? 'See trial' : a.target === 'tale' ? 'Hear the story' : 'Decide'}</button>}
           <button className="link" aria-label="Dismiss" onClick={() => onDismiss(a.key)}>✕</button>
         </div>
       ))}

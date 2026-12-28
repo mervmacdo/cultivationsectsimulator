@@ -6,6 +6,7 @@ import {
   type Disciple, type PostId, type SignatureKind,
 } from '../../sim';
 import { robeColor } from '../art/robe';
+import { People } from '../People';
 import { Bar, DiscipleHead, Kit, Mood, QiBar, Thought, activityText, type PanelProps } from '../common';
 
 const ORDERS = Object.keys(POSTS) as PostId[];
@@ -35,7 +36,7 @@ export function SelectedPanel({ state, run, id, onSelect }: PanelProps & { id: s
   return (
     <div>
       <button className="backBtn" onClick={() => onSelect(null)}>← All disciples</button>
-      <Detail d={d} state={state} run={run} />
+      <Detail d={d} state={state} run={run} onSelect={onSelect} />
     </div>
   );
 }
@@ -106,7 +107,7 @@ function SinceOrder({ d, day }: { d: Disciple; day: number }) {
   );
 }
 
-function Detail({ d, state, run }: PanelProps & { d: Disciple }) {
+function Detail({ d, state, run, onSelect }: PanelProps & { d: Disciple; onSelect: (id: string | null) => void }) {
   const [confirm, setConfirm] = useState(false);
   const away = !!d.partyId;
   return (
@@ -127,6 +128,7 @@ function Detail({ d, state, run }: PanelProps & { d: Disciple }) {
       <Thought d={d} />
       {d.fx && d.fx.length > 0 && <div className="small good">Today: {d.fx.join(', ')}</div>}
       <Kit d={d} />
+      <People d={d} state={state} onSelect={onSelect} />
       <Story d={d} />
       <SignatureBox d={d} state={state} run={run} />
       <Techniques d={d} state={state} run={run} />

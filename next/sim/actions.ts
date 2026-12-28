@@ -7,9 +7,11 @@ import { mainHallSeats } from './rules';
 import { buildCost, buildDays, capacity, isAvailable, realmIndex } from './rules';
 import { gain, pay } from './stones';
 import { log, newId, takeItem } from './state';
+import { farewell } from './memory';
+import { callDays } from './calls';
 import { makeSignature, signatureOptions } from './persona';
 import { cast, isActive, techCost, techDays, techIds, techName } from './techniques';
-import type { BuildingId, GameState, Policies, PostId, SignatureKind, Tribulation } from './types';
+import type { BuildingId, GameState, PartyOrder, Policies, PostId, SignatureKind, Tribulation } from './types';
 
 export type ActionResult = { ok: true; state: GameState } | { ok: false; error: string };
 
@@ -41,6 +43,7 @@ export function dismiss(state: GameState, id: string): ActionResult {
     s.disciples = s.disciples.filter((x) => x !== d);
     for (const o of s.disciples) o.mood = Math.max(0, o.mood - 3);
     log(s, `${d.name} is sent down the mountain.`, 'info');
+    farewell(s, d, 'was sent away by the patriarch', 8);
   });
 }
 
@@ -94,7 +97,7 @@ function checkParty(s: GameState, ids: string[], max: number): string | null {
   return null;
 }
 
-export function sendToRealm(state: GameState, entryId: string, ids: string[]): ActionResult {
+export function sendToRealm(state: GameState, entryId: string, ids: string[], order: PartyOrder = 'together'): ActionResult {
   return act(state, (s) => {
     const c = s.calendar.find((x) => x.id === entryId && x.kind === 'realm');
     if (!c) return 'That realm is not open.';
@@ -107,14 +110,14 @@ export function sendToRealm(state: GameState, entryId: string, ids: string[]): A
     const tooStrong = ids.map((id) => find(s, id)!).find((d) => realmIndex(d.realm) > realmIndex(r.maxRealm));
     if (tooStrong) return `${tooStrong.name} is too strong: the barrier only admits ${r.maxRealm === 'qi' ? 'Qi Condensation' : 'Foundation'} cultivators and below.`;
     const days = c.opens - s.day + r.days;
-    const p = { id: newId(s, 'p'), target: c.ref, kind: 'realm' as const, memberIds: ids, daysLeft: days, totalDays: days };
+    const p = { id: newId(s, 'p'), target: c.ref, kind: 'realm' as const, memberIds: ids, daysLeft: days, totalDays: days, order, calls: callDays(r.days) };
     s.parties.push(p);
     for (const id of ids) find(s, id)!.partyId = p.id;
     log(s, `${ids.map((id) => find(s, id)!.name).join(', ')} set out for the ${r.label}.`, 'info');
   });
 }
 
-export function sendToJob(state: GameState, jobId: string, ids: string[]): ActionResult {
+export function sendToJob(state: GameState, jobId: string, ids: string[], order: PartyOrder = 'together'): ActionResult {
   return act(state, (s) => {
     const j = s.jobs.find((x) => x.id === jobId);
     if (!j) return 'That job is gone.';
@@ -123,7 +126,7 @@ export function sendToJob(state: GameState, jobId: string, ids: string[]): Actio
     s.jobs = s.jobs.filter((x) => x !== j);
     const p = {
       id: newId(s, 'p'), target: j.id, kind: 'job' as const, memberIds: ids, daysLeft: j.days, totalDays: j.days,
-      title: j.title, danger: j.danger, reward: j.reward.low, extra: j.extra,
+      title: j.title, danger: j.danger, reward: j.reward.low, extra: j.extra, order, calls: callDays(j.days),
     };
     s.parties.push(p);
     for (const id of ids) find(s, id)!.partyId = p.id;
@@ -352,14 +355,14 @@ export function chooseHeir(state: GameState, id: string): ActionResult {
 }
 
 /** Send a chosen party to explore a place. They come back with treasure, or hurt, or not at all. */
-export function sendExplore(state: GameState, site: string, ids: string[]): ActionResult {
+export function sendExplore(state: GameState, site: string, ids: string[], order: PartyOrder = 'together'): ActionResult {
   return act(state, (s) => {
     const x = EXPLORE_SITES[site];
     if (!x) return 'No such place.';
     if (s.renown < x.renown) return `The way to the ${x.label} is only known to sects with ${x.renown} renown.`;
     const err = checkParty(s, ids, EXPLORE_PARTY);
     if (err) return err;
-    const p = { id: newId(s, 'p'), target: site, kind: 'explore' as const, memberIds: ids, daysLeft: x.days, totalDays: x.days, title: x.label };
+    const p = { id: newId(s, 'p'), target: site, kind: 'explore' as const, memberIds: ids, daysLeft: x.days, totalDays: x.days, title: x.label, order, calls: callDays(x.days) };
     s.parties.push(p);
     for (const id of ids) find(s, id)!.partyId = p.id;
     log(s, `${ids.map((id) => find(s, id)!.name).join(', ')} set out to explore the ${x.label}. Back in about ${x.days} days.`, 'info');

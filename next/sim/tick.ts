@@ -4,6 +4,8 @@ import { tickEvents } from './events';
 import { partiesDay } from './parties';
 import { lifespanDays } from './rules';
 import { log } from './state';
+import { mourn } from './memory';
+import { pillDay, theftDay } from './pillclaim';
 import { resolveTribulation, startTribulation } from './tribulation';
 import { worldDay } from './world';
 import { trialDay } from './ranks';
@@ -35,9 +37,12 @@ function step(s: GameState, offline: boolean, interactive: boolean): void {
     if (PERMADEATH && !offline && !d.partyId && d.ageDays > lifespanDays(d)) {
       s.disciples = s.disciples.filter((x) => x !== d);
       log(s, `${d.name} passes away of old age, having reached the end of their lifespan.`, 'bad');
+      mourn(s, d, 'of old age');
     }
   }
-  partiesDay(s, offline);
+  partiesDay(s, offline, interactive && !offline);
+  pillDay(s, offline);
+  theftDay(s, offline);
   if (s.tribulation && s.day >= s.tribulation.day) {
     if (interactive && !offline) startTribulation(s);
     else resolveTribulation(s, offline);

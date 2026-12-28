@@ -3,9 +3,10 @@ import {
   ALLIANCE, DROUGHT, TREASURE_EFFECT,
   ARRAY_DEFENCE, ARRAY_QI, BASE_CAPACITY, BASE_QI, BUILD_DAYS, BUILDINGS, DORM_CAPACITY, FORMATION_QI, GRADE_VALUE,
   INSTRUCTOR_QI, ITEMS, NEXT_REALM, PILL_QI, POST_QI, PURSE_BURN, PURSE_QI, REALMS, ROOT_MULT, SECLUSION_QI,
-  WALL_DEFENCE, BACKGROUNDS, MAP_TIERS, HALL_ELDER, HEIR, MAIN_HALL_SEATS,
+  WALL_DEFENCE, BACKGROUNDS, MAP_TIERS, HALL_ELDER, HEIR, MAIN_HALL_SEATS, MASTER, PILL_CLAIM,
 } from './data';
 import { affinity, postSpeed, rootPurity, sig } from './persona';
+import { masterOf, partyBond } from './memory';
 import type { Element } from './types';
 
 export { postSpeed };
@@ -91,6 +92,9 @@ export function dailyQi(s: GameState, d: Disciple): number {
   qi *= 1 + ARRAY_QI * s.buildings.array;
   qi *= elderBoost(s, 'array');
   if (s.heir === d.id) qi *= 1 + HEIR.qi;
+  const master = masterOf(s, d);
+  if (master && isAvailable(master)) qi *= 1 + MASTER.qi;
+  if ((d.driveDays ?? 0) > 0) qi *= 1 + PILL_CLAIM.drive;
   qi *= 1 + TREASURE_EFFECT.spiritVein.qi * Math.min(TREASURE_EFFECT.spiritVein.max, s.items.spiritVein ?? 0);
   if ((s.drought ?? 0) > s.day) qi *= DROUGHT.qi;
   qi *= 1 + FORMATION_QI * Math.min(3, onPost(s, 'formation').length);
@@ -126,7 +130,7 @@ export function partyPower(s: GameState, members: Disciple[], element?: Element)
   const sum = members.reduce((n, d) => {
     const bane = element && d.signature?.element === element ? sig(d, 'realmBane') / 100 : 0;
     return n + power(s, d) * (1 + (affinity(d, element) - 1) * 0.5) * (1 + bane);
-  }, 0);
+  }, 0) * partyBond(members);
   return members.some((d) => d.traits.includes('kind')) ? sum * 1.1 : sum;
 }
 

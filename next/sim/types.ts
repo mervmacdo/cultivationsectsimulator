@@ -124,12 +124,29 @@ export interface Disciple {
   bag: string[];
   /** Their share of finds owed to them, in treasures; at 1 or more they pick the next one. */
   share: number;
+  /** What they will not forget, oldest first. */
+  memories?: Memory[];
+  /** Feelings for others, by id: -100 to 100. */
+  bonds?: Record<string, number>;
+  masterId?: string;
+  /** Days of fierce training left (after a loss or an oath). */
+  driveDays?: number;
+}
+/** Something a disciple will not forget. */
+export interface Memory {
+  day: number;
+  icon: string;
+  text: string;
+  /** How much more or less they think of the patriarch because of it. */
+  regard: number;
 }
 export interface TechState {
   lvl: number;
   uses: number;
   left: number;
 }
+
+export type PartyOrder = 'safe' | 'together' | 'treasure';
 
 export interface Party {
   id: string;
@@ -146,6 +163,31 @@ export interface Party {
   danger?: number;
   reward?: number;
   extra?: { item: string; qty: number };
+  /** What to do when they can't ask. Parties from older saves have none. */
+  order?: PartyOrder;
+  /** Days left on which they will call home. */
+  calls?: number[];
+  /** Scenes they already had. */
+  scenes?: string[];
+  /** What happened on the way, line by line. */
+  story?: string[];
+  /** What their choices did to the danger, and what they picked up. */
+  dangerMult?: number;
+  finds?: string[];
+  turnedBack?: boolean;
+  /** They took this job themselves: they decide without asking. */
+  quiet?: boolean;
+}
+
+/** The story of a finished expedition. */
+export interface Tale {
+  id: string;
+  day: number;
+  title: string;
+  outcome: string;
+  good: boolean;
+  members: string[];
+  lines: string[];
 }
 
 export interface Job {
@@ -225,6 +267,11 @@ export interface PendingEvent {
   a?: string;
   b?: string;
   ref?: string;
+  /** Pill claimants. */
+  ids?: string[];
+  /** Calls home: which scene, and the rival sect in it. */
+  scene?: string;
+  rival?: string;
 }
 
 export type LogTone = 'good' | 'bad' | 'info' | 'big';
@@ -299,6 +346,16 @@ export interface GameState {
   truceUntil?: number;
   /** Times the sect has fallen and been rebuilt. */
   falls?: number;
+  /** Stories of past expeditions, newest last. */
+  tales?: Tale[];
+  /** Day the valley's next yearly Foundation Pill arrives. */
+  allotment?: number;
+  /** Day the last Foundation Pill was brewed. */
+  foundationBrewed?: number;
+  /** Nobody asks for the Foundation Pill before this day. */
+  pillAskAfter?: number;
+  /** A jealous disciple planning to steal the pill. */
+  theft?: { thief: string; victim: string; day: number };
   /** Day a qi drought ends. */
   drought?: number;
 }

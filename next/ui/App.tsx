@@ -18,6 +18,7 @@ import { Events, TribulationCard } from './Moments';
 import { TribulationScene } from './TribulationScene';
 import { Chronicle } from './Chronicle';
 import { OfflineModal } from './OfflineModal';
+import { TaleModal } from './Tales';
 
 const TABS = [
   { id: 'disciple', label: '👤 Disciple' },
@@ -49,11 +50,13 @@ function Game({ initial }: { initial: Boot }) {
   const [fit, setFit] = useState(false);
   const [autoPause, setAutoPause] = useState(() => localStorage.getItem('sect-next-autopause') !== 'off');
   const [flash, setFlash] = useState(0);
+  const [tale, setTale] = useState<string | null>(null);
+  const openTale = state.tales?.find((t) => t.id === tale);
   const autoRef = useRef(autoPause);
   autoRef.current = autoPause;
   const onUrgent = useCallback(() => { if (autoRef.current) setSpeed(0); }, [setSpeed]);
   const { alerts, dismiss } = useAlerts(state, onUrgent);
-  const openAlert = (a: Alert) => (a.target === 'rank' ? setTab('build') : a.target === 'calendar' ? setTab('calendar') : a.target === 'disciple' ? select(a.ref ?? null) : setFlash((n) => n + 1));
+  const openAlert = (a: Alert) => (a.target === 'tale' ? setTale(a.ref ?? null) : a.target === 'rank' ? setTab('build') : a.target === 'calendar' ? setTab('calendar') : a.target === 'disciple' ? select(a.ref ?? null) : setFlash((n) => n + 1));
   const select = (id: string | null) => {
     setSelected(id);
     if (!id) return;
@@ -218,6 +221,7 @@ function Game({ initial }: { initial: Boot }) {
       <ItemSheet state={state} run={run} id={sheet} onClose={() => setSheet(null)} onGo={(w) => { setTab(w); if (window.matchMedia('(max-width: 820px)').matches) setTimeout(() => document.querySelector('.side')?.scrollIntoView({ behavior: 'smooth' }), 50); }} />
       <ResultCard result={game.result} onWatch={watch} onClose={game.dismissResult} />
       <Toasts alerts={alerts} onOpen={openAlert} onDismiss={dismiss} />
+      {openTale && <TaleModal tale={openTale} onClose={() => setTale(null)} />}
       {game.report && <OfflineModal report={game.report} onClose={game.dismissReport} />}
     </div>
     </ItemSheetContext.Provider>

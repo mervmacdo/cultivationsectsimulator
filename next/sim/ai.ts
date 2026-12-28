@@ -1,7 +1,7 @@
 // Each disciple's own day: rest, learn, cultivate, work their post, and decide what they want.
 // The patriarch sets posts and policies; everything below happens without a click.
 import {
-  BOON, BOOST_DAYS, BOTTLENECK, CRAFT_GAIN, CRAFT_TIER, GRUDGE, NEXT_REALM, TECH_LEVEL, DISCOVER_CHANCE, DROP_CHANCE, DEFAULT_HUNT, HUNT, HUNT_CLASH, HUNT_GROUNDS, HOSTILE, ITEMS, LEARN_DAYS, POST_CONTRIBUTION, POSTS, PURSE_BURN, REALMS,
+  FOUNDATION_BREW_GAP, BOON, BOOST_DAYS, BOTTLENECK, CRAFT_GAIN, CRAFT_TIER, GRUDGE, NEXT_REALM, TECH_LEVEL, DISCOVER_CHANCE, DROP_CHANCE, DEFAULT_HUNT, HUNT, HUNT_CLASH, HUNT_GROUNDS, HOSTILE, ITEMS, LEARN_DAYS, POST_CONTRIBUTION, POSTS, PURSE_BURN, REALMS,
 } from './data';
 import { pushEvent } from './events';
 import { chance, pick, randInt } from './rng';
@@ -14,6 +14,7 @@ import { desire, foundStones, payOwn, shareTreasures, studyOwn, takePill, useOwn
 import { breakBottleneck, breakerFor, epiphany, rollBottleneck } from './bottleneck';
 import { isActive, readyFor, techDay, techIds, techLevel, techName } from './techniques';
 import { addItem, injure, log, takeItem } from './state';
+import { regard } from './memory';
 import type { HuntGround } from './data';
 import type { Disciple, GameState, PostId } from './types';
 
@@ -22,6 +23,7 @@ export function discipleDay(s: GameState, d: Disciple, offline: boolean): void {
   d.fx = [];
   d.fought = false;
   if (d.pillDays > 0) d.pillDays--;
+  if (d.driveDays) d.driveDays--;
   for (const k of Object.keys(d.boosts ?? {})) if (d.boosts![k] > 0) d.boosts![k]--;
   techDay(s, d, !d.partyId && s.tribulation?.discipleId !== d.id);
   if (d.partyId) {
@@ -233,7 +235,8 @@ function craftToward(s: GameState, d: Disciple, kind: 'recipe' | 'plan' | 'patte
     log(s, `${d.name} experiments with the new ingredients and works out the ${ITEMS[id].label.replace(/^(Recipe|Plan): /, '')}!`, 'big');
     break;
   }
-  const known = Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind && mine(id) && (s.items[id] ?? 0) > 0);
+  const ripe = s.day - (s.foundationBrewed ?? -FOUNDATION_BREW_GAP) >= FOUNDATION_BREW_GAP;
+  const known = Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind && mine(id) && (s.items[id] ?? 0) > 0 && (ripe || ITEMS[id].makes !== 'foundationPill'));
   const options = known
     .map((id) => ITEMS[id])
     .filter((r) => r.makes && (s.items[r.makes] ?? 0) < (targets[r.makes] ?? 0))
@@ -247,6 +250,7 @@ function craftToward(s: GameState, d: Disciple, kind: 'recipe' | 'plan' | 'patte
   d.thought = `Working on a ${ITEMS[r.makes!].label} (${Math.min(99, Math.floor((d.craft / r.days!) * 100))}%).`;
   if (d.craft < r.days!) return true;
   d.craft = 0;
+  if (r.makes === 'foundationPill') s.foundationBrewed = s.day;
   for (const [m, q] of Object.entries(r.inputs ?? {})) takeItem(s, m, q);
   const before = Math.floor(skill / 5);
   d.craftSkill = Math.min(50, skill + CRAFT_GAIN * (r.tier ?? 1));
@@ -380,7 +384,8 @@ function decide(s: GameState, d: Disciple, offline: boolean): void {
   // Mood drifts toward calm; loyalty slowly follows mood.
   d.mood += (55 - d.mood) * 0.01;
   if (d.traits.includes('calm')) d.mood = Math.max(40, d.mood);
-  const target = d.traits.includes('loyal') ? Math.max(70, d.mood) : d.mood;
+  // What they remember of the patriarch pulls their loyalty for good.
+  const target = Math.max(0, Math.min(100, (d.traits.includes('loyal') ? Math.max(70, d.mood) : d.mood) + regard(d)));
   d.loyalty += (target - d.loyalty) * 0.01;
 }
 

@@ -1,5 +1,6 @@
 // The map beyond the walls. Starts as the local region: hunting grounds, neighbouring sects, the market,
 // secret realms as they open, parties on the road, raids on the march. Widens as the sect grows.
+import { PartyStatus } from '../Tales';
 import { useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_HUNT, HOSTILE, HUNT_GROUNDS, MAP_POS, MAP_TIERS, SECRET_REALMS, mapTier, setHuntGround, canHunt, type GameState, type Party,
@@ -180,7 +181,7 @@ function Region({ state: s, setPick }: { state: GameState; pick: Pick; setPick: 
             <line x1={sect.x} y1={sect.y} x2={dest.x} y2={dest.y} stroke="#b23a2e" strokeWidth="2" strokeDasharray="3 4" />
             <g transform={`translate(${x} ${y})`}>
               <circle r="11" fill="#fbf8f1" stroke="#b23a2e" strokeWidth="2" />
-              <text y="4.5" textAnchor="middle" className="micon small">🚶</text>
+              <text y="4.5" textAnchor="middle" className="micon small">{s.events.some((e) => e.kind === 'call' && e.ref === pt.id) ? '📨' : '🚶'}</text>
               <text y="-15" textAnchor="middle" className="mlbl small">{pt.memberIds.length} · {pt.daysLeft}d</text>
             </g>
           </g>
@@ -238,8 +239,7 @@ function Info({ state: s, run, pick, onCalendar }: PanelProps & { pick: Pick; on
   if (pick.kind === 'party') {
     const p = s.parties.find((x) => x.id === pick.id);
     if (!p) return null;
-    const who = p.memberIds.map((id) => s.disciples.find((d) => d.id === id)?.name).filter(Boolean).join(', ');
-    return <div className="mapInfo"><strong>🚶 {p.title ?? (p.kind === 'realm' ? SECRET_REALMS[p.target].label : 'Errand')}</strong><p className="small">{who} · back in {p.daysLeft} days.</p></div>;
+    return <div className="mapInfo"><PartyStatus state={s} p={p} /></div>;
   }
   if (pick.kind === 'market') return <div className="mapInfo"><strong>🏮 Jade Lake market</strong><p className="small">Stock changes monthly. Send your steward with a shopping list from Stores.</p></div>;
   return <div className="mapInfo"><strong>宗 {s.sectName}</strong><p className="small">Renown {s.renown} · Main Hall level {s.buildings.hall}. Grow both to see beyond the region.</p></div>;

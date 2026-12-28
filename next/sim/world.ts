@@ -1,7 +1,9 @@
 // The calendar and the world: stipend day, recruits, the jobs board, the market, auctions,
 // secret realms, the tournament, rival sects and raids.
+import { apprenticePair, bondsMonth, farewell, mourn } from './memory';
+import { callDays } from './calls';
 import {
-  ALLIANCE, ANNOUNCE_DAYS, BOTTLENECK, RAID_GRACE, SACK_GRACE, AUCTION_EVERY, BANKRUPT_AFTER, DILEMMA_CHANCE, GRUDGE, COVET, SACK_RATIO, DISASTER_CHANCE, RUIN_AFTER, TIDE, UPKEEP, AUCTION_FIRST, AUCTION_POOL, BUILDINGS, DAYS_PER_MONTH, DAYS_PER_YEAR, HOSTILE, ITEMS,
+  ALLOTMENT, ALLIANCE, ANNOUNCE_DAYS, BOTTLENECK, RAID_GRACE, SACK_GRACE, AUCTION_EVERY, BANKRUPT_AFTER, DILEMMA_CHANCE, GRUDGE, COVET, SACK_RATIO, DISASTER_CHANCE, RUIN_AFTER, TIDE, UPKEEP, AUCTION_FIRST, AUCTION_POOL, BUILDINGS, DAYS_PER_MONTH, DAYS_PER_YEAR, HOSTILE, ITEMS,
   JOB_TEMPLATES, JOBS_ON_BOARD, MARKET_POOL, MARKET_SIZE, RAID_CHANCE, SECRET_REALMS, STIPEND_EXPECTED, TOURNAMENT_DAY,
   TOURNAMENT_PRIZES,
 } from './data';
@@ -14,7 +16,7 @@ import { tryBreak } from './bottleneck';
 import { sig } from './persona';
 import { gain, pay } from './stones';
 import { addItem, injure, log, makeDisciple, newId, pushNews, ruinBuilding, throwThunder } from './state';
-import type { GameState } from './types';
+import type { Disciple, GameState } from './types';
 
 export function worldDay(s: GameState, offline: boolean): void {
   // Construction
@@ -32,6 +34,11 @@ export function worldDay(s: GameState, offline: boolean): void {
   const dom = s.day % DAYS_PER_MONTH;
   if (dom === 1) payStipends(s, offline);
   if (dom === 15) newCandidates(s);
+  if (dom === 25) bondsMonth(s);
+  if (dom === 22 && s.events.length < 3 && chance(s, 0.5)) {
+    const pair = apprenticePair(s);
+    if (pair) pushEvent(s, { kind: 'apprentice', a: pair[0].id, b: pair[1].id }, offline);
+  }
   if (dom === 10 && s.day > 60 && s.events.length < 3 && chance(s, DILEMMA_CHANCE)) dilemma(s, offline);
   if (dom === 2 || s.jobs.length === 0) refreshJobs(s);
   if (dom === 3 || s.market.length === 0) restockMarket(s);
@@ -53,6 +60,13 @@ export function worldDay(s: GameState, offline: boolean): void {
     }
   }
 
+  if (s.day >= (s.allotment ?? ALLOTMENT.first)) {
+    s.allotment = s.day + ALLOTMENT.every;
+    addItem(s, 'foundationPill');
+    log(s, 'The valley shares out this year\'s Foundation Pills. Your sect receives exactly one.', 'big');
+    pushNews(s, '🌕', 'The valley shares out this year\'s Foundation Pills. Your sect receives exactly one.');
+  }
+
   // Disasters strike without warning.
   if (s.day > 120 && s.events.length < 3 && chance(s, DISASTER_CHANCE)) {
     const kinds = ['quake', 'drought'];
@@ -69,6 +83,7 @@ export function worldDay(s: GameState, offline: boolean): void {
       const d = pick(s, unhappy);
       s.disciples = s.disciples.filter((x) => x !== d);
       log(s, `${r.patriarch ?? r.name} of the ${r.name} lures ${d.name} away with promises. Unhappy disciples are easy prey.`, 'bad');
+      farewell(s, d, `was lured away by the ${r.name}`);
     }
   }
   // Desertion
@@ -77,6 +92,7 @@ export function worldDay(s: GameState, offline: boolean): void {
       if (d.loyalty < 15 && !d.partyId && chance(s, 0.02)) {
         s.disciples = s.disciples.filter((x) => x !== d);
         log(s, `${d.name} slips away in the night, never to return.`, 'bad');
+        farewell(s, d, 'left in the night');
       }
     }
   }
@@ -284,16 +300,17 @@ function runTide(s: GameState, offline: boolean): void {
   s.items.herb = Math.floor((s.items.herb ?? 0) * 0.3);
   const lost = Math.floor(s.stones.low * 0.2);
   s.stones.low -= lost;
-  const dead: string[] = [];
+  const dead: Disciple[] = [];
   for (const d of [...home]) {
     if (!chance(s, 0.4)) continue;
     if (!offline && chance(s, 0.15)) {
       s.disciples = s.disciples.filter((x) => x !== d);
-      dead.push(d.name);
+      dead.push(d);
     } else injure(d, randInt(s, 10, 30));
   }
   for (const o of s.disciples) o.mood = Math.max(0, o.mood - 10 - dead.length * 5);
-  log(s, `The demon beast tide overruns the sect! ${ruined.length ? `Ruined: ${ruined.join(', ')}. ` : ''}${lost} stones and most of the herb garden are lost.${dead.length ? ` Killed: ${dead.join(', ')}.` : ''}`, 'bad');
+  log(s, `The demon beast tide overruns the sect! ${ruined.length ? `Ruined: ${ruined.join(', ')}. ` : ''}${lost} stones and most of the herb garden are lost.${dead.length ? ` Killed: ${dead.map((d) => d.name).join(', ')}.` : ''}`, 'bad');
+  for (const d of dead) mourn(s, d, 'in the beast tide');
 }
 
 /** A hard choice for the patriarch, picked from what fits the sect's situation. */
@@ -372,6 +389,7 @@ function autoMissions(s: GameState): void {
   const p = {
     id: newId(s, 'p'), target: job.id, kind: 'job' as const, memberIds: crew.map((d) => d.id), daysLeft: job.days,
     totalDays: job.days, title: job.title, danger: job.danger, reward: job.reward.low, extra: job.extra,
+    order: 'safe' as const, calls: callDays(job.days), quiet: true,
   };
   s.parties.push(p);
   for (const d of crew) d.partyId = p.id;

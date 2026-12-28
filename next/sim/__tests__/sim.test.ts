@@ -91,7 +91,8 @@ describe('parties', () => {
     const ids = s.disciples.filter((d) => d.post === 'none').map((d) => d.id).slice(0, 2);
     s = ok(sendToJob(s, job.id, ids));
     const low = s.stones.low;
-    s = advanceDays(s, job.days);
+    // Choices on the road can add a few days.
+    s = advanceDays(s, job.days + 6);
     expect(s.parties).toHaveLength(0);
     expect(s.log.some((l) => l.text.includes(job.title))).toBe(true);
     void low;
