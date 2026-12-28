@@ -58,16 +58,17 @@ function Live({ state, run }: PanelProps) {
     if (now !== seen) show(seen, now);
   };
   const busy = painted && seen !== state;
-  const b = (busy ? seen.battle : state.battle)!;
+  const view = busy ? seen : state;
+  const b = view.battle!;
 
   const fight = (tactic: BattleTactic, id?: string) => { if (!busy) run((s) => fightRound(s, tactic, id)); };
   const aid = (a: BattleAid, ref?: string) => { if (!busy) run((s) => aidBattle(s, a, ref)); };
-  const rival = state.rivals.find((r) => r.id === b.rival);
-  const able = state.disciples.filter(isAvailable).sort((x, y) => power(state, y) - power(state, x));
+  const rival = view.rivals.find((r) => r.id === b.rival);
+  const able = view.disciples.filter(isAvailable).sort((x, y) => power(view, y) - power(view, x));
   const champion = able.find((d) => d.id === duelist) ?? able[0];
-  const items = state.items;
-  const extra = Math.round(allHandsPower(state));
-  const stones = state.stones;
+  const items = view.items;
+  const extra = Math.round(allHandsPower(view));
+  const stones = view.stones;
 
   return (
     <div className="tribScene" role="dialog" aria-label="Battle" onPointerDown={startSound}>
@@ -91,20 +92,20 @@ function Live({ state, run }: PanelProps) {
             {b.next === 'champion' && champion && (
               <div className="bduel">
                 <select aria-label="Who fights the duel" value={champion.id} onChange={(e) => setDuelist(e.target.value)}>
-                  {able.map((d) => <option key={d.id} value={d.id}>{d.name} · ⚔️ {Math.round(power(state, d))} · {Math.round(duelOdds(state, d) * 100)}%</option>)}
+                  {able.map((d) => <option key={d.id} value={d.id}>{d.name} · ⚔️ {Math.round(power(view, d))} · {Math.round(duelOdds(view, d) * 100)}%</option>)}
                 </select>
                 <button className="primary" disabled={busy} onClick={() => fight('duel', champion.id)}>🗡️ Send to the duel</button>
               </div>
             )}
             <fieldset className="taids baids" disabled={busy}>
-              {state.rivals.filter((r) => r.ally && !b.allies.includes(r.id)).map((r) => (
+              {view.rivals.filter((r) => r.ally && !b.allies.includes(r.id)).map((r) => (
                 <button key={r.id} onClick={() => aid('ally', r.id)}>🤝 Call the {r.name} (+{Math.round(allyHelp(r))})</button>
               ))}
               <button disabled={b.used.includes('allHands') || extra < 1} onClick={() => aid('allHands')}>🧘 Everyone to arms (+{extra}, more get hurt)</button>
               <button disabled={!items.thunderTalisman || b.thunder >= THUNDER.max} onClick={() => aid('thunder')}>⚡ Thunder talisman (−{THUNDER.defence}) · {items.thunderTalisman ?? 0}</button>
               <button disabled={(items.talismanCharge ?? 0) < BATTLE.talismans || b.ward > 0} onClick={() => aid('talisman')}>📜 {BATTLE.talismans} talismans (−{BATTLE.talismanWard * 100}% losses next round) · {items.talismanCharge ?? 0}</button>
-              <button disabled={state.buildings.array < 1 || b.used.includes('formation') || b.ward > 0} onClick={() => aid('formation')}>
-                🔆 Great formation {state.buildings.array < 1 ? '(needs a Gathering Array)' : `(${BATTLE.formationCost} stones of ${stones.low}, −${Math.round((BATTLE.formationWard + BATTLE.formationPerLevel * state.buildings.array) * 100)}% losses next round)`}
+              <button disabled={view.buildings.array < 1 || b.used.includes('formation') || b.ward > 0} onClick={() => aid('formation')}>
+                🔆 Great formation {view.buildings.array < 1 ? '(needs a Gathering Array)' : `(${BATTLE.formationCost} stones of ${stones.low}, −${Math.round((BATTLE.formationWard + BATTLE.formationPerLevel * view.buildings.array) * 100)}% losses next round)`}
               </button>
               <button disabled={!items.healPill || b.heals >= BATTLE.healMax || b.line >= b.lineMax} onClick={() => aid('heal')}>🩹 Healing pill (+{Math.round(b.lineMax * BATTLE.heal)}) · {items.healPill ?? 0}</button>
               <button className="danger" disabled={b.used.includes('patriarch')} onClick={() => aid('patriarch')}>🧙 Fight yourself (once, −{Math.round(b.foesMax * BATTLE.patriarch)}, −{BATTLE.patriarchRenown} renown)</button>

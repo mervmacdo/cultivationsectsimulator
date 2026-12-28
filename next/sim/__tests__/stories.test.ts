@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  advanceDays, bondKind, bondOf, chooseEvent, dailyQi, eventView, newGame, parseSave, partyPower, regard, sendExplore, serialize, survivalOdds,
+  advanceDays, bondKind, bondOf, chooseEvent, closeSkirmish, dailyQi, eventView, newGame, parseSave, partyPower, regard, sendExplore, serialize, survivalOdds,
   type Disciple, type GameState, type PendingEvent,
 } from '..';
 import { watchDays } from './watch';
@@ -40,6 +40,25 @@ describe('expeditions that call home', () => {
       expect(s.parties).toHaveLength(0);
       expect(s.tales!.at(-1)!.lines.length).toBeGreaterThan(1);
     }
+  });
+
+  // Why: a fight the player chose must be seen, but never pop up for one they were not there for.
+  it('choosing a fight on the road shows it, and the scene says who won', () => {
+    const results = new Set<boolean>();
+    for (let seed = 1; seed <= 60; seed++) {
+      let s = watchDays(depart(seed), 2);
+      const e = s.events.find((x) => x.kind === 'call');
+      if (e?.scene !== 'sealedCave') continue;
+      const before = s.disciples.map((d) => d.injuryDays);
+      s = ok(chooseEvent(s, e.id, 1));
+      expect(s.skirmish?.foe).toBe('rival');
+      expect(s.skirmish!.won).toBe(s.disciples.every((d, i) => d.injuryDays <= before[i]));
+      expect(parseSave(serialize(s, 1)).state.skirmish).toEqual(s.skirmish);
+      expect(ok(closeSkirmish(s)).skirmish).toBeUndefined();
+      results.add(s.skirmish!.won);
+    }
+    expect(results.size).toBeGreaterThan(0);
+    expect(advanceDays(depart(3, 'treasure'), 12, { offline: true }).skirmish).toBeUndefined();
   });
 
   it('nobody is left waiting while the player is away', () => {

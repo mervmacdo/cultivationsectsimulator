@@ -65,9 +65,9 @@ export class Director {
     }
     if (b.heals > a.heals) await this.heal();
     if (b.used.includes('patriarch') && !a.used.includes('patriarch')) await this.patriarch(b);
-    for (let i = a.thunder; i < b.thunder; i++) {
+    if (b.thunder > a.thunder) {
       const to = st.standing('right'), f = st.standing('left')[0];
-      if (f && to.length) await castSpell(st, f, 'thunder', to.slice(0, 4), () => {}, i === a.thunder);
+      if (f && to.length) await castSpell(st, f, 'thunder', to.slice(0, 4), () => {});
     }
     if (b.round === a.round) { this.onBars(b); st.thin('right', b.foes / b.foesMax); }
     if (b.ward > 0 && !st.shielded) await st.raise('left', b.used.includes('formation') ? 0xffd36b : 0x7fe0c4);

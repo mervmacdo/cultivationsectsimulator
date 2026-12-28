@@ -11,7 +11,7 @@ export function SkirmishScene({ state, run }: PanelProps) {
   if (!k) return null;
   return (
     <div className="tribScene" role="dialog" aria-label="A fight on the road" onPointerDown={startSound}>
-      <div className="tribCard battle">
+      <div className="tribCard battle road">
         <div className="tribHead"><strong>⚔️ {k.title}</strong><span>{k.place}</span></div>
         <Arena busy={!over} onReady={(d) => { if (!d) setOver(true); else void d.skirmish(state, k).then(() => setOver(true)); }} />
         {over && <><p>{k.text}</p><button className="primary wide" onClick={() => run(closeSkirmish)}>Continue the journey</button></>}
