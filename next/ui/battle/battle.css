@@ -1,0 +1,28 @@
+.bstage { position: relative; overflow: hidden; background: #16221f; touch-action: manipulation; user-select: none; -webkit-user-select: none; container-type: size; }
+.bstage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.bcuts { position: absolute; inset: 0; pointer-events: none; }
+.bcut { position: absolute; left: 0; right: 0; top: 22%; height: min(56%, 290px); overflow: hidden; background: var(--robe); clip-path: polygon(0 22%, 100% 0, 100% 78%, 0 100%); animation: bcut 0.95s both; }
+.bcut.upper { top: 3%; height: 46%; animation-duration: 1.5s; } .bcut.lower { top: 50%; height: 46%; animation-duration: 1.5s; }
+.bcut::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(172deg, #fff0 0 14px, #ffffff2b 15px 17px, #fff0 18px 31px); animation: brush 0.25s linear infinite; }
+.bcut canvas { position: absolute; max-width: none; animation: bface 0.95s both; }
+.bcut.right canvas { animation-name: bfaceR; } .bcut.upper canvas, .bcut.lower canvas { animation-duration: 1.5s; }
+.bcut b { position: absolute; right: 5%; bottom: 24%; max-width: 56%; text-align: right; color: #fff; font: 400 clamp(26px, 9cqw, 58px)/0.95 "Ma Shan Zheng", "Alegreya Sans", serif; text-shadow: 0 3px 0 #0009, 0 0 18px #000a; }
+.bcut.right b { right: auto; left: 5%; text-align: left; }
+.bcut b i { display: block; font: 700 14px/1.3 "Alegreya Sans", system-ui, sans-serif; margin-top: 6px; }
+.bbanner { position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 30%; font: 400 clamp(40px, 13cqw, 90px)/1 "Ma Shan Zheng", serif; color: #ffe9b0; text-shadow: 0 4px 0 #0009, 0 0 30px #000; animation: bword 0.6s both; }
+.bbanner.bad { color: #ff9a84; }
+@keyframes bcut { 0% { transform: scaleY(0); } 12%, 82% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1.25); opacity: 0; } }
+@keyframes bface { 0% { translate: -60% 0; } 18% { translate: -2% 0; } 85% { translate: 3% 0; } 100% { translate: 40% 0; } }
+@keyframes bfaceR { 0% { translate: 60% 0; } 18% { translate: 2% 0; } 85% { translate: -3% 0; } 100% { translate: -40% 0; } }
+@keyframes brush { to { background-position: -90px 0; } }
+@keyframes bword { from { transform: scale(2.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .bcut::before, .bcut canvas { animation: none; } }
+.bstage .bload { position: absolute; inset: 0; display: grid; place-items: center; color: #e9dcc0; }
+.bstage .bmute, .bstage .bskip { position: absolute; top: 6px; right: 6px; z-index: 2; min-height: 36px; padding: 4px 10px; font-size: 0.75rem; background: #0009; color: #f1ecdf; border: 1px solid #fff4; border-radius: 18px; }
+.bstage .bskip { top: auto; bottom: 6px; }
+.bstage .bhost { position: absolute; inset: 0; overflow: hidden; }
+.bstage .bhost > canvas { width: 100%; height: 100%; display: block; }
+.tribCard.battle { padding: 8px; }
+.tribCard .bstage { height: min(50dvh, 430px); border-radius: 8px; }
+@media (max-width: 820px) { .tribScene:has(.battle) { padding: 0; place-items: start center; } .tribCard.battle { border-radius: 0; border: 0; min-height: 100%; padding-top: max(8px, env(safe-area-inset-top)); } }
+@media (min-width: 821px) { .tribCard.battle { width: min(860px, 100%); } }

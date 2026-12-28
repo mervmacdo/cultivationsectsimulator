@@ -17,6 +17,7 @@ import { WorldPanel } from './panels/World';
 import { Events, TribulationCard } from './Moments';
 import { TribulationScene } from './TribulationScene';
 import { BattleScene } from './BattleScene';
+import { SkirmishScene } from './SkirmishScene';
 import { Chronicle } from './Chronicle';
 import { OfflineModal } from './OfflineModal';
 import { TaleModal } from './Tales';
@@ -116,7 +117,7 @@ function Game({ initial }: { initial: Boot }) {
   const [confirmNew, setConfirmNew] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   // A tribulation or battle fills the screen: only refusals may show over it.
-  const inScene = !!state.tribulation?.live || !!state.battle;
+  const inScene = !!state.tribulation?.live || !!state.battle || !!state.skirmish;
   const st = state.stones;
   const upcoming = state.calendar.filter((c) => c.kind === 'realm' && state.day >= c.announce && state.day < c.opens).length;
 
@@ -224,6 +225,7 @@ function Game({ initial }: { initial: Boot }) {
       </div>
       <TribulationScene state={state} run={run} />
       <BattleScene state={state} run={run} />
+      {!state.battle && !state.tribulation?.live && state.skirmish && <SkirmishScene state={state} run={run} />}
       <ItemSheet state={state} run={run} id={sheet} onClose={() => setSheet(null)} onGo={(w) => { setTab(w); if (window.matchMedia('(max-width: 820px)').matches) setTimeout(() => document.querySelector('.side')?.scrollIntoView({ behavior: 'smooth' }), 50); }} />
       {(!inScene || game.result?.ok === false) && <ResultCard result={game.result} onWatch={watch} onClose={game.dismissResult} />}
       {!inScene && <Toasts alerts={alerts} onOpen={openAlert} onDismiss={dismiss} />}

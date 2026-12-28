@@ -31,6 +31,8 @@ interface CallOption {
   /** The daring option: bold disciples may do it whatever you say. */
   bold?: boolean;
   disabled?: (x: Scene) => string | undefined;
+  /** A fight worth showing: who they face. */
+  fight?: 'beast' | 'pack' | 'rival';
   /** Applies it and returns the line of the story. */
   run: (x: Scene) => string;
 }
@@ -73,7 +75,7 @@ const SCENES: Record<string, CallDef> = {
     cast: (s, p, m) => (p.kind === 'job' ? null : { a: pick(s, m), ref: pick(s, s.rivals.filter((r) => !r.ally).length ? s.rivals.filter((r) => !r.ally) : s.rivals).id }),
     options: [
       { label: 'Break the seal now', hint: 'One more treasure, but the trip gets more dangerous', fits: ['treasure'], bold: true, run: (x) => { danger(x.p, 1.25); return `${x.a.name} broke the seal of a hidden cave and carried out ${find(x)}, with the ${x.rival!.name} on their heels.`; } },
-      { label: 'Ambush their party first', hint: 'A fight: win their loot and a grudge, or get hurt', fits: [], bold: true, run: (x) => {
+      { label: 'Ambush their party first', hint: 'A fight: win their loot and a grudge, or get hurt', fits: [], bold: true, fight: 'rival', run: (x) => {
         const r = x.rival!;
         r.relation = Math.max(-100, r.relation - 10);
         r.grudge = Math.min(100, (r.grudge ?? 0) + GRUDGE.realm);
@@ -145,7 +147,7 @@ const SCENES: Record<string, CallDef> = {
     text: (x) => `"It sleeps coiled around a glowing plant. ${given(x.a)} swears they can reach it without a sound."`,
     cast: (_s, _p, m) => ({ a: [...m].sort((p, q) => q.luck - p.luck)[0] }),
     options: [
-      { label: 'Kill the beast', hint: 'A core and a find, but a hard fight', fits: ['treasure'], bold: true, run: (x) => { danger(x.p, 1.2); x.p.finds = [...(x.p.finds ?? []), 'demonCore']; return `They fought the beast in its nest and came away with a demon core and ${find(x)}.`; } },
+      { label: 'Kill the beast', hint: 'A core and a find, but a hard fight', fits: ['treasure'], bold: true, fight: 'beast', run: (x) => { danger(x.p, 1.2); x.p.finds = [...(x.p.finds ?? []), 'demonCore']; return `They fought the beast in its nest and came away with a demon core and ${find(x)}.`; } },
       { label: 'Let them try to steal it', hint: 'Depends on their luck', fits: [], run: (x) => {
         if (chance(x.s, 0.3 + x.a.luck * 0.05)) {
           remember(x.s, x.a, '🍀', `The patriarch trusted me, and I stole from a sleeping demon ${where(x.p)}.`, 6);
@@ -196,7 +198,7 @@ const SCENES: Record<string, CallDef> = {
     text: () => '"Demons come down on them every night. They have nothing to pay us with. It is not why we came."',
     cast: anyone,
     options: [
-      { label: 'Defend the village', hint: 'More danger, +12 renown, and pride in the sect', fits: ['together'], run: (x) => { danger(x.p, 1.15); x.s.renown += 12; recall(x, '🏮', `We stood between the demons and a village ${where(x.p)}. The patriarch chose that.`, 6); return 'They held a village gate through the night. The people there now burn incense for the sect.'; } },
+      { label: 'Defend the village', hint: 'More danger, +12 renown, and pride in the sect', fits: ['together'], fight: 'pack', run: (x) => { danger(x.p, 1.15); x.s.renown += 12; recall(x, '🏮', `We stood between the demons and a village ${where(x.p)}. The patriarch chose that.`, 6); return 'They held a village gate through the night. The people there now burn incense for the sect.'; } },
       { label: 'Only if they pay', hint: '+40 stones, −4 renown', fits: ['treasure'], bold: true, run: (x) => { gain(x.s, 'low', 40); x.s.renown = Math.max(0, x.s.renown - 4); return 'They took a village\'s last 40 stones before drawing a sword.'; } },
       { label: 'Stay on the mission', hint: 'No risk; kind disciples will not forget', fits: ['safe'], run: (x) => { recall(x, '😔', `We heard a village burn behind us ${where(x.p)}.`, -10, x.members.filter((d) => d.traits.includes('kind'))); return 'They walked on. The sky behind them was red that night.'; } },
     ],
@@ -296,7 +298,7 @@ export function callFallback(s: GameState, e: PendingEvent): number {
   return Math.max(0, SCENES[e.scene!].options.findIndex((o) => o.fits.includes(x.p.order ?? 'together')));
 }
 
-export function resolveCall(s: GameState, e: PendingEvent, choice: number): void {
+export function resolveCall(s: GameState, e: PendingEvent, choice: number, _offline = false, live = false): void {
   const x = sceneOf(s, e);
   if (!x) return;
   const opts = SCENES[e.scene!].options;
@@ -310,7 +312,12 @@ export function resolveCall(s: GameState, e: PendingEvent, choice: number): void
     line = `Your order was "${opts[choice].label}", but ${rebel.name} would not listen. `;
     remember(s, rebel, '🔥', `I ignored the patriarch's order ${where(x.p)}.`);
   }
+  const injured = x.lead.injuryDays;
   line += o.run(x);
+  if (o.fight && live) {
+    const lost = x.lead.injuryDays > injured;
+    s.skirmish = { title: { rival: `Ambush on the ${x.rival?.name}`, beast: 'The beast in its nest', pack: 'Demons at the village gate' }[o.fight], place: partyLabel(x.p), members: x.p.memberIds, foe: o.fight, rival: x.rival?.id, won: !lost, hurt: lost ? x.lead.id : undefined, text: line };
+  }
   x.p.story = [...(x.p.story ?? []), line];
   if (!x.p.quiet) log(s, `${partyLabel(x.p)}: ${line}`, 'info');
 }

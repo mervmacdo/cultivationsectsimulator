@@ -289,7 +289,7 @@ export interface Battle {
   /** Allies who have joined the line. */
   allies: string[];
   report: string[];
-  last: { tactic: BattleTactic; move: BattleMove; hit: number; hurt: number; duel?: 'won' | 'lost' } | null;
+  last: { tactic: BattleTactic; move: BattleMove; hit: number; hurt: number; duel?: 'won' | 'lost'; duelist?: string } | null;
   /** 'fallen': the sect is lost and waits for you to choose who escapes. */
   done: 'won' | 'lost' | 'fallen' | null;
 }
@@ -331,6 +331,18 @@ export interface Policies {
   huntGround?: string;
 }
 
+export interface Skirmish {
+  title: string;
+  place: string;
+  members: string[];
+  foe: 'beast' | 'pack' | 'rival';
+  rival?: string;
+  won: boolean;
+  /** The one who was cut down. */
+  hurt?: string;
+  text: string;
+}
+
 export interface GameState {
   version: number;
   day: number;
@@ -354,6 +366,8 @@ export interface GameState {
   tribulation: Tribulation | null;
   /** An attack on the sect being fought right now. The clock waits for it. */
   battle?: Battle;
+  /** A fight a travelling party just had, waiting to be shown. Already decided. */
+  skirmish?: Skirmish;
   events: PendingEvent[];
   policies: Policies;
   /** Secret realms already done once (one-off realms don't come back). */

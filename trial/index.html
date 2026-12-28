@@ -1,48 +1,20 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <title>Painted battle trial</title>
-<meta name="claude:search" content="A short playable battle scene for a cultivation sect game, testing painted characters, sword trails, lightning, slow motion and sound. Three disciples defend a mountain gate against demon beasts. Also: wuxia or xianxia battle demo, anime style fight.">
+<meta name="claude:search" content="A training ground for a cultivation sect game: pick a duel, a party fight or a sect war, pick a cultivation level (Qi, Foundation, Core), and cast painted donghua style spells. Also: wuxia or xianxia battle demo, anime style fight.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Ma+Shan+Zheng&display=swap">
-<link rel="stylesheet" href="trial.css">
 </head>
 <body>
-<div id="stage" aria-hidden="true"></div>
-<div id="cut" aria-hidden="true"><img alt=""><b></b></div>
-
-<header id="bars">
-  <div><span>Your line</span><i><u id="lineBar"></u></i></div>
-  <div><span id="foeName">Demon beasts</span><i><u id="foeBar"></u></i></div>
-</header>
-<button id="mute" aria-pressed="false">Sound on</button>
-
-<main id="panel" hidden>
-  <p id="say" aria-live="polite"></p>
-  <div id="cards"></div>
-  <button id="charge">Attack together</button>
+<div class="bstage"><div id="host" class="bhost"></div><div id="load" class="bload">Loading the art…</div><button id="mute" class="bmute"></button></div>
+<main>
+  <div id="scenes" class="seg" role="group" aria-label="Kind of battle"></div>
+  <div id="realms" class="seg" role="group" aria-label="Cultivation level"></div>
+  <p id="say" aria-live="polite">Pick a fight, a cultivation level, then a spell.</p>
+  <div id="spells"></div>
 </main>
-
-<section id="intro" class="over">
-  <h1>The beasts are at the gate</h1>
-  <p>Three disciples hold the pass. Lead them.</p>
-  <p class="note">Turn off silent mode to hear the sound.</p>
-  <button id="begin" disabled>Loading the art</button>
-</section>
-
-<section id="end" class="over" hidden>
-  <h1></h1>
-  <p></p>
-  <button id="again">Fight again</button>
-  <details><summary>Who made the art</summary><div id="credits"></div></details>
-</section>
-
-<script src="vendor/pixi.min.js"></script>
-<script src="vendor/unsafe-eval.min.js"></script>
-<script src="art.js"></script>
-<script src="sound.js"></script>
-<script src="fx.js"></script>
-<script src="battle.js"></script>
+<script type="module" src="./main.ts"></script>
 </body>
 </html>
