@@ -1,0 +1,51 @@
+// Where things come from and how they are made: the answer to "how do I get this pill?".
+import { AUCTION_POOL, CRAFT_TIER, HUNT_GROUNDS, ITEMS, JOB_TEMPLATES, MARKET_POOL, SECRET_REALMS } from './data';
+import { canHunt } from './ranks';
+import type { GameState } from './types';
+
+export type SourceAction = { kind: 'hunt'; ground: string } | { kind: 'market' } | { kind: 'calendar' } | { kind: 'jobs' } | { kind: 'garden' } | { kind: 'craft'; recipe: string };
+export interface Source { text: string; action?: SourceAction; ready?: boolean }
+
+/** The recipe, plan or pattern that makes this item, if any. */
+export function recipeFor(id: string): string | undefined {
+  return Object.keys(ITEMS).find((k) => ITEMS[k].makes === id);
+}
+
+/** Every way the sect can get an item, best first, with whether it is open to the sect now. */
+export function sourcesOf(s: GameState, id: string): Source[] {
+  const out: Source[] = [];
+  const recipe = recipeFor(id);
+  if (recipe) {
+    const known = (s.items[recipe] ?? 0) > 0;
+    const r = ITEMS[recipe];
+    const by = r.kind === 'recipe' ? 'alchemists' : r.kind === 'plan' ? 'smiths' : r.by === 'scripture' ? 'scripture keepers' : 'talisman masters';
+    const tier = CRAFT_TIER[r.tier ?? 1];
+    out.push({ text: known ? `Made by ${by}${tier ? ` with craft mastery ${tier}+` : ''}.` : `Made by ${by} once the sect has the ${r.label}.`, action: { kind: 'craft', recipe }, ready: known });
+  }
+  if (id === 'herb' || id === 'rareHerb') out.push({ text: id === 'herb' ? 'Grown by herb gardeners every day.' : 'Now and then found by herb gardeners (more with a bigger garden).', action: { kind: 'garden' }, ready: true });
+  if (id === 'demonCore') out.push({ text: 'Brought home by demon hunters, from any hunting ground.', action: { kind: 'hunt', ground: s.policies.huntGround ?? 'demonWoods' }, ready: true });
+  for (const [g, h] of Object.entries(HUNT_GROUNDS)) {
+    if (h.drop !== id) continue;
+    const locked = canHunt(s, g) ?? (s.renown < h.renown ? `Needs ${h.renown} renown.` : null);
+    out.push({ text: `Dropped by demons in the ${h.label}.${locked ? ` ${locked}` : ''}`, action: { kind: 'hunt', ground: g }, ready: !locked });
+  }
+  if (s.market.some((m) => m.item === id)) out.push({ text: 'On sale at the Jade Lake market right now.', action: { kind: 'market' }, ready: true });
+  else if (MARKET_POOL.includes(id)) out.push({ text: 'Sometimes sold at the Jade Lake market (stock changes monthly).', action: { kind: 'market' }, ready: false });
+  const realms = Object.values(SECRET_REALMS).filter((r) => r.loot.items.includes(id)).map((r) => r.label);
+  if (realms.length) out.push({ text: `Found in secret realms: ${realms.join(', ')}.`, action: { kind: 'calendar' } });
+  if (AUCTION_POOL.includes(id)) out.push({ text: 'Sometimes offered at the Jade Lake auction.', action: { kind: 'calendar' } });
+  if (JOB_TEMPLATES.some((j) => j.extra === id)) out.push({ text: 'A reward from some jobs on the board.', action: { kind: 'jobs' } });
+  return out;
+}
+
+/** What an item needs to be made, with how much the sect has of each. */
+export function ingredientsOf(s: GameState, id: string): { id: string; need: number; have: number }[] {
+  const recipe = recipeFor(id);
+  if (!recipe) return [];
+  return Object.entries(ITEMS[recipe].inputs ?? {}).map(([m, need]) => ({ id: m, need, have: s.items[m] ?? 0 }));
+}
+
+/** Copies held by disciples in their own bags (theirs, not the sect's). */
+export function heldByDisciples(s: GameState, id: string): number {
+  return s.disciples.reduce((t, d) => t + d.bag.filter((x) => x === id).length, 0);
+}

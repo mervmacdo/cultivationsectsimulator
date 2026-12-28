@@ -1,0 +1,107 @@
+// Going out: where the hunters hunt, how the herb garden grows, and sending a chosen party to explore.
+import { useState } from 'react';
+import {
+  EXPLORE_PARTY, EXPLORE_SITES, HUNT_GROUNDS, ITEMS, OUTCOMES, POSTS, aptitude, canHunt, isAvailable, partyPower, postForecast,
+  sendExplore, setHuntGround, setPost, type Disciple, type GameState, type PostId,
+} from '../../sim';
+import { ItemLink } from '../ItemSheet';
+import { type PanelProps } from '../common';
+
+/** The best person to put on an order: someone free in seclusion first, then whoever is best suited. */
+export function bestFor(s: GameState, post: PostId): Disciple | undefined {
+  return s.disciples
+    .filter((d) => isAvailable(d) && !d.hallElder && d.post !== post && !POSTS[d.post].staysHome && (!POSTS[post].minRealm || d.realm !== 'qi'))
+    .sort((a, b) => Number(b.post === 'none') - Number(a.post === 'none') || aptitude(b, post) - aptitude(a, post))[0];
+}
+
+export function ExplorePanel({ state, run }: PanelProps) {
+  const [site, setSite] = useState<string | null>(null);
+  const [party, setParty] = useState<string[]>([]);
+  const ground = state.policies.huntGround ?? 'demonWoods';
+  const hunters = state.disciples.filter((d) => d.post === 'hunter');
+  const gardeners = state.disciples.filter((d) => d.post === 'gardener');
+  const herbs = gardeners.reduce((t, d) => t + Number(postForecast(state, d, 'gardener').short.replace(/[^\d.]/g, '') || 0), 0);
+  const assign = (post: PostId) => {
+    const d = bestFor(state, post);
+    if (d) run((s) => setPost(s, d.id, post));
+  };
+  const free = state.disciples.filter((d) => isAvailable(d) && !d.hallElder && !POSTS[d.post].staysHome);
+  const chosen = party.map((id) => state.disciples.find((d) => d.id === id)).filter((d): d is Disciple => !!d && isAvailable(d));
+
+  return (
+    <div>
+      <h3>🌿 Herb garden</h3>
+      {state.buildings.garden < 1 ? (
+        <p className="small bad">The Herb Garden is gone (ruined or never built). Rebuild it in Build & rank, or nobody can grow herbs.</p>
+      ) : (
+        <p className="small">
+          Level {state.buildings.garden}. {gardeners.length ? `${gardeners.map((d) => d.name).join(', ')} grow about ${Math.round(herbs)} spirit herbs a month.` : 'Nobody is growing herbs: give someone the Herb gardener order.'}
+          {' '}In store: <ItemLink id="herb">{state.items.herb ?? 0} 🌿</ItemLink>.{' '}
+          <button className="small" disabled={!bestFor(state, 'gardener')} onClick={() => assign('gardener')}>➕ Add a gardener{bestFor(state, 'gardener') ? ` (${bestFor(state, 'gardener')!.name})` : ''}</button>
+        </p>
+      )}
+
+      <h3>🗡️ Hunting grounds</h3>
+      <p className="small muted">Demon hunters go out every day to the ground you choose and bring home stones, demon cores and that ground's ingredient. {hunters.length ? `Hunters: ${hunters.map((d) => d.name).join(', ')}.` : 'Nobody hunts yet.'}{' '}
+        <button className="small" disabled={!bestFor(state, 'hunter')} onClick={() => assign('hunter')}>➕ Add a hunter{bestFor(state, 'hunter') ? ` (${bestFor(state, 'hunter')!.name})` : ''}</button>
+      </p>
+      <ul className="list">
+        {Object.entries(HUNT_GROUNDS).map(([id, g]) => {
+          const lock = canHunt(state, id) ?? (state.renown < g.renown ? `Needs ${g.renown} renown.` : null);
+          return (
+            <li key={id} className={`storeRow ${lock ? 'unknown' : ''}`}>
+              <span className="small">
+                <b>👹 {g.label}</b> · rewards ×{g.reward}, danger ×{g.danger} · drops <ItemLink id={g.drop} />
+                {lock && <span className="muted"> · 🔒 {lock}</span>}
+              </span>
+              {ground === id ? <span className="small good">Hunting here</span> : <button className="small" disabled={!!lock} onClick={() => run((s) => setHuntGround(s, id))}>Hunt here</button>}
+            </li>
+          );
+        })}
+      </ul>
+
+      <h3>🧭 Explore the unknown</h3>
+      <p className="small muted">Choose up to {EXPLORE_PARTY} disciples and send them out. Stronger parties bring back more; weak ones come home badly hurt, or not at all. The first party to explore a place finds something extra.</p>
+      <ul className="list">
+        {Object.entries(EXPLORE_SITES).map(([id, x]) => {
+          const lock = state.renown < x.renown ? `Needs ${x.renown} renown` : null;
+          const away = state.parties.find((p) => p.kind === 'explore' && p.target === id);
+          const known = (state.explored ?? []).includes(id);
+          return (
+            <li key={id} className={`exploreRow ${lock ? 'unknown' : ''} ${site === id ? 'on' : ''}`}>
+              <div className="small">
+                <b>{x.icon} {x.label}</b> · {x.days} days · danger {x.danger[0]}–{x.danger[1]}{known ? '' : ' (rumoured, never explored)'}
+                <div className="muted">{x.text}</div>
+                <div>May hold: {[...new Set(x.loot.items)].map((i) => <ItemLink key={i} id={i}>{ITEMS[i].icon}</ItemLink>)}</div>
+              </div>
+              {away ? <span className="small">🚶 Party out: back in {away.daysLeft} days</span>
+                : lock ? <span className="small muted">🔒 {lock}</span>
+                  : <button className="small" onClick={() => { setSite(site === id ? null : id); setParty([]); }}>{site === id ? 'Cancel' : 'Choose a party'}</button>}
+              {site === id && !away && !lock && (
+                <div className="partyPick">
+                  {free.map((d) => (
+                    <label key={d.id} className="small">
+                      <input type="checkbox" checked={party.includes(d.id)} disabled={!party.includes(d.id) && party.length >= EXPLORE_PARTY}
+                        onChange={(e) => setParty(e.target.checked ? [...party, d.id] : party.filter((p) => p !== d.id))} /> {d.name} ⚔️{Math.round(partyPower(state, [d], x.element))}
+                    </label>
+                  ))}
+                  {chosen.length > 0 && <Odds power={partyPower(state, chosen, x.element)} danger={x.danger} />}
+                  <button className="primary" disabled={!chosen.length} onClick={() => { if (run((s) => sendExplore(s, id, party))) { setSite(null); setParty([]); } }}>
+                    🧭 Send {chosen.length || ''} to explore
+                  </button>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** What to expect: the outcome at the low, middle and high end of the place's danger. */
+function Odds({ power, danger }: { power: number; danger: [number, number] }) {
+  const at = (dg: number) => OUTCOMES.find((o) => power / dg >= o.min)!.label;
+  const mid = (danger[0] + danger[1]) / 2;
+  return <p className="small">Party power {Math.round(power)}. Likely: <b>{at(mid)}</b> (easy day: {at(danger[0])}, bad day: {at(danger[1])}).</p>;
+}

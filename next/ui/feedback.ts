@@ -1,0 +1,129 @@
+// Turns "state before" and "state after" a player action into a plain result: what changed, in numbers,
+// and who it is about. Shown in a card at the bottom of the screen wherever the player has scrolled.
+import { BUILDINGS, HALL_ELDER, dailyQi, ITEMS, POSTS, RANK_LABEL, REALMS, defence, rankOf, stonesValue, trialFor, trialOdds, type GameState } from '../sim';
+
+export interface Result {
+  id: number;
+  ok: boolean;
+  title: string;
+  lines: string[];
+  /** Disciple the result is about, for the Watch button. */
+  who?: string;
+}
+
+const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+const label = (id: string) => ITEMS[id]?.label ?? id;
+
+export function describe(a: GameState, b: GameState): Omit<Result, 'id' | 'ok'> {
+  const lines: string[] = [];
+  let title = '';
+  let who: string | undefined;
+
+  // Disciples: new orders, joins, leaves, techniques.
+  for (const d of b.disciples) {
+    const was = a.disciples.find((x) => x.id === d.id);
+    if (!was) {
+      title ||= `${d.name} joins the sect`;
+      who ??= d.id;
+      lines.push(`${d.name} joins as ${RANK_LABEL[rankOf(d)].toLowerCase()} (${REALMS[d.realm].label} ${d.layer}).`);
+      continue;
+    }
+    if (was.post !== d.post) {
+      const p = POSTS[d.post];
+      title ||= `${d.name}: ${p.icon} ${p.label}`;
+      who ??= d.id;
+      lines.push(`${POSTS[was.post].icon} ${POSTS[was.post].label} → ${p.icon} ${p.label}. Starts tomorrow and walks there in the sect view.`);
+    }
+    if (was.spirit > d.spirit + 0.5) {
+      title ||= `${d.name} casts a technique`;
+      who ??= d.id;
+      lines.push(`Qi in their dantian ${Math.round(was.spirit)} → ${Math.round(d.spirit)}.`);
+    }
+    if (was.hallElder !== d.hallElder) {
+      title ||= d.hallElder === 'hall' ? `🏯 ${d.name} joins the Main Hall council` : d.hallElder ? `${d.name}: elder of the ${BUILDINGS[d.hallElder].label}` : `${d.name} steps down`;
+      who ??= d.id;
+      if (d.hallElder === 'hall') lines.push(`Council ${a.disciples.filter((x) => x.hallElder === 'hall').length} → ${b.disciples.filter((x) => x.hallElder === 'hall').length} elders. ${d.name} stays home from now on; 🏯 shows above them.`);
+      else lines.push(d.hallElder ? `${BUILDINGS[d.hallElder].label} now has an elder: ${HALL_ELDER[d.hallElder]?.text ?? ''} ${d.name} stays home from now on. 🏛️ shows above them.` : `The ${BUILDINGS[was.hallElder!].label} loses its elder bonus.`);
+    }
+    if (b.heir === d.id && a.heir !== d.id) {
+      title ||= `👑 ${d.name} named heir`;
+      who ??= d.id;
+      lines.push(`Heir qi ${Math.round(dailyQi(a, was))} → ${Math.round(dailyQi(b, d))} a day. The sect gains renown each month while they live.`);
+    }
+    if (was.realm !== d.realm || was.layer !== d.layer) lines.push(`${d.name}: ${REALMS[was.realm].label} ${was.layer} → ${REALMS[d.realm].label} ${d.layer}.`);
+    if (was.bottleneck && !d.bottleneck) lines.push(`${d.name}'s bottleneck breaks. Cultivation flows again.`);
+    if (was.contribution !== d.contribution && Math.abs(was.contribution - d.contribution) >= 1) lines.push(`${d.name}'s points ${Math.round(was.contribution)} → ${Math.round(d.contribution)}.`);
+  }
+  for (const d of a.disciples) {
+    if (!b.disciples.some((x) => x.id === d.id) && !b.parties.some((p) => p.memberIds.includes(d.id))) {
+      title ||= `${d.name} leaves the sect`;
+      lines.push(`${d.name} is gone from the roster (${b.disciples.length} disciples now).`);
+    }
+  }
+  // Parties sent out.
+  for (const p of b.parties) {
+    if (a.parties.some((x) => x.id === p.id)) continue;
+    const names = p.memberIds.map((id: string) => a.disciples.find((d) => d.id === id)?.name ?? '?').join(', ');
+    title ||= `Party sets out`;
+    who ??= p.memberIds[0];
+    lines.push(`${names} set out. Back in about ${p.daysLeft} days.`);
+  }
+  // Promotion trial called.
+  if (b.trial && !a.trial) {
+    const tr = trialFor(b)!;
+    title ||= `⚔️ ${tr.label} begins`;
+    lines.push(`Judged in ${b.trial.ends - b.day} days: ${Math.round(tr.score)} against ${tr.need}, ${Math.round(trialOdds(tr) * 100)}% to pass. Raise it before then to improve the odds. The flags at the gate turn red.`);
+  }
+  // Building.
+  if (b.construction && (!a.construction || a.construction.building !== b.construction.building)) {
+    const bd = BUILDINGS[b.construction.building];
+    title ||= `${bd.icon} Building ${bd.label}`;
+    lines.push(`${bd.label} ${a.buildings[b.construction.building]} → ${a.buildings[b.construction.building] + 1} in ${b.construction.daysLeft} days. ${bd.text}`);
+  }
+  // Treasury and stores.
+  const sv = Math.round(stonesValue(b) - stonesValue(a));
+  if (sv) lines.push(`Treasury ${Math.round(stonesValue(a))} → ${Math.round(stonesValue(b))} stones (${sign(sv)}).`);
+  const ids = new Set([...Object.keys(a.items), ...Object.keys(b.items)]);
+  const moved: string[] = [];
+  for (const id of ids) {
+    const n = Math.round((b.items[id] ?? 0) - (a.items[id] ?? 0));
+    if (n) moved.push(`${label(id)} ${sign(n)}`);
+  }
+  if (moved.length) lines.push(`Stores: ${moved.slice(0, 5).join(', ')}${moved.length > 5 ? '…' : ''}.`);
+  const dr = Math.round(b.renown - a.renown);
+  if (dr) lines.push(`Renown ${Math.round(a.renown)} → ${Math.round(b.renown)}.`);
+  const df = Math.round(defence(b) - defence(a));
+  if (df) lines.push(`Defence ${Math.round(defence(a))} → ${Math.round(defence(b))}.`);
+  // Policies.
+  for (const key of ['pillTargets', 'forgeTargets'] as const) {
+    for (const id of new Set([...Object.keys(a.policies[key]), ...Object.keys(b.policies[key])])) {
+      const x = a.policies[key][id] ?? 0;
+      const y = b.policies[key][id] ?? 0;
+      if (x === y) continue;
+      title ||= `Target for ${label(id)}`;
+      const have = b.items[id] ?? 0;
+      lines.push(`Keep ${x} → ${y} ${label(id)} in stock (have ${have}). ${y > have ? 'Crafters will make more when they have the ingredients.' : 'Nothing more will be made until stock falls below it.'}`);
+    }
+  }
+  for (const r of Object.keys(b.policies.stipend) as (keyof typeof b.policies.stipend)[]) {
+    if (a.policies.stipend[r] !== b.policies.stipend[r]) {
+      const n = b.disciples.filter((d) => rankOf(d) === r).length;
+      title ||= 'Stipend changed';
+      lines.push(`${RANK_LABEL[r]} stipend ${a.policies.stipend[r]} → ${b.policies.stipend[r]} a month: ${sign((b.policies.stipend[r] - a.policies.stipend[r]) * n)} stones a month for ${n} disciple(s). More stones = faster cultivation.`);
+    }
+  }
+  for (const id of new Set([...Object.keys(a.policies.hall), ...Object.keys(b.policies.hall)])) {
+    if (a.policies.hall[id] === b.policies.hall[id]) continue;
+    title ||= 'Contribution Hall';
+    lines.push(b.policies.hall[id] === undefined ? `${label(id)} taken off the hall.` : `${label(id)} offered for ${b.policies.hall[id]} points. Disciples buy it with points they earned.`);
+  }
+  if (a.policies.huntGround !== b.policies.huntGround) {
+    title ||= 'Hunting ground changed';
+    lines.push(`Hunters now go to a new ground from tomorrow. Check a hunter's order for the new odds.`);
+  }
+  // Events answered and new log lines.
+  if (b.events.length < a.events.length) title ||= 'Decision made';
+  const fresh = b.log.length >= a.log.length ? b.log.slice(a.log.length) : [];
+  for (const l of fresh.slice(-3)) if (!/takes up a new order|takes a seat on the Main Hall|is made elder of/.test(l.text)) lines.push(l.text);
+  return { title: title || 'Done', lines: lines.slice(0, 7), who };
+}

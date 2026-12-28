@@ -1,0 +1,379 @@
+// The calendar and the world: stipend day, recruits, the jobs board, the market, auctions,
+// secret realms, the tournament, rival sects and raids.
+import {
+  ALLIANCE, ANNOUNCE_DAYS, BOTTLENECK, RAID_GRACE, SACK_GRACE, AUCTION_EVERY, BANKRUPT_AFTER, DILEMMA_CHANCE, GRUDGE, COVET, SACK_RATIO, DISASTER_CHANCE, RUIN_AFTER, TIDE, UPKEEP, AUCTION_FIRST, AUCTION_POOL, BUILDINGS, DAYS_PER_MONTH, DAYS_PER_YEAR, HOSTILE, ITEMS,
+  JOB_TEMPLATES, JOBS_ON_BOARD, MARKET_POOL, MARKET_SIZE, RAID_CHANCE, SECRET_REALMS, STIPEND_EXPECTED, TOURNAMENT_DAY,
+  TOURNAMENT_PRIZES,
+} from './data';
+import { pushEvent } from './events';
+import { chance, pick, rand, randInt } from './rng';
+import { defence, isAvailable, onPost, partyPower, power, rankOf } from './rules';
+import { readyFor } from './techniques';
+import { fallSect } from './fall';
+import { tryBreak } from './bottleneck';
+import { sig } from './persona';
+import { gain, pay } from './stones';
+import { addItem, injure, log, makeDisciple, newId, pushNews, ruinBuilding, throwThunder } from './state';
+import type { GameState } from './types';
+
+export function worldDay(s: GameState, offline: boolean): void {
+  // Construction
+  if (s.construction && --s.construction.daysLeft <= 0) {
+    const b = s.construction.building;
+    const def = defence(s);
+    s.buildings[b]++;
+    s.renown += 5 * s.buildings[b];
+    const gain = Math.round(defence(s) - def);
+    log(s, `${BUILDINGS[b].label} reaches level ${s.buildings[b]}.`, 'good');
+    pushNews(s, BUILDINGS[b].icon, `${BUILDINGS[b].label} reaches level ${s.buildings[b]}. ${BUILDINGS[b].text}${gain > 0 ? ` Defence ${Math.round(def)} → ${Math.round(def + gain)}.` : ''} +${5 * s.buildings[b]} renown.`);
+    s.construction = null;
+  }
+
+  const dom = s.day % DAYS_PER_MONTH;
+  if (dom === 1) payStipends(s, offline);
+  if (dom === 15) newCandidates(s);
+  if (dom === 10 && s.day > 60 && s.events.length < 3 && chance(s, DILEMMA_CHANCE)) dilemma(s, offline);
+  if (dom === 2 || s.jobs.length === 0) refreshJobs(s);
+  if (dom === 3 || s.market.length === 0) restockMarket(s);
+
+  autoMissions(s);
+  scheduleCalendar(s);
+  runCalendar(s, offline);
+
+  // Rivals grow; relations drift back to each sect's nature.
+  for (const r of s.rivals) r.strength += r.growth;
+  // Raids, with warning.
+  if (s.day > RAID_GRACE && s.day > (s.truceUntil ?? 0) && !s.events.some((e) => e.kind === 'raid')) {
+    for (const r of s.rivals) {
+      if (r.relation > HOSTILE || !chance(s, RAID_CHANCE * (1 + (r.grudge ?? 0) / 50) * (r.temper === 'ruthless' ? 1.3 : 1))) continue;
+      const warned = onPost(s, 'scout').length || onPost(s, 'gate').length ? 4 : 1;
+      pushEvent(s, { kind: 'raid', ref: r.id }, offline, warned);
+      if (!offline) log(s, `${r.name} disciples are seen on the road. ${warned} day${warned > 1 ? 's' : ''} until they arrive.`, 'bad');
+      break;
+    }
+  }
+
+  // Disasters strike without warning.
+  if (s.day > 120 && s.events.length < 3 && chance(s, DISASTER_CHANCE)) {
+    const kinds = ['quake', 'drought'];
+    if ((s.items.herb ?? 0) + (s.items.qiPill ?? 0) + (s.items.healPill ?? 0) > 10) kinds.push('fire');
+    pushEvent(s, { kind: pick(s, kinds) }, offline, 5);
+  }
+
+  // Poaching: hostile sects lure the unhappy, monthly, never while you're away.
+  if (!offline && dom === 20) {
+    const guarded = onPost(s, 'gate').length > 0;
+    for (const r of s.rivals.filter((x) => x.relation <= HOSTILE || (x.temper === 'ruthless' && x.relation < 10))) {
+      const unhappy = s.disciples.filter((d) => d.loyalty < 35 && !d.partyId);
+      if (!unhappy.length || !chance(s, guarded ? 0.15 : 0.3)) continue;
+      const d = pick(s, unhappy);
+      s.disciples = s.disciples.filter((x) => x !== d);
+      log(s, `${r.patriarch ?? r.name} of the ${r.name} lures ${d.name} away with promises. Unhappy disciples are easy prey.`, 'bad');
+    }
+  }
+  // Desertion
+  if (!offline) {
+    for (const d of [...s.disciples]) {
+      if (d.loyalty < 15 && !d.partyId && chance(s, 0.02)) {
+        s.disciples = s.disciples.filter((x) => x !== d);
+        log(s, `${d.name} slips away in the night, never to return.`, 'bad');
+      }
+    }
+  }
+}
+
+/** Monthly running costs. Unpaid months pile up: mood and loyalty fall, then buildings fall into ruin. */
+function payUpkeep(s: GameState, offline: boolean): void {
+  const cost = upkeep(s);
+  if (pay(s, cost)) {
+    if (s.debt) log(s, `The treasury pays the sect's upkeep (${cost}) again.`, 'good');
+    s.debt = 0;
+    return;
+  }
+  // While you are away the sect scrapes by: no debt piles up, but hunger still hurts.
+  if (!offline) s.debt = (s.debt ?? 0) + 1;
+  for (const d of s.disciples) {
+    d.mood = Math.max(0, d.mood - 10);
+    d.loyalty = Math.max(0, d.loyalty - 8);
+  }
+  if (!offline && (s.debt ?? 0) >= BANKRUPT_AFTER) {
+    fallSect(s, 'bankrupt');
+    return;
+  }
+  if (!offline && (s.debt ?? 0) >= RUIN_AFTER) {
+    const b = ruinBuilding(s);
+    log(s, `The sect cannot pay its upkeep for the ${s.debt}${s.debt === 2 ? 'nd' : s.debt === 3 ? 'rd' : 'th'} month running. ${b ? `The ${b} falls into ruin.` : ''} Disciples whisper about leaving.`, 'bad');
+  } else log(s, `The treasury cannot pay this month's upkeep of ${cost} stones. Disciples go hungry; another month like this and buildings will fall into ruin.`, 'bad');
+}
+
+export function upkeep(s: GameState): number {
+  const levels = Object.values(s.buildings).reduce((a, b) => a + b, 0);
+  return s.disciples.length * UPKEEP.perDisciple + levels * UPKEEP.perBuildingLevel;
+}
+
+/** Each month relations drift back toward each sect's nature, but strong sects covet weak neighbours. */
+function driftRelations(s: GameState, offline: boolean): void {
+  const def = Math.max(1, defence(s));
+  for (const r of s.rivals) {
+    r.grudge = Math.max(0, (r.grudge ?? 0) - GRUDGE.fade);
+    if (r.ally && r.relation < 20) {
+      r.ally = false;
+      log(s, `The alliance with ${r.name} breaks.`, 'bad');
+    }
+    if (!r.ally && r.relation >= ALLIANCE.relation && !s.events.some((e) => e.kind === 'alliance' && e.ref === r.id) && chance(s, 0.3)) {
+      pushEvent(s, { kind: 'alliance', ref: r.id }, offline);
+    }
+    if (r.strength > def * COVET.ratio) {
+      const before = r.relation;
+      r.relation = Math.max(-100, r.relation - COVET.drop);
+      if (before > HOSTILE && r.relation <= HOSTILE) log(s, `${r.name} sees how weak your sect is and turns hostile.`, 'bad');
+    } else {
+      const n = (r.nature ?? 0) - (r.grudge ?? 0) / 2;
+      r.relation += Math.sign(n - r.relation) * Math.min(2, Math.abs(n - r.relation));
+    }
+  }
+}
+
+function payStipends(s: GameState, offline: boolean): void {
+  payUpkeep(s, offline);
+  driftRelations(s, offline);
+  if (s.tribute) {
+    const r = s.rivals.find((x) => x.id === s.tribute!.rival);
+    if (r && pay(s, s.tribute.amount)) {
+      r.relation = Math.min(100, r.relation + 3);
+      log(s, `${s.tribute.amount} stones of tribute go to ${r.name}.`, 'info');
+    } else if (r) {
+      r.relation -= 30;
+      r.grudge = Math.min(100, (r.grudge ?? 0) + GRUDGE.refused);
+      log(s, `You miss a tribute payment to ${r.name}. ${r.patriarch ?? 'Their patriarch'} is furious.`, 'bad');
+      s.tribute.months = 1;
+    }
+    if (--s.tribute.months <= 0) s.tribute = undefined;
+  }
+  // Silver-tongued disciples keep the neighbours friendly.
+  const charm = s.disciples.reduce((n, d) => n + sig(d, 'charisma'), 0);
+  if (charm) for (const r of s.rivals) r.relation = Math.min(100, r.relation + charm);
+  let short = 0;
+  for (const d of s.disciples) {
+    const r = rankOf(d);
+    const amount = s.policies.stipend[r];
+    if (amount > 0 && pay(s, amount)) d.purse += amount;
+    else if (amount > 0) short++;
+    const paid = amount > 0 && !short ? amount : 0;
+    const expected = STIPEND_EXPECTED[r];
+    const proud = d.traits.includes('proud');
+    d.mood = Math.max(0, Math.min(100, d.mood + (paid >= expected ? 8 : paid > 0 ? (proud ? -4 : 0) : proud ? -18 : -12)));
+  }
+  if (short) log(s, `The treasury could not pay ${short} stipend${short > 1 ? 's' : ''}. Mood falls.`, 'bad');
+}
+
+function newCandidates(s: GameState): void {
+  const n = randInt(s, 1, 3) + (onPost(s, 'gate').length ? 1 : 0) + (s.renown >= 100 ? 1 : 0) + (s.renown >= 400 ? 1 : 0);
+  s.candidates = Array.from({ length: n }, () => makeDisciple(s));
+  log(s, `${n} young hopeful${n > 1 ? 's climb' : ' climbs'} the mountain path to the gate.`, 'info');
+}
+
+function refreshJobs(s: GameState): void {
+  s.jobs = s.jobs.filter((j) => j.expires > s.day);
+  const scale = 1 + s.renown / 400;
+  while (s.jobs.length < JOBS_ON_BOARD) {
+    const fresh = JOB_TEMPLATES.filter((t) => !s.jobs.some((j) => j.title === t.title));
+    const t = pick(s, fresh.length ? fresh : JOB_TEMPLATES);
+    s.jobs.push({
+      id: newId(s, 'j'),
+      title: t.title,
+      danger: Math.round(randInt(s, t.danger[0], t.danger[1]) * scale),
+      days: t.days,
+      reward: { low: Math.round(randInt(s, t.reward[0], t.reward[1]) * scale), mid: 0, high: 0 },
+      extra: t.extra ? { item: t.extra, qty: randInt(s, 1, 4) } : undefined,
+      expires: s.day + 30,
+    });
+  }
+}
+
+function restockMarket(s: GameState): void {
+  const pool = [...MARKET_POOL];
+  s.market = [];
+  for (let i = 0; i < MARKET_SIZE && pool.length; i++) {
+    const item = pool.splice(Math.floor(rand(s) * pool.length), 1)[0];
+    s.market.push({ item, price: Math.round(ITEMS[item].value * (0.9 + rand(s) * 0.4)) });
+  }
+}
+
+/** Keeps the next occurrence of each realm, auction and tournament on the calendar. */
+function scheduleCalendar(s: GameState): void {
+  for (const [id, r] of Object.entries(SECRET_REALMS)) {
+    if (s.calendar.some((c) => c.ref === id)) continue;
+    if (r.every === null && s.doneRealms.includes(id)) continue;
+    let opens = r.firstDay;
+    if (r.every !== null) while (opens <= s.day) opens += r.every;
+    else if (opens <= s.day) continue;
+    s.calendar.push({ id: newId(s, 'c'), kind: 'realm', ref: id, announce: opens - ANNOUNCE_DAYS, opens, closes: opens + r.days, intel: 0 });
+  }
+  if (!s.calendar.some((c) => c.kind === 'auction')) {
+    let day = AUCTION_FIRST;
+    while (day <= s.day) day += AUCTION_EVERY;
+    s.calendar.push({ id: newId(s, 'c'), kind: 'auction', ref: 'auction', announce: day - 30, opens: day, closes: day, intel: 2 });
+  }
+  if (!s.calendar.some((c) => c.kind === 'tide')) {
+    const day = s.day < TIDE.first - TIDE.warn ? TIDE.first : s.day + randInt(s, TIDE.every[0], TIDE.every[1]);
+    s.calendar.push({ id: newId(s, 'c'), kind: 'tide', ref: 'tide', announce: day - TIDE.warn, opens: day, closes: day, intel: 2 });
+  }
+  if (!s.calendar.some((c) => c.kind === 'tournament')) {
+    const year = Math.floor(s.day / DAYS_PER_YEAR);
+    let day = year * DAYS_PER_YEAR + TOURNAMENT_DAY;
+    if (day <= s.day) day += DAYS_PER_YEAR;
+    s.calendar.push({ id: newId(s, 'c'), kind: 'tournament', ref: 'tournament', announce: day - 30, opens: day, closes: day, intel: 2 });
+  }
+  s.calendar.sort((a, b) => a.opens - b.opens);
+}
+
+function runCalendar(s: GameState, offline: boolean): void {
+  for (const c of [...s.calendar]) {
+    if (s.day === c.announce) {
+      if (c.kind === 'realm') log(s, `Rumours spread: the ${SECRET_REALMS[c.ref].label} will open in ${c.opens - s.day} days. Choose a party on the Calendar.`, 'big');
+      if (c.kind === 'auction') {
+        s.auction = pickLots(s);
+        log(s, `The Jade Lake Auction House announces its sale in 30 days: ${s.auction.map((l) => ITEMS[l.item].label).join(', ')}.`, 'big');
+      }
+      if (c.kind === 'tide') log(s, `Scouts report a demon beast tide gathering in the wilds: about ${Math.round(tideStrength(s, c.opens))} strong, arriving in ${c.opens - s.day} days. Your defence: ${Math.round(defence(s))}. Call disciples home and man the walls.`, 'big');
+      if (c.kind === 'tournament') log(s, 'The Heavenly Sword Sect invites the valley to its tournament in 30 days. Your three strongest will compete.', 'info');
+    }
+    if (s.day === c.opens) {
+      if (c.kind === 'auction') runAuction(s);
+      if (c.kind === 'tournament') runTournament(s);
+      if (c.kind === 'tide') runTide(s, offline);
+    }
+    if (s.day >= c.closes) {
+      s.calendar = s.calendar.filter((x) => x !== c);
+      if (c.kind === 'realm' && SECRET_REALMS[c.ref].every === null) s.doneRealms.push(c.ref);
+    }
+  }
+}
+
+export function tideStrength(_s: GameState, day: number): number {
+  return TIDE.base + TIDE.perDay * day;
+}
+
+/** The horde hits the sect. No tribute buys them off. */
+function runTide(s: GameState, offline: boolean): void {
+  const home = s.disciples.filter(isAvailable);
+  for (const d of home) readyFor(s, d, 'raid');
+  const horde = tideStrength(s, s.day) * (0.8 + rand(s) * 0.4);
+  const def = (defence(s) + throwThunder(s)) * (0.8 + rand(s) * 0.4);
+  if (def >= horde) {
+    const cores = randInt(s, 2, 5);
+    addItem(s, 'demonCore', cores);
+    s.renown += 15;
+    let extra = '';
+    if (chance(s, 0.35)) {
+      const t = pick(s, ['spiritVein', 'formationDisk']);
+      addItem(s, t);
+      extra = ` In the beast king's lair they find a ${ITEMS[t].label}!`;
+    }
+    log(s, `The demon beast tide breaks against the sect. ${cores} demon cores, +15 renown.${extra}`, 'big');
+    for (const d of home) tryBreak(s, d, BOTTLENECK.battle, 'in the fury of the battle against the beast tide');
+    for (const d of home) if (chance(s, 0.15)) injure(d, randInt(s, 4, 10));
+    return;
+  }
+  if (def < horde * SACK_RATIO && !offline && s.day > Math.max(SACK_GRACE, s.truceUntil ?? 0)) {
+    fallSect(s, 'tide');
+    return;
+  }
+  const ruined = [ruinBuilding(s), def < horde * 0.6 ? ruinBuilding(s) : null].filter(Boolean);
+  s.items.herb = Math.floor((s.items.herb ?? 0) * 0.3);
+  const lost = Math.floor(s.stones.low * 0.2);
+  s.stones.low -= lost;
+  const dead: string[] = [];
+  for (const d of [...home]) {
+    if (!chance(s, 0.4)) continue;
+    if (!offline && chance(s, 0.15)) {
+      s.disciples = s.disciples.filter((x) => x !== d);
+      dead.push(d.name);
+    } else injure(d, randInt(s, 10, 30));
+  }
+  for (const o of s.disciples) o.mood = Math.max(0, o.mood - 10 - dead.length * 5);
+  log(s, `The demon beast tide overruns the sect! ${ruined.length ? `Ruined: ${ruined.join(', ')}. ` : ''}${lost} stones and most of the herb garden are lost.${dead.length ? ` Killed: ${dead.join(', ')}.` : ''}`, 'bad');
+}
+
+/** A hard choice for the patriarch, picked from what fits the sect's situation. */
+function dilemma(s: GameState, offline: boolean): void {
+  const def = Math.max(1, defence(s));
+  const opts: (() => void)[] = [];
+  const bully = s.rivals.filter((r) => r.strength > def * 1.3 && !r.ally && r.temper !== 'gentle').sort((a, b) => b.strength - a.strength)[0];
+  if (bully && !s.tribute) opts.push(() => pushEvent(s, { kind: 'tributeDemand', ref: bully.id }, offline));
+  const hostile = s.rivals.filter((r) => r.relation <= HOSTILE || (r.grudge ?? 0) >= 30);
+  const out = s.disciples.filter((d) => d.post === 'hunter' && isAvailable(d));
+  if (hostile.length && out.length) {
+    opts.push(() => {
+      const d = pick(s, out);
+      d.partyId = 'captive';
+      d.activity = 'away';
+      pushEvent(s, { kind: 'captured', ref: pick(s, hostile).id, a: d.id }, offline);
+    });
+  }
+  const other = s.rivals.filter((r) => !r.ally);
+  if (other.length) opts.push(() => pushEvent(s, { kind: 'refugee', ref: pick(s, other).id }, offline));
+  const ally = s.rivals.find((r) => r.ally);
+  if (ally && s.disciples.filter(isAvailable).length >= 3) opts.push(() => pushEvent(s, { kind: 'allyCall', ref: ally.id }, offline));
+  if (opts.length) pick(s, opts)();
+}
+
+function pickLots(s: GameState) {
+  const pool = [...AUCTION_POOL];
+  return Array.from({ length: 3 }, () => {
+    const item = pool.splice(Math.floor(rand(s) * pool.length), 1)[0];
+    return { item, reserve: Math.round(ITEMS[item].value * 0.8), bid: 0 };
+  });
+}
+
+function runAuction(s: GameState): void {
+  const steward = onPost(s, 'steward')[0];
+  for (const lot of s.auction) {
+    const rivalBid = Math.round(lot.reserve * (1 + rand(s) * 1.2));
+    const label = ITEMS[lot.item].label;
+    if (!steward || lot.bid <= 0) {
+      log(s, `Auction: the ${label} goes to another sect for ${rivalBid}.`, 'info');
+      continue;
+    }
+    const price = Math.max(lot.reserve, rivalBid + 1);
+    if (lot.bid >= price && pay(s, price)) {
+      addItem(s, lot.item);
+      log(s, `Auction: ${steward.name} wins the ${label} for ${price} stones!`, 'good');
+    } else log(s, `Auction: outbid on the ${label} (it went for ${rivalBid}).`, 'bad');
+  }
+  if (!steward && s.auction.some((l) => l.bid > 0)) log(s, 'No steward was home to bid for you at the auction.', 'bad');
+  s.auction = [];
+}
+
+function runTournament(s: GameState): void {
+  const team = s.disciples.filter(isAvailable).sort((a, b) => power(s, b) - power(s, a)).slice(0, 3);
+  if (!team.length) return;
+  const roll = () => 0.85 + rand(s) * 0.3;
+  const entries = [
+    { name: s.sectName, you: true, score: team.reduce((n, d) => n + power(s, d), 0) * roll() },
+    ...s.rivals.map((r) => ({ name: r.name, you: false, score: r.strength * roll() })),
+  ].sort((a, b) => b.score - a.score);
+  const place = entries.findIndex((e) => e.you);
+  const prize = TOURNAMENT_PRIZES[place];
+  s.renown += prize.renown;
+  gain(s, 'low', prize.low);
+  log(s, `Tournament results: ${entries.map((e, i) => `${i + 1}. ${e.name}`).join(', ')}.${prize.low ? ` Prize: ${prize.low} stones, +${prize.renown} renown.` : ''}`, place === 0 ? 'big' : 'info');
+}
+
+/** Disciples on the "Run missions" order take the best job they can handle, by themselves. */
+function autoMissions(s: GameState): void {
+  const crew = s.disciples.filter((d) => d.post === 'mission' && isAvailable(d)).slice(0, 4);
+  if (!crew.length) return;
+  const strength = partyPower(s, crew);
+  const job = s.jobs.filter((j) => j.danger * 1.1 <= strength).sort((a, b) => b.reward.low - a.reward.low)[0];
+  if (!job) return;
+  s.jobs = s.jobs.filter((x) => x !== job);
+  const p = {
+    id: newId(s, 'p'), target: job.id, kind: 'job' as const, memberIds: crew.map((d) => d.id), daysLeft: job.days,
+    totalDays: job.days, title: job.title, danger: job.danger, reward: job.reward.low, extra: job.extra,
+  };
+  s.parties.push(p);
+  for (const d of crew) d.partyId = p.id;
+  log(s, `${crew.map((d) => d.name).join(', ')} take a job on their own: ${job.title}.`, 'info');
+}
