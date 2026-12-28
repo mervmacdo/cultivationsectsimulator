@@ -108,6 +108,10 @@ export interface Disciple {
   /** The last layer checked for a bottleneck, so each layer is checked once. */
   btChecked?: string;
   craft: number; // post progress
+  /** The recipe, plan or pattern they are working on. */
+  making?: string;
+  /** Fair turns between everything they are asked to make (see craft.ts). */
+  turns?: { now: number; next: Record<string, number> };
   ambition: Ambition | null;
   partyId: string | null;
   /** What they achieved today, shown floating over them in the sect view. */

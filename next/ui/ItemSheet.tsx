@@ -2,7 +2,7 @@
 // come from, with buttons that act on it: raise its target, send hunters, open the market or calendar.
 import { createContext, useContext, useState } from 'react';
 import {
-  HUNT_GROUNDS, ITEMS, POSTS, TRIBULATION_PILL, setPost, heldByDisciples, ingredientsOf, recipeFor, setHuntGround, setPolicies, sourcesOf,
+  HUNT_GROUNDS, ITEMS, craftStatus, TRIBULATION_PILL, setPost, heldByDisciples, ingredientsOf, recipeFor, setHuntGround, setPolicies, sourcesOf,
   type SourceAction,
 } from '../sim';
 import type { PanelProps } from './common';
@@ -35,7 +35,6 @@ export function ItemSheet({ state, run, id, onClose, onGo }: PanelProps & { id: 
   const bags = heldByDisciples(state, cur);
   const hunters = state.disciples.filter((d) => d.post === 'hunter').length;
   const forTrib = Object.values(TRIBULATION_PILL).includes(cur);
-  const crafters = recipe ? state.disciples.filter((d) => d.post === (ITEMS[recipe].kind === 'recipe' ? 'alchemist' : ITEMS[recipe].kind === 'plan' ? 'smith' : ITEMS[recipe].by ?? 'talisman')).length : 0;
   const act = (a: SourceAction) => {
     if (a.kind === 'hunt') run((s) => setHuntGround(s, a.ground));
     else if (a.kind === 'market') { close(); onGo('stores'); setTimeout(() => document.querySelector('.marketList')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80); }
@@ -72,7 +71,7 @@ export function ItemSheet({ state, run, id, onClose, onGo }: PanelProps & { id: 
                 </span>
               </div>
             )}
-            {known && !crafters && <p className="small bad">Nobody is on the {POSTS[ITEMS[recipe].kind === 'recipe' ? 'alchemist' : ITEMS[recipe].kind === 'plan' ? 'smith' : (ITEMS[recipe].by ?? 'talisman')].label} order, so none will be made.</p>}
+            {known && <p className={`small ${craftStatus(state, recipe).ok ? '' : 'bad'}`}>{craftStatus(state, recipe).text}</p>}
             {!known && <p className="small">How to get the recipe: {sourcesOf(state, recipe).map((x) => x.text).join(' ') || 'not found anywhere yet.'} <ItemLink id={recipe}>More</ItemLink></p>}
             {ingr.length > 0 && (
               <>

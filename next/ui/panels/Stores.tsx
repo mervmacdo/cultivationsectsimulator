@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ITEMS, SELL_RATE, heldByDisciples, isAvailable, recipeFor, sell, sendErrand, setPolicies, type GameState } from '../../sim';
+import { ITEMS, SELL_RATE, boughtUp, craftStatus, heldByDisciples, isAvailable, recipeFor, sell, sendErrand, setPolicies, type GameState } from '../../sim';
 import { ItemLink } from '../ItemSheet';
 import { type PanelProps } from '../common';
 
@@ -57,17 +57,18 @@ export function StoresPanel({ state, run }: PanelProps) {
                     <span>
                       <ItemLink id={id}>{it.icon} <strong>{it.label}</strong></ItemLink> {consumable && <b>× {n}</b>}
                       {manual && <span className="small muted"> · {n ? 'in the library' : 'not in the library'}{learnt(state, id) ? ` · learnt by ${learnt(state, id)}` : ''}</span>}
-                      {recipe && (known ? <span className="small muted"> · keep {tgt}{n < tgt ? ' (making more)' : ''}</span> : <span className="small muted"> · {ITEMS[recipe].kind === 'recipe' ? 'recipe' : ITEMS[recipe].kind === 'plan' ? 'refining plan' : ITEMS[recipe].by === 'scripture' ? 'scroll text' : 'talisman pattern'} not known</span>)}
+                      {recipe && (known ? <span className="small muted"> · keep {tgt}</span> : <span className="small muted"> · {ITEMS[recipe].kind === 'recipe' ? 'recipe' : ITEMS[recipe].kind === 'plan' ? 'refining plan' : ITEMS[recipe].by === 'scripture' ? 'scroll text' : 'talisman pattern'} not known</span>)}
                       {heldByDisciples(state, id) > 0 && <span className="small muted"> · {heldByDisciples(state, id)} in disciples' bags</span>}
                     </span>
-                    {n > 0 && (
+                    {/* What disciples buy up stays at 0, so the switch must show then too. */}
+                    {(n > 0 || (consumable && hall[id] !== undefined && known)) && (
                       <span className="storeActions">
                         {consumable && (
                           <label className="small" title="Disciples may buy this with contribution points">
                             <input type="checkbox" checked={hall[id] !== undefined} onChange={(e) => toggleHall(id, e.target.checked)} /> Hall{hall[id] !== undefined ? ` ${hall[id]} pts` : ''}
                           </label>
                         )}
-                        {consumable && it.value > 0 && (
+                        {consumable && n > 0 && it.value > 0 && (
                           <button className="small" onClick={() => run((s) => sell(s, id, 1))}>Sell {Math.floor(it.value * SELL_RATE)}</button>
                         )}
                       </span>
@@ -81,17 +82,20 @@ export function StoresPanel({ state, run }: PanelProps) {
       })}
 
       <h3>Production targets</h3>
-      <p className="muted small">Alchemists, blacksmiths, talisman masters and scripture keepers work toward these on their own, using known recipes, plans and patterns.</p>
+      <p className="muted small">Alchemists, blacksmiths, talisman masters and scripture keepers work through everything below its target in turn, on their own. Each line says whether it is being made, and if not, why.</p>
       <div className="targets">
         {Object.keys(ITEMS).filter((id) => ITEMS[id].kind === 'recipe' || ITEMS[id].kind === 'plan' || ITEMS[id].kind === 'pattern').filter((id) => (state.items[id] ?? 0) > 0).map((id) => {
           const r = ITEMS[id];
           const key = r.kind === 'recipe' ? 'pillTargets' : 'forgeTargets';
           const cur = state.policies[key][r.makes!] ?? 0;
+          const st = craftStatus(state, id);
+          const gone = boughtUp(state, r.makes!);
           return (
             <div key={id} className="targetRow small">
-              <span><ItemLink id={r.makes!} /> <span className="muted">({Object.entries(r.inputs ?? {}).map(([m, q]) => `${q} ${ITEMS[m].label}`).join(', ')})</span></span>
+              <span><ItemLink id={r.makes!} /> <span className="muted">({Object.entries(r.inputs ?? {}).map(([m, q]) => `${q} ${ITEMS[m].label}`).join(', ')})</span>
+                <span className={`craftWhy ${st.ok ? 'muted' : 'bad'}`}>{st.text}{cur > 0 && gone > 0 ? ` ${gone} made so far, but disciples buy them from the Hall (untick Hall above to keep them).` : ''}</span></span>
               <span>
-                <button onClick={() => target(key, r.makes!, cur - 1)}>−</button> <strong>{cur}</strong> <button onClick={() => target(key, r.makes!, cur + 1)}>+</button>
+                <span className="muted">{state.items[r.makes!] ?? 0} of</span> <button onClick={() => target(key, r.makes!, cur - 1)}>−</button> <strong>{cur}</strong> <button onClick={() => target(key, r.makes!, cur + 1)}>+</button>
               </span>
             </div>
           );

@@ -610,3 +610,7 @@ button.link { background: none; border: none; padding: 0 0 0 2px; color: var(--s
 .bfire { transform-box: fill-box; transform-origin: bottom; animation: bfire 0.5s ease-in-out infinite alternate; }
 @keyframes bfire { to { transform: scaleY(1.25); } }
 .bpatriarch { animation: feedIn 0.8s ease-out; }
+.craftWhy { display: block; }
+.targetRow > span:first-child { min-width: 0; flex: 1; }
+.targetRow > span:last-child { white-space: nowrap; flex: none; }
+@media (max-width: 820px) { .targets .targetRow { flex-wrap: wrap; } .targets .targetRow > span:first-child { flex-basis: 100%; } }

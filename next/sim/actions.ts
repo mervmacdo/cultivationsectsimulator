@@ -1,6 +1,7 @@
 // The patriarch's decisions. Each returns a new state or a reason it can't happen.
 import { ALLIANCE, GIFT, EXPLORE_PARTY, EXPLORE_SITES, ELDER_SEATS, HALL_ELDER, HEIR, BUILDINGS, ERRAND_DAYS, HUNT_GROUNDS, ITEMS, NEXT_REALM, POSTS, RECRUIT_COST, SECRET_REALMS, SELL_RATE, TRIBULATION, TRIBULATION_PILL } from './data';
 import { battleAid, battleRound, escapeWith, finishBattle } from './battle';
+import { dropCraft } from './craft';
 import { allianceNeeds, giftWait } from './diplomacy';
 import { breakthroughNeeds, startTribulation, strike } from './tribulation';
 import { chooseEventIn } from './events';
@@ -56,7 +57,7 @@ export function setPost(state: GameState, id: string, post: PostId): ActionResul
     const info = POSTS[post];
     if (info.minRealm && realmIndex(d.realm) < realmIndex(info.minRealm)) return `${info.label} needs Foundation Establishment or higher.`;
     if (d.post !== post) {
-      d.craft = 0;
+      dropCraft(s, d);
       d.postDay = s.day;
       d.made = {};
       d.fx = [`→ ${info.icon} ${info.label}`];

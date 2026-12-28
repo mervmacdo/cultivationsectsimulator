@@ -1,7 +1,7 @@
 // Each disciple's own day: rest, learn, cultivate, work their post, and decide what they want.
 // The patriarch sets posts and policies; everything below happens without a click.
 import {
-  FOUNDATION_BREW_GAP, BOON, BOOST_DAYS, BOTTLENECK, CRAFT_GAIN, CRAFT_TIER, GRUDGE, NEXT_REALM, TECH_LEVEL, DISCOVER_CHANCE, DROP_CHANCE, DEFAULT_HUNT, HUNT, HUNT_CLASH, HUNT_GROUNDS, HOSTILE, ITEMS, LEARN_DAYS, POST_CONTRIBUTION, POSTS, PURSE_BURN, REALMS,
+  BOON, BOOST_DAYS, BOTTLENECK, CRAFT_GAIN, CRAFT_TIER, GRUDGE, NEXT_REALM, TECH_LEVEL, DISCOVER_CHANCE, DROP_CHANCE, DEFAULT_HUNT, HUNT, HUNT_CLASH, HUNT_GROUNDS, HOSTILE, ITEMS, LEARN_DAYS, POST_CONTRIBUTION, POSTS, PURSE_BURN, REALMS,
 } from './data';
 import { pushEvent } from './events';
 import { chance, pick, randInt } from './rng';
@@ -15,8 +15,9 @@ import { breakBottleneck, breakerFor, epiphany, rollBottleneck } from './bottlen
 import { isActive, readyFor, techDay, techIds, techLevel, techName } from './techniques';
 import { addItem, injure, log, takeItem } from './state';
 import { regard } from './memory';
+import { canMaster, craftSpeed, craftsOf, idleReason, takeUpCraft } from './craft';
 import type { HuntGround } from './data';
-import type { Disciple, GameState, PostId } from './types';
+import type { Disciple, GameState } from './types';
 
 export function discipleDay(s: GameState, d: Disciple, offline: boolean): void {
   d.ageDays++;
@@ -145,16 +146,12 @@ function work(s: GameState, d: Disciple): void {
       return;
     }
     case 'alchemist':
-      craftToward(s, d, 'recipe', s.policies.pillTargets, speed * (1 + 0.25 * (s.buildings.alchemy - 1)) * elderBoost(s, 'alchemy'));
-      return;
     case 'smith':
-      craftToward(s, d, 'plan', s.policies.forgeTargets, speed * (1 + 0.25 * (s.buildings.forge - 1)) * elderBoost(s, 'forge'));
-      return;
     case 'talisman':
-      craftToward(s, d, 'pattern', s.policies.forgeTargets, speed * (1 + 0.25 * (s.buildings.talismanRoom - 1)) * elderBoost(s, 'talismanRoom'), 'talisman');
+      craftToward(s, d);
       return;
     case 'scripture':
-      if (craftToward(s, d, 'pattern', s.policies.forgeTargets, speed, 'scripture')) return;
+      if (craftToward(s, d)) return;
       d.craft += speed;
       if (d.craft >= 15) {
         d.craft -= 15;
@@ -216,13 +213,11 @@ function work(s: GameState, d: Disciple): void {
   }
 }
 
-/** Alchemists and blacksmiths: work on whatever known product is furthest below target. */
-function craftToward(s: GameState, d: Disciple, kind: 'recipe' | 'plan' | 'pattern', targets: Record<string, number>, speed: number, post?: PostId): boolean {
-  const skill = d.craftSkill ?? 0;
-  const mine = (id: string) => (!post || ITEMS[id].by === post) && CRAFT_TIER[ITEMS[id].tier ?? 1] <= skill;
-  speed *= 1 + skill / 100;
+/** A day at the workshop: finish as many pieces as the day's work allows. False if there is nothing to make. */
+function craftToward(s: GameState, d: Disciple): boolean {
+  const speed = craftSpeed(s, d, d.post);
   // New ingredients in the stores: experiment and work out a recipe or plan nobody taught them.
-  const unknown = Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind && mine(id) && !(s.items[id] ?? 0)
+  const unknown = craftsOf(d.post).filter((id) => canMaster(d, id) && !(s.items[id] ?? 0)
     && Object.entries(ITEMS[id].inputs ?? {}).every(([m, q]) => (s.items[m] ?? 0) >= q));
   for (const id of unknown) {
     if (!chance(s, DISCOVER_CHANCE * speed * (300 / Math.max(300, ITEMS[id].value)))) continue;
@@ -230,36 +225,41 @@ function craftToward(s: GameState, d: Disciple, kind: 'recipe' | 'plan' | 'patte
     log(s, `${d.name} experiments with the new ingredients and works out the ${ITEMS[id].label.replace(/^(Recipe|Plan): /, '')}!`, 'big');
     break;
   }
-  const ripe = s.day - (s.foundationBrewed ?? -FOUNDATION_BREW_GAP) >= FOUNDATION_BREW_GAP;
-  const known = Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind && mine(id) && (s.items[id] ?? 0) > 0 && (ripe || ITEMS[id].makes !== 'foundationPill'));
-  const options = known
-    .map((id) => ITEMS[id])
-    .filter((r) => r.makes && (s.items[r.makes] ?? 0) < (targets[r.makes] ?? 0))
-    .filter((r) => Object.entries(r.inputs ?? {}).every(([m, q]) => (s.items[m] ?? 0) >= q));
-  const r = options.sort((a, b) => (s.items[a.makes!] ?? 0) - (targets[a.makes!] ?? 0) - ((s.items[b.makes!] ?? 0) - (targets[b.makes!] ?? 0)))[0];
-  if (!r) {
-    d.thought = kind === 'recipe' ? 'Stocks are full, or I lack herbs.' : kind === 'plan' ? 'Nothing to forge, or no ore.' : 'Nothing to write, or no ingredients for the ink.';
+  const before = d.making;
+  let job = takeUpCraft(s, d);
+  if (!job) {
+    d.thought = `Nothing to make: ${idleReason(s, d, d.post)}.`;
     return false;
   }
+  if (job !== before) d.craft = 0;
   d.craft += speed;
-  d.thought = `Working on a ${ITEMS[r.makes!].label} (${Math.min(99, Math.floor((d.craft / r.days!) * 100))}%).`;
-  if (d.craft < r.days!) return true;
-  d.craft = 0;
+  while (job && d.craft >= ITEMS[job].days!) {
+    d.craft -= ITEMS[job].days!;
+    finishCraft(s, d, job);
+    d.making = undefined;
+    job = takeUpCraft(s, d);
+  }
+  if (job) d.thought = `Working on a ${ITEMS[ITEMS[job].makes!].label} (${Math.min(99, Math.floor((d.craft / ITEMS[job].days!) * 100))}%).`;
+  else d.thought = `The last piece is done. ${idleReason(s, d, d.post)}.`;
+  return true;
+}
+
+function finishCraft(s: GameState, d: Disciple, recipe: string): void {
+  const r = ITEMS[recipe];
+  const skill = d.craftSkill ?? 0;
   if (r.makes === 'foundationPill') s.foundationBrewed = s.day;
-  for (const [m, q] of Object.entries(r.inputs ?? {})) takeItem(s, m, q);
   const before = Math.floor(skill / 5);
   d.craftSkill = Math.min(50, skill + CRAFT_GAIN * (r.tier ?? 1));
   if (Math.floor(d.craftSkill / 5) > before && Object.values(CRAFT_TIER).includes(Math.floor(d.craftSkill / 5) * 5)) {
     log(s, `${d.name}'s craft reaches mastery ${Math.floor(d.craftSkill)}: harder recipes are now within reach.`, 'good');
   }
-  const twin = chance(s, sig(d, 'doubleCraft') / 100);
-  addItem(s, r.makes!, twin ? 2 : 1);
-  credit(d, r.makes!, twin ? 2 : 1);
-  s.craftedTotal = (s.craftedTotal ?? 0) + (twin ? 2 : 1);
-  d.fx!.push(`+${twin ? 2 : 1} ${ITEMS[r.makes!].icon}`);
-  const big = ITEMS[r.makes!].value >= 300;
-  log(s, `${d.name} ${kind === 'recipe' ? 'brews' : kind === 'plan' ? 'forges' : 'writes'} a ${ITEMS[r.makes!].label}.`, big ? 'good' : 'info');
-  return true;
+  const n = chance(s, sig(d, 'doubleCraft') / 100) ? 2 : 1;
+  addItem(s, r.makes!, n);
+  credit(d, r.makes!, n);
+  s.craftedTotal = (s.craftedTotal ?? 0) + n;
+  d.fx!.push(`+${n} ${ITEMS[r.makes!].icon}`);
+  const verb = r.kind === 'recipe' ? 'brews' : r.kind === 'plan' ? 'forges' : 'writes';
+  log(s, `${d.name} ${verb} a ${ITEMS[r.makes!].label}.`, ITEMS[r.makes!].value >= 300 ? 'good' : 'info');
 }
 
 function buyFromHall(s: GameState, d: Disciple, item: string, want: () => boolean, apply: () => void): boolean {
