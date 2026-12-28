@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import {
   NEXT_REALM, REALMS, TRIBULATION, aidTribulation, closeTribulation, tribulationStrike, type TribulationAid,
 } from '../sim';
-import { ROBE } from './art/World';
+import { robeColor } from './art/robe';
 import type { PanelProps } from './common';
 
 const GAP_S = 5; // seconds between strikes unless you hold
@@ -36,7 +36,7 @@ export function TribulationScene({ state, run }: PanelProps) {
   const expect = Math.round(TRIBULATION.waveDamage[target] * (1 - cover) * (1 - Math.min(1, L.block)));
   const aid = (a: TribulationAid) => run((s) => aidTribulation(s, a));
   const stonesCost = TRIBULATION.stonesCost[target];
-  const robe = d ? ROBE[d.realm] : '#ece5d3';
+  const robe = d ? robeColor(d) : '#ece5d3';
 
   return (
     <div className="tribScene" role="dialog" aria-label="Tribulation">

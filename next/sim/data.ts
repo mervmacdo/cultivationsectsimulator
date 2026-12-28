@@ -610,8 +610,8 @@ export const HALL_ELDER: Partial<Record<BuildingId, { work?: number; text: strin
 };
 /** Elder seats for the other halls, by sect rank index. */
 export const ELDER_SEATS = [0, 0, 0, 2, 4];
-/** Main Hall elder council: seats from Regional Power, one more per Main Hall level above 4. */
-export const MAIN_HALL_SEATS = { base: 3, fromRank: 3, perHallAbove: 4 };
+/** Main Hall elder council: exactly 4 seats, from Regional Power. */
+export const MAIN_HALL_SEATS = { seats: 4, fromRank: 3 };
 export const MAIN_HALL_RENOWN = 2;
 export const HEIR = { qi: 0.2, renown: 3, lossMood: 15 };
 

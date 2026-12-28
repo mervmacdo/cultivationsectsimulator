@@ -60,7 +60,7 @@ export function elderBoost(s: GameState, b: BuildingId): number {
 /** Seats on the Main Hall elder council (0 below Regional Power). */
 export function mainHallSeats(s: GameState): number {
   if ((s.sectRank ?? 0) < MAIN_HALL_SEATS.fromRank) return 0;
-  return MAIN_HALL_SEATS.base + Math.max(0, s.buildings.hall - MAIN_HALL_SEATS.perHallAbove);
+  return MAIN_HALL_SEATS.seats;
 }
 
 export function mainHallElders(s: GameState): Disciple[] {

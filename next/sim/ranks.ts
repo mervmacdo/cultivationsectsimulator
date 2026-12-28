@@ -150,7 +150,12 @@ function heirDay(s: GameState): void {
   let council = mainHallSeats(s);
   for (const d of s.disciples) {
     if (!d.hallElder) continue;
-    if (d.realm === 'qi' || (d.hallElder === 'hall' ? council-- <= 0 : seats-- <= 0)) d.hallElder = undefined;
+    if (d.realm === 'qi') { d.hallElder = undefined; continue; }
+    if (d.hallElder === 'hall' ? council-- <= 0 : seats-- <= 0) {
+      // Too many seated (a lost rank, or the council shrinking to 4): the newest step down with honour, no mood loss.
+      if (d.hallElder === 'hall') log(s, `${d.name} steps down from the Main Hall council: it has only ${mainHallSeats(s)} seats.`, 'info');
+      d.hallElder = undefined;
+    }
   }
   if (s.day % 30 === 1) s.renown += MAIN_HALL_RENOWN * s.disciples.filter((d) => d.hallElder === 'hall' && !d.partyId).length;
   if (!s.heir) return;

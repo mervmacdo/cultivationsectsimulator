@@ -118,7 +118,7 @@ describe('hall elders and the heir', () => {
   });
 });
 
-// Why: Merv wants a Main Hall council with 3 seats (more as it grows), and at least 2 elders to rise to Great Sect.
+// Why: Merv wants a Main Hall council of exactly 4 seats, and at least 2 elders to rise to Great Sect.
 describe('Main Hall council', () => {
   const council = (n: number, hall = 4) => {
     let s = newGame(80);
@@ -130,11 +130,11 @@ describe('Main Hall council', () => {
     return { s, error: '' };
   };
 
-  it('has 3 seats, separate from the other halls, and more with a higher Main Hall', () => {
-    expect(council(3).error).toBe('');
-    expect(council(4).error).toContain('3 elder seats');
-    expect(council(4, 5).error).toBe('');
-    const { s } = council(3);
+  it('has exactly 4 seats, separate from the other halls, whatever the Main Hall level', () => {
+    expect(council(4).error).toBe('');
+    expect(council(5).error).toContain('4 elder seats');
+    expect(council(5, 9).error).toContain('4 elder seats');
+    const { s } = council(4);
     expect(ok(appointElder(s, 'x5', 'garden')).disciples.find((d) => d.id === 'x5')!.hallElder).toBe('garden');
   });
 
@@ -148,5 +148,15 @@ describe('Main Hall council', () => {
     const plain = council(0).s;
     const full = council(3).s;
     expect(buildDays(full, 'wall')).toBeLessThan(buildDays(plain, 'wall'));
+  });
+
+  it('an old save with more than 4 council elders keeps 4; the rest step down without losing mood', () => {
+    const { s } = council(4);
+    s.disciples[4].hallElder = 'hall'; s.disciples[5].hallElder = 'hall';
+    const after = advanceDays(s, 1);
+    expect(after.disciples.filter((d) => d.hallElder === 'hall')).toHaveLength(4);
+    expect(after.disciples[5].hallElder).toBeUndefined();
+    // Same day as an ordinary disciple (x6): stepping down itself costs no mood.
+    expect(after.disciples[5].mood).toBeCloseTo(after.disciples[6].mood, 0);
   });
 });

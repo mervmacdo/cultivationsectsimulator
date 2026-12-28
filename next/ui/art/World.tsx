@@ -2,6 +2,7 @@
 // to their post, work you can see, a walk home, evening cultivation. Hunters go out to the
 // Demon Woods and fight; what they gain floats up over their heads.
 import type { BuildingId, Disciple, GameState } from '../../sim';
+import { robeColor } from './robe';
 import { BUILDINGS, SECRET_REALMS, SECT_RANKS, TALENTS, stonesValue } from '../../sim';
 
 export const T = 16;
@@ -212,8 +213,8 @@ const ROOF: Record<BuildingId, string> = {
 };
 
 function Figure({ x, d, pose, fight, showFx, day, selected, facing, heir }: Placed & { x: Pt; day: number; selected: boolean; heir?: boolean }) {
-  // Robe colour shows cultivation realm; the belt and the carried item show the specialty.
-  const col = ROBE[d.realm];
+  // Robe colour shows cultivation realm and layer (purple for elders); the belt and the carried item show the specialty.
+  const col = robeColor(d);
   const belt = TALENTS[d.talent].color;
   const glow = REALM_GLOW[d.realm];
   return (
@@ -282,7 +283,6 @@ const REALM_GLOW: Record<Disciple['realm'], string> = { qi: '#9fe3cf', foundatio
 const REALM_BADGE: Record<Disciple['realm'], string> = { qi: '#e6f2ec', foundation: '#f6dc85', core: '#f7a94b' };
 const REALM_SHORT: Record<Disciple['realm'], string> = { qi: 'Qi', foundation: 'Fdn', core: 'Core' };
 /** Robe colour shows cultivation realm. */
-export const ROBE: Record<Disciple['realm'], string> = { qi: '#ece5d3', foundation: '#4f7fc4', core: '#c9962a' };
 
 /** What each specialty always carries, so you can tell them apart at a glance. Drawn on the left. */
 function Emblem({ t, sitting = false }: { t: Disciple['talent']; sitting?: boolean }) {

@@ -5,7 +5,7 @@ import {
   BACKGROUNDS, ELEMENTS, ITEMS, POSTS, TALENTS, TECH_LEVEL, TITHE, TRAITS, castTechnique, isActive, maxSpirit, realmLabel, techCost, techDays, techIds, techInfo, techLevel, techName, signatureText, affinityText, aptitude, dismiss, formSignature, power, realmIndex, setPost, signatureOptions, postForecast, appointElder, chooseHeir, mainHallElders, mainHallSeats, BUILDINGS, ELDER_SEATS, HALL_ELDER, HEIR,
   type Disciple, type PostId, type SignatureKind,
 } from '../../sim';
-import { ROBE } from '../art/World';
+import { robeColor } from '../art/robe';
 import { Bar, DiscipleHead, Kit, Mood, QiBar, Thought, activityText, type PanelProps } from '../common';
 
 const ORDERS = Object.keys(POSTS) as PostId[];
@@ -17,13 +17,13 @@ export function SelectedPanel({ state, run, id, onSelect }: PanelProps & { id: s
       <div>
         <p className="muted">Click a disciple in the sect to see them and give orders.</p>
         <p className="small legend">
-          <strong>Reading the sect:</strong> robe colour shows cultivation realm: white for Qi Condensation, blue for Foundation, gold for Core.
+          <strong>Reading the sect:</strong> robe colour shows cultivation: white for Qi Condensation, blue for Foundation, gold for Core, a deeper shade with every level. Hall elders wear purple and the Main Hall council dark purple.
           The belt colour and carried item show the specialty (sword on the back, gourd for alchemy, disc for formations, fox for beast taming, red headband for body refining, yellow talisman). The badge shows realm and level; Foundation disciples glow gold and Core disciples orange. ✦ marks a heavenly root.
         </p>
         <div className="pickList">
           {state.disciples.map((x) => (
             <button key={x.id} className="pickRow" onClick={() => onSelect(x.id)}>
-              <span className="robeDot" style={{ background: ROBE[x.realm], borderColor: TALENTS[x.talent].color }} />
+              <span className="robeDot" style={{ background: robeColor(x), borderColor: TALENTS[x.talent].color }} />
               <strong>{x.name}</strong>
               <span className="muted small">{realmLabel(x)} · {POSTS[x.post].icon} {POSTS[x.post].label}{x.partyId ? ' · away' : ''}</span>
             </button>
@@ -63,7 +63,7 @@ function SectRoles({ d, state, run }: PanelProps & { d: Disciple }) {
               <button className={d.hallElder === 'hall' ? 'on' : ''} disabled={!!d.partyId || (d.hallElder !== 'hall' && council.length >= councilSeats)}
                 onClick={() => run((s) => appointElder(s, d.id, d.hallElder === 'hall' ? null : 'hall'))}>
                 🏯 {d.hallElder === 'hall' ? 'Leave the council' : council.length >= councilSeats ? 'Council full' : 'Join the Main Hall council'}
-                <span className="fc">{council.length >= councilSeats && d.hallElder !== 'hall' ? 'A higher Main Hall adds seats.' : 'Many may sit here.'}</span>
+                <span className="fc">{council.length >= councilSeats && d.hallElder !== 'hall' ? `All ${councilSeats} seats are filled.` : `${councilSeats} seats. Council elders wear dark purple.`}</span>
               </button>
             </div>
           )}

@@ -312,7 +312,7 @@ export function appointElder(state: GameState, id: string, hall: BuildingId | nu
       if (d.realm === 'qi') return 'Only a Foundation cultivator or higher can sit on the Main Hall council.';
       if (d.partyId) return `${d.name} is away.`;
       const council = s.disciples.filter((x) => x.hallElder === 'hall' && x !== d).length;
-      if (council >= mainHallSeats(s)) return `The Main Hall has ${mainHallSeats(s)} elder seats, all filled. A higher Main Hall adds seats.`;
+      if (council >= mainHallSeats(s)) return `The Main Hall has ${mainHallSeats(s)} elder seats, all filled. Dismiss one to make room.`;
       d.hallElder = 'hall';
       d.mood = Math.min(100, d.mood + 10);
       d.fx = ['🏯 Main Hall elder'];
