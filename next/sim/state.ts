@@ -124,6 +124,7 @@ export function newGame(seed = Date.now() >>> 0): GameState {
   for (let i = 0; i < 3; i++) s.candidates.push(makeDisciple(s));
   seedBonds(s);
   knowAll(s);
+  s.seen = [...(s.seen ?? []), 'realm:rift1']; // the opening screen is already about it
   log(s, `${s.sectName} is founded in a quiet mountain valley. Four disciples kneel before you.`, 'big');
   return s;
 }

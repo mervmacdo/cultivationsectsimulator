@@ -12,6 +12,9 @@ const TICK_MS = 100;
 /** A gap longer than this (sleeping laptop, frozen tab) is treated as time away. */
 const AWAY_GAP_MS = 60_000;
 
+/** The first morning: word of the rift is already out, so there is something to get ready for at once. */
+const firstDay = (s: GameState) => advanceDays(s, 1, { interactive: true });
+
 export interface Boot {
   store: SaveStore;
   state: GameState;
@@ -24,7 +27,7 @@ export interface Boot {
 export async function boot(): Promise<Boot> {
   const store = await openStore();
   const raw = await store.load();
-  if (!raw) return { store, state: newGame(), speed: 1, report: null, loadError: null };
+  if (!raw) return { store, state: firstDay(newGame()), speed: 0, report: null, loadError: null };
   try {
     const save = parseSave(raw);
     if (save.speed === 0) return { store, state: save.state, speed: 0, report: null, loadError: null };
@@ -178,7 +181,7 @@ export function useGame(initial: Boot) {
     if (!(await putAway())) return false;
     const fresh = newGame();
     fresh.sectName = name.slice(0, 40);
-    take(advanceDays(fresh, 1, { interactive: true })); // the first word of the rift is already out
+    take(firstDay(fresh));
     return true;
   }, [putAway, take]);
 
