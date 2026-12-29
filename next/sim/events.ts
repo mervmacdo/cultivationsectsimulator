@@ -1,5 +1,6 @@
 // Moments that need the patriarch: each has options, and a cautious fallback taken if you
 // don't answer in time or are away.
+import { isPromised } from './realms';
 import { ALLIANCE, AUCTION_POOL, BOON, DROUGHT, GRUDGE, EVENT_DAYS, RAID_FORCE, HOME_EVENT_CHANCE, HOSTILE, ITEMS } from './data';
 import { chance, pick, rand, randInt } from './rng';
 import { capacity, defence, isAvailable, partyPower, power, qiFor } from './rules';
@@ -303,7 +304,7 @@ export const EVENTS: Record<string, EventDef> = {
     resolve(s, e, c) {
       const r = rival(s, e.ref);
       if (!r) return;
-      const two = s.disciples.filter(isAvailable).sort((a, b) => power(s, b) - power(s, a)).slice(0, 2);
+      const two = s.disciples.filter(isAvailable).sort((a, b) => Number(isPromised(s, a)) - Number(isPromised(s, b)) || power(s, b) - power(s, a)).slice(0, 2);
       if (c === 0 && two.length) {
         const p = { id: newId(s, 'p'), target: 'ally', kind: 'job' as const, memberIds: two.map((d) => d.id), daysLeft: 12, totalDays: 12, title: `the defence of the ${r.name}`, danger: Math.round(r.strength * 0.3), reward: 80 };
         s.parties.push(p);

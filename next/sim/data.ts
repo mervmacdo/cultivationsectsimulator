@@ -281,6 +281,7 @@ export const SECRET_REALMS: Record<string, RealmDef> = {
   },
 };
 export const ANNOUNCE_DAYS = 25; // notice before a realm opens
+export const REALM_WAIT_DAYS = 10; // days a missed realm is still open when the player returns
 
 // ---- Jobs board ----
 export const JOB_TEMPLATES: { title: string; danger: [number, number]; days: number; reward: [number, number]; extra?: string }[] = [

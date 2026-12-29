@@ -15,6 +15,7 @@ import { callDays } from './calls';
 import { makeSignature, signatureOptions } from './persona';
 import { arm, desire } from './spoils';
 import { cast, isActive, readScroll, scrollFor, techCost, techDays, techIds, techName } from './techniques';
+import { enterRealm, realmBar, realmTaken } from './realms';
 import type { BattleAid, BattleTactic, BuildingId, Disciple, GameState, PartyOrder, Policies, PostId, SignatureKind, Tribulation } from './types';
 
 export type ActionResult = { ok: true; state: GameState } | { ok: false; error: string };
@@ -169,23 +170,39 @@ function checkParty(s: GameState, ids: string[], max: number): string | null {
   return null;
 }
 
+/** Keeps the patriarch's choice for a realm. They leave by themselves on the opening day. */
+export function planRealm(state: GameState, entryId: string, ids: string[], order: PartyOrder = 'together'): ActionResult {
+  return act(state, (s) => {
+    const c = s.calendar.find((x) => x.id === entryId && x.kind === 'realm');
+    if (!c) return 'The entrance has already sealed.';
+    if (s.day < c.announce) return 'Nobody knows of it yet.';
+    if (realmTaken(s, c)) return 'A party has already gone in.';
+    const max = SECRET_REALMS[c.ref].party;
+    if (ids.length > max) return `Only ${max} can enter.`;
+    for (const id of ids) {
+      const d = find(s, id);
+      if (!d) return 'No such disciple.';
+      const bar = realmBar(d, c.ref);
+      if (bar) return `${d.name} can't go: ${bar}.`;
+    }
+    if (ids.length) c.plan = { ids, order, ...(s.day >= c.opens ? { hold: true } : {}) };
+    else delete c.plan;
+  });
+}
+
+/** Sends a party into a realm that is open now. */
 export function sendToRealm(state: GameState, entryId: string, ids: string[], order: PartyOrder = 'together'): ActionResult {
   return act(state, (s) => {
     const c = s.calendar.find((x) => x.id === entryId && x.kind === 'realm');
-    if (!c) return 'That realm is not open.';
-    if (s.day < c.announce) return 'Nobody knows of it yet.';
-    if (s.day >= c.opens) return 'The entrance has already sealed.';
-    if (s.parties.some((p) => p.target === c.ref)) return 'A party is already on its way.';
-    const r = SECRET_REALMS[c.ref];
-    const err = checkParty(s, ids, r.party);
+    if (!c || s.day >= c.closes) return 'The entrance has already sealed.';
+    if (s.day < c.opens) return 'That realm is not open yet.';
+    if (realmTaken(s, c)) return 'A party has already gone in.';
+    const err = checkParty(s, ids, SECRET_REALMS[c.ref].party);
     if (err) return err;
-    const tooStrong = ids.map((id) => find(s, id)!).find((d) => realmIndex(d.realm) > realmIndex(r.maxRealm));
-    if (tooStrong) return `${tooStrong.name} is too strong: the barrier only admits ${r.maxRealm === 'qi' ? 'Qi Condensation' : 'Foundation'} cultivators and below.`;
-    const days = c.opens - s.day + r.days;
-    const p = { id: newId(s, 'p'), target: c.ref, kind: 'realm' as const, memberIds: ids, daysLeft: days, totalDays: days, order, calls: callDays(r.days) };
-    s.parties.push(p);
-    for (const id of ids) find(s, id)!.partyId = p.id;
-    log(s, `${ids.map((id) => find(s, id)!.name).join(', ')} set out for the ${r.label}.`, 'info');
+    const members = ids.map((id) => find(s, id)!);
+    const barred = members.find((d) => realmBar(d, c.ref));
+    if (barred) return `${barred.name} can't go: ${realmBar(barred, c.ref)}.`;
+    enterRealm(s, c, members, order);
   });
 }
 

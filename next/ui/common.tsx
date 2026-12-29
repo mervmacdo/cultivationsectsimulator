@@ -5,7 +5,7 @@ import { ItemLink } from './ItemSheet';
 
 export interface PanelProps {
   state: GameState;
-  run: (fn: (s: GameState) => ActionResult) => boolean;
+  run: (fn: (s: GameState) => ActionResult, quiet?: boolean) => boolean;
 }
 
 export function Bar({ value, max, className = '' }: { value: number; max: number; className?: string }) {

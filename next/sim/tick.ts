@@ -2,6 +2,7 @@
 import { discipleDay } from './ai';
 import { tickEvents } from './events';
 import { partiesDay } from './parties';
+import { departures } from './realms';
 import { lifespanDays } from './rules';
 import { log } from './state';
 import { mourn } from './memory';
@@ -43,6 +44,7 @@ function step(s: GameState, offline: boolean, interactive: boolean): void {
     }
   }
   partiesDay(s, offline, live);
+  departures(s);
   pillDay(s, offline);
   theftDay(s, offline);
   // Preparations end if the disciple is gone. The tribulation itself starts only on the patriarch's word.

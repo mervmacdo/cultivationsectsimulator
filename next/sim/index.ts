@@ -27,4 +27,5 @@ export type { Forecast } from './forecast';
 export { bondKind, bondOf, masterOf, partyBond, regard, studentsOf } from './memory';
 export type { BondKind } from './memory';
 export { partyLabel } from './calls';
+export { chosenFor, isPromised, realmBar, realmDelay, realmTaken } from './realms';
 export { claimOf, likelyReaction } from './pillclaim';

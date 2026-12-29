@@ -52,6 +52,7 @@ export function useGame(initial: Boot) {
   const [dayProgress, setDayProgress] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
   const resultId = useRef(0);
+  const saveSoon = useRef(0);
 
   const stateRef = useRef(state);
   const speedRef = useRef(speed);
@@ -121,8 +122,11 @@ export function useGame(initial: Boot) {
     if (!quiet) setResult({ id: ++resultId.current, ok: true, ...describe(before, r.state) });
     stateRef.current = r.state;
     setState(r.state);
+    // A choice is kept even if the app is closed right after it, not only at the next autosave.
+    window.clearTimeout(saveSoon.current);
+    saveSoon.current = window.setTimeout(save, 1000);
     return true;
-  }, []);
+  }, [save]);
 
   const dismissResult = useCallback(() => setResult(null), []);
 

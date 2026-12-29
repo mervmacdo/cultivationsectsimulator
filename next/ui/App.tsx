@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { GAME_TITLE, SECT_RANKS, dateLabel, rankGoals, renameSect, setPost, type GameState, type PostId, type Speed } from '../sim';
+import { realmTaken, GAME_TITLE, SECT_RANKS, dateLabel, rankGoals, renameSect, setPost, type GameState, type PostId, type Speed } from '../sim';
 import { boot, useGame, type Boot } from './useGame';
 import { WorldView } from './art/World';
 import { SelectedPanel } from './panels/Selected';
@@ -60,7 +60,12 @@ function Game({ initial }: { initial: Boot }) {
   const onUrgent = useCallback(() => { if (autoRef.current) setSpeed(0); }, [setSpeed]);
   const { alerts, dismiss } = useAlerts(state, onUrgent);
   const giveOrder = (ref: string) => { const [post, id] = ref.split(':'); run((s) => setPost(s, id, post as PostId)); };
-  const openAlert = (a: Alert) => (a.target === 'post' ? giveOrder(a.ref!) : a.target === 'build' ? openBuild(a.ref!) : a.target === 'tale' ? setTale(a.ref ?? null) : a.target === 'rank' ? setTab('build') : a.target === 'world' ? setTab('world') : a.target === 'calendar' ? setTab('calendar') : a.target === 'disciple' ? select(a.ref ?? null) : setFlash((n) => n + 1));
+  const openAlert = (a: Alert) => (a.target === 'post' ? giveOrder(a.ref!) : a.target === 'build' ? openBuild(a.ref!) : a.target === 'tale' ? setTale(a.ref ?? null) : a.target === 'rank' ? setTab('build') : a.target === 'world' ? setTab('world') : a.target === 'calendar' ? openCalendar() : a.target === 'disciple' ? select(a.ref ?? null) : setFlash((n) => n + 1));
+  /** On a phone the calendar sits below the view: bring it up, or tapping an alert seems to do nothing. */
+  const openCalendar = () => {
+    setTab('calendar');
+    if (window.matchMedia('(max-width: 820px)').matches) setTimeout(() => document.querySelector('.side')?.scrollIntoView({ behavior: 'smooth' }), 50);
+  };
   const openBuild = (b: string) => {
     setTab('build');
     setTimeout(() => {
@@ -127,7 +132,7 @@ function Game({ initial }: { initial: Boot }) {
   // A tribulation or battle fills the screen: only refusals may show over it.
   const inScene = !!state.tribulation?.live || !!state.battle || !!state.skirmish;
   const st = state.stones;
-  const upcoming = state.calendar.filter((c) => c.kind === 'realm' && state.day >= c.announce && state.day < c.opens).length;
+  const upcoming = state.calendar.filter((c) => c.kind === 'realm' && state.day >= c.announce && state.day < c.closes && !realmTaken(state, c)).length;
 
   return (
     <ItemSheetContext.Provider value={setSheet}>
@@ -202,7 +207,7 @@ function Game({ initial }: { initial: Boot }) {
             {view === 'sect' ? (
               <WorldView state={state} progress={game.dayProgress} selected={selected} onSelect={(id) => { select(id); }} onBuild={openBuild} />
             ) : view === 'map' ? (
-              <div className="dashScroll"><MapView state={state} run={run} onCalendar={() => setTab('calendar')} /></div>
+              <div className="dashScroll"><MapView state={state} run={run} onCalendar={openCalendar} /></div>
             ) : (
               <div className="dashScroll"><Dashboard state={state} /></div>
             )}
