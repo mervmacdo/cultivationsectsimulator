@@ -437,19 +437,20 @@ export interface HuntGround {
   text: string;
 }
 export const HUNT_GROUNDS: Record<string, HuntGround> = {
-  demonWoods: { label: 'Demon Woods', x: 60, y: 42, reward: 1, danger: 1, element: 'wood', renown: 0, drop: 'spiritMushroom', rivals: ['hundredHerb'], text: 'Weak forest demons on your doorstep. Safe, steady stones.' },
-  wolfRidge: { label: 'Grey Wolf Ridge', x: 34, y: 16, reward: 1.7, danger: 1.8, element: 'metal', renown: 40, drop: 'wolfFang', rivals: ['azureSword'], text: 'Iron-furred wolf demons hunt in packs along the ridge.' },
-  serpentMarsh: { label: 'Black Serpent Marsh', x: 80, y: 74, reward: 2.6, danger: 3, element: 'water', renown: 120, drop: 'serpentBile', rivals: ['bloodMoon', 'hundredHerb'], text: 'Venomous serpents and richer cores. The Blood Moon Sect hunts here.' },
-  boneCanyon: { label: 'White Bone Canyon', x: 14, y: 72, reward: 4, danger: 5, element: 'earth', renown: 300, drop: 'boneMarrow', rivals: ['bloodMoon', 'azureSword'], text: 'Ancient demon bones and the things that feed on them. Mid-grade stones for the strong.' },
+  demonWoods: { label: 'Demon Woods', x: 71, y: 48, reward: 1, danger: 1, element: 'wood', renown: 0, drop: 'spiritMushroom', rivals: ['hundredHerb'], text: 'Weak forest demons on your doorstep. Safe, steady stones.' },
+  wolfRidge: { label: 'Grey Wolf Ridge', x: 31, y: 19, reward: 1.7, danger: 1.8, element: 'metal', renown: 40, drop: 'wolfFang', rivals: ['azureSword'], text: 'Iron-furred wolf demons hunt in packs along the ridge.' },
+  serpentMarsh: { label: 'Black Serpent Marsh', x: 81, y: 80, reward: 2.6, danger: 3, element: 'water', renown: 120, drop: 'serpentBile', rivals: ['bloodMoon', 'hundredHerb'], text: 'Venomous serpents and richer cores. The Blood Moon Sect hunts here.' },
+  boneCanyon: { label: 'White Bone Canyon', x: 17, y: 80, reward: 4, danger: 5, element: 'earth', renown: 300, drop: 'boneMarrow', rivals: ['bloodMoon', 'azureSword'], text: 'Ancient demon bones and the things that feed on them. Mid-grade stones for the strong.' },
 };
 export const DEFAULT_HUNT = 'demonWoods';
 /** Chance per hunt of meeting a neighbouring sect's hunters at a shared ground. */
 export const HUNT_CLASH = 0.04;
+/** Places on the painted region map (next/public/sect/region.jpg), in percent. */
 export const MAP_POS = {
-  sect: { x: 46, y: 50 },
-  market: { x: 58, y: 86 },
-  rivals: { bloodMoon: { x: 86, y: 52 }, azureSword: { x: 20, y: 30 }, hundredHerb: { x: 70, y: 22 } } as Record<string, { x: number; y: number }>,
-  realms: { mistyRemnant: { x: 38, y: 34 }, swordTomb: { x: 24, y: 50 }, crimsonPalace: { x: 96, y: 10 }, lotusRealm: { x: 66, y: 64 } } as Record<string, { x: number; y: number }>,
+  sect: { x: 48, y: 47 },
+  market: { x: 60, y: 80 },
+  rivals: { bloodMoon: { x: 90, y: 30 }, azureSword: { x: 12.5, y: 36 }, hundredHerb: { x: 68, y: 19 } } as Record<string, { x: number; y: number }>,
+  realms: { mistyRemnant: { x: 8, y: 58 }, swordTomb: { x: 43, y: 17 }, crimsonPalace: { x: 82, y: 13 }, lotusRealm: { x: 46, y: 86 } } as Record<string, { x: number; y: number }>,
 };
 /** The map widens as the sect grows: local region, the continent, other continents, the whole planet. */
 export const MAP_TIERS = [
