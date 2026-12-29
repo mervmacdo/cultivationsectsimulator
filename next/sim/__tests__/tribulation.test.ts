@@ -28,7 +28,7 @@ describe('breakthroughs wait for the patriarch', () => {
     const { s, id } = peak(25);
     const prepared = ok(prepareBreakthrough(s, id));
     for (const start of [s, prepared]) {
-      for (const go of [watchDays, advanceDays, (x: GameState, n: number) => advanceDays(x, n, { offline: true })]) {
+      for (const go of [(x: GameState, n: number) => watchDays(x, n, true), advanceDays, (x: GameState, n: number) => advanceDays(x, n, { offline: true })]) {
         const later = go(start, 90);
         expect(later.day).toBe(start.day + 90);
         expect(later.disciples.find((d) => d.id === id)?.realm ?? 'qi').toBe('qi');
@@ -40,7 +40,7 @@ describe('breakthroughs wait for the patriarch', () => {
   it('is refused until the disciple is ready', () => {
     const s = newGame(26);
     const d = s.disciples[2];
-    expect(breakthroughReady(d)).toBe(false);
+    expect(breakthroughReady(s, d)).toBe(false);
     expect(prepareBreakthrough(s, d.id).ok).toBe(false);
     const p = peak(26);
     p.s.disciples[2].injuryDays = 5;

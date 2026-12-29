@@ -1,7 +1,7 @@
 // A disciple drawn from their data: path sets the held item and accent, realm and layer set the robe,
 // realm sets the aura. Looks (skin, hair) come from a hash of their id so they never change.
 import type { Disciple, Talent as Path } from '../../sim';
-import { TALENTS as PATHS } from '../../sim';
+import { TALENTS as PATHS, realmIndex } from '../../sim';
 import { robeColor } from './robe';
 import { BLADE, WOODEN } from './weapon';
 
@@ -24,11 +24,11 @@ export const RANK_LABEL = { outer: 'Outer disciple', inner: 'Inner disciple', co
 
 function robeColors(d: Disciple): { robe: string; trim: string } {
   // Same robe as in the sect view: realm colour, deeper with each layer; elders in purple.
-  return { robe: robeColor(d), trim: d.realm === 'core' ? '#b8862b' : PATHS[d.talent].color };
+  return { robe: robeColor(d), trim: realmIndex(d.realm) >= 2 ? '#b8862b' : PATHS[d.talent].color };
 }
 
 function auraSize(d: Disciple): number {
-  return d.realm === 'core' ? 120 + d.layer * 6 : d.realm === 'foundation' ? 56 + d.layer * 6 : 14 + d.layer * 4;
+  return realmIndex(d.realm) >= 2 ? 120 + d.layer * 6 : d.realm === 'foundation' ? 56 + d.layer * 6 : 14 + d.layer * 4;
 }
 
 function Item({ path, accent, blade }: { path: Path; accent: string; blade: string }) {

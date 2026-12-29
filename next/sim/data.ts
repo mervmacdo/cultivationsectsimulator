@@ -1,8 +1,8 @@
 // Every tunable and every definition lives here. Numbers are first guesses for playtesting.
-import type { BackgroundId, BattleMove, BattleTactic, BuildingId, Element, SignatureKind, Grade, ItemKind, PartyOrder, PostId, Rank, RealmId, Root, Talent, Trait } from './types';
+import type { DaoId, Stance, BackgroundId, BattleMove, BattleTactic, BuildingId, Element, SignatureKind, Grade, ItemKind, PartyOrder, PostId, Rank, RealmId, Root, Talent, Trait } from './types';
 
 export const GAME_TITLE = 'Sect Patriarch';
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 export const STORAGE_KEY = 'sect-patriarch-next';
 export const DAYS_PER_MONTH = 30;
 export const DAYS_PER_YEAR = 360;
@@ -14,9 +14,12 @@ export const PERMADEATH = true;
 export const REALMS: Record<RealmId, { label: string; qiMult: number; power: (layer: number) => number; qiFor: (layer: number) => number; lifespan: number }> = {
   qi: { label: 'Qi Condensation', qiMult: 1, power: (l) => 10 * l, qiFor: (l) => Math.round(90 * l ** 1.5), lifespan: 100 },
   foundation: { label: 'Foundation Establishment', qiMult: 3, power: (l) => 120 + 40 * l, qiFor: (l) => Math.round(1800 * l ** 1.5), lifespan: 200 },
-  core: { label: 'Core Formation', qiMult: 9, power: (l) => 600 + 150 * l, qiFor: (l) => Math.round(24000 * l ** 1.5), lifespan: 500 },
+  core: { label: 'Core Formation', qiMult: 9, power: (l) => 600 + 150 * l, qiFor: (l) => Math.round(12000 * l ** 1.5), lifespan: 500 },
+  // Past Core no manual shows the way: disciples can only follow where the patriarch has walked (see walkedAhead).
+  nascent: { label: 'Nascent Soul', qiMult: 27, power: (l) => 3000 + 700 * l, qiFor: (l) => Math.round(60000 * l ** 1.5), lifespan: 1000 },
+  soul: { label: 'Soul Formation', qiMult: 81, power: (l) => 14000 + 3000 * l, qiFor: (l) => Math.round(280000 * l ** 1.5), lifespan: 2000 },
 };
-export const NEXT_REALM: Record<RealmId, RealmId | null> = { qi: 'foundation', foundation: 'core', core: null };
+export const NEXT_REALM: Record<RealmId, RealmId | null> = { qi: 'foundation', foundation: 'core', core: 'nascent', nascent: 'soul', soul: null };
 export const BASE_QI = 10;
 export const ROOT_MULT: Record<Root, number> = { mortal: 0.5, common: 1, good: 1.4, heavenly: 2.2 };
 export const ROOT_LABEL: Record<Root, string> = { mortal: 'Mortal', common: 'Common', good: 'Good', heavenly: 'Heavenly' };
@@ -28,26 +31,31 @@ export const ARRAY_QI = 0.15; // per array level
 export const FORMATION_QI = 0.05; // per formation master, max 3
 export const INSTRUCTOR_QI = 0.25; // outer and inner disciples, with any instructor home
 /** Stones a disciple burns per day from their purse, by realm (in low stones). */
-export const PURSE_BURN: Record<RealmId, number> = { qi: 1, foundation: 5, core: 25 };
+export const PURSE_BURN: Record<RealmId, number> = { qi: 1, foundation: 5, core: 25, nascent: 100, soul: 400 };
 
 // ---- Tribulations ----
 export const TRIBULATION = {
-  waves: { foundation: 3, core: 6 } as Record<RealmId, number>,
-  waveDamage: { foundation: 50, core: 85 } as Record<RealmId, number>,
+  waves: { foundation: 3, core: 6, nascent: 7, soul: 8 } as Record<RealmId, number>,
+  waveDamage: { foundation: 50, core: 85, nascent: 105, soul: 125 } as Record<RealmId, number>,
   pill: 0.3, // share of damage the realm's pill absorbs
   protector: 0.25,
   arrayPerLevel: 0.06, // per array level, max 0.3
   formationMaster: 0.1,
   talisman: 0.05, // each, max 4
-  renown: { foundation: 40, core: 150 } as Record<RealmId, number>,
+  renown: { foundation: 40, core: 150, nascent: 500, soul: 1500 } as Record<RealmId, number>,
+  /** How much more lightning a body of each realm can take. */
+  body: { qi: 0, foundation: 0, core: 35, nascent: 75, soul: 120 } as Record<RealmId, number>,
+  /** Only this many healing pills and talismans can reach someone through the lightning. */
+  maxHeals: 3,
+  maxTalismans: 4,
   // Stepping in during a live tribulation
   healPill: 25, // hp restored
   talismanBlock: 0.4, // of the next strike, per talisman, up to 0.8
   stonesBoost: 0.15, // extra shield for the next strike
-  stonesCost: { foundation: 60, core: 600 } as Record<RealmId, number>,
+  stonesCost: { foundation: 60, core: 600, nascent: 3000, soul: 12000 } as Record<RealmId, number>,
   patriarchRenown: 10, // the heavens resent interference
 };
-export const TRIBULATION_PILL: Record<RealmId, string> = { qi: 'foundationPill', foundation: 'corePill', core: 'corePill' };
+export const TRIBULATION_PILL: Record<RealmId, string> = { qi: 'foundationPill', foundation: 'corePill', core: 'nascentPill', nascent: 'nascentPill', soul: 'nascentPill' };
 
 // ---- Ranks and stipends ----
 export const RANK_LABEL: Record<Rank, string> = { outer: 'Outer disciple', inner: 'Inner disciple', core: 'Core disciple', elder: 'Elder' };
@@ -171,6 +179,7 @@ export const ITEMS: Record<string, ItemInfo> = {
   daoFruit: { label: 'Dao Enlightenment Fruit', kind: 'pill', icon: '🍐', value: 2000, element: 'wood', text: 'A heaven-grown fruit found in secret realms: breaks any bottleneck at once.' },
   foundationPill: { label: 'Foundation Pill', kind: 'pill', icon: '🌕', value: 400, element: 'earth', text: 'Absorbs 30% of Foundation tribulation lightning. Rare: its moonflowers ripen only twice a year, so the sect can brew one every half year. The valley also gives each sect one a year.' },
   corePill: { label: 'Golden Core Pill', kind: 'pill', icon: '🌟', value: 6000, element: 'fire', text: 'Absorbs 30% of Core tribulation lightning.' },
+  nascentPill: { label: 'Soul Nurturing Pill', kind: 'pill', icon: '👶', value: 20000, element: 'wood', text: 'Absorbs 30% of the lightning on the way to Nascent Soul and Soul Formation.' },
   // Materials
   herb: { label: 'Spirit herb', kind: 'material', icon: '🌿', value: 2, text: 'Common alchemy ingredient.' },
   rareHerb: { label: 'Rare spirit grass', kind: 'material', icon: '🍀', value: 40, text: 'Needed for higher pills.' },
@@ -212,6 +221,7 @@ export const ITEMS: Record<string, ItemInfo> = {
   healPillRecipe: { label: 'Recipe: Healing Pill', kind: 'recipe', icon: '📜', value: 60, makes: 'healPill', inputs: { herb: 2 }, days: 2, text: 'Teaches alchemists the Healing Pill.' },
   foundationRecipe: { label: 'Recipe: Foundation Pill', kind: 'recipe', icon: '📜', value: 1500, tier: 2, makes: 'foundationPill', inputs: { herb: 10, rareHerb: 3 }, days: 12, text: 'Teaches alchemists the Foundation Pill.' },
   coreRecipe: { label: 'Recipe: Golden Core Pill', kind: 'recipe', icon: '📜', value: 20000, tier: 4, makes: 'corePill', inputs: { rareHerb: 12, demonCore: 6 }, days: 30, text: 'Teaches alchemists the Golden Core Pill.' },
+  nascentRecipe: { label: 'Recipe: Soul Nurturing Pill', kind: 'recipe', icon: '📜', value: 30000, tier: 4, makes: 'nascentPill', inputs: { demonCore: 20, rareHerb: 10, boneMarrow: 6 }, days: 40, text: 'Written down by a patriarch who has met the lightning beyond Core.' },
   mushroomRecipe: { label: 'Recipe: Spirit Mushroom Pill', kind: 'recipe', icon: '📜', value: 200, makes: 'mushroomPill', inputs: { spiritMushroom: 2, herb: 2 }, days: 3, text: 'Teaches alchemists the Spirit Mushroom Pill.' },
   wolfBloodRecipe: { label: 'Recipe: Wolf Blood Pill', kind: 'recipe', icon: '📜', value: 250, makes: 'wolfBloodPill', inputs: { wolfFang: 2, herb: 2 }, days: 3, text: 'Teaches alchemists the Wolf Blood Pill.' },
   serpentRecipe: { label: 'Recipe: Serpent Bile Elixir', kind: 'recipe', icon: '📜', value: 400, tier: 2, makes: 'serpentElixir', inputs: { serpentBile: 1, herb: 3 }, days: 4, text: 'Teaches alchemists the Serpent Bile Elixir.' },
@@ -502,7 +512,7 @@ export const SKILL_TECH: Record<string, TechInfo> = {
 };
 export const SPIRIT = {
   /** Qi pool at layer 1 of each realm; +10% per layer. */
-  max: { qi: 100, foundation: 400, core: 1600 } as Record<RealmId, number>,
+  max: { qi: 100, foundation: 400, core: 1600, nascent: 6400, soul: 25600 } as Record<RealmId, number>,
   perLayer: 0.1,
   /** Share of the pool refilled each day; more in seclusion. */
   regen: 0.25,
@@ -517,7 +527,7 @@ export const TECH_LEVEL = {
   costPerLevel: 0.04,
   /** A weapon of the technique's element. */
   weaponMatch: 1.25,
-  realmDays: { qi: 0.8, foundation: 1, core: 1.6 } as Record<RealmId, number>,
+  realmDays: { qi: 0.8, foundation: 1, core: 1.6, nascent: 2.2, soul: 3 } as Record<RealmId, number>,
 };
 
 // ---- Disciples' own share and boons ----
@@ -530,7 +540,10 @@ export const BOON = { cost: 200, chance: 1 / 40, guidance: 0.3 };
 
 // ---- Survival: upkeep, beast tides, disasters, sect treasures ----
 /** Monthly cost of keeping the sect running, paid before stipends. */
-export const UPKEEP = { perDisciple: 4, perBuildingLevel: 6 };
+/** Strong cultivators drink spirit stones, and great halls cost far more than small ones (level squared). */
+export const UPKEEP = { perRealm: { qi: 4, foundation: 45, core: 260, nascent: 1200, soul: 5000 } as Record<RealmId, number>, perBuildingLevel: 5 };
+/** Lenders of Jade Lake: three months of costs now, paid back over six with interest. */
+export const LOAN = { months: 3, over: 6, interest: 1.4 };
 /** Months the treasury can't pay before buildings start to fall into ruin. */
 export const RUIN_AFTER = 2;
 /** Months unpaid before the sect is bankrupt and falls. */
@@ -561,8 +574,14 @@ export const BATTLE = {
   heal: 0.06,
   healMax: 3,
   allHands: 0.12,
-  patriarch: 0.12,
-  patriarchRenown: 10,
+  /** A won battle that cost more than this much of the line may cost a guard their life. */
+  costly: 0.55,
+  costlyDeath: 0.35,
+  /** The patriarch's blow: a share of the enemy, more the stronger they are against this army. */
+  patriarch: { base: 0.08, scale: 0.3, max: 0.35 },
+  /** Chance they are wounded for it, and for how long. */
+  patriarchHurt: 0.3,
+  patriarchHurtDays: [15, 40] as [number, number],
 };
 /** How many can slip away when the sect is lost. */
 export const ESCAPE_MAX = 5;
@@ -574,6 +593,20 @@ export const SACK_GRACE = 360;
 /** What survives a fall. */
 export const FALL = { keepBuildings: 0.5, keepStores: 0.3, keepRenown: 0.5, stones: 100, leaveBelow: 30, freshDisciples: 3, candidates: 4 };
 /** Demon beast tides: a horde comes down from the wilds every so often, stronger each year. */
+/** A tide is also drawn by the sect's own qi: this share of its defence on the day it is counted. */
+export const TIDE_DRAWN: [number, number] = [0.75, 1.15];
+/** Hostile sects gather strength against a rising power: each month they close part of the gap to this share of your defence. */
+export const RIVALRY = { share: 0.95, close: 0.12, raidRest: 50 };
+/** Bandits try a young sect before the great sects bother with it: [day they arrive, share of your defence, at least]. */
+export const BANDITS = { raids: [[14, 0.7, 10], [75, 0.95, 35], [160, 1.2, 80]] as [number, number, number][], warn: 6, paid: 0.25 };
+/** War: up to three assaults, first side to win two. The army is counted when war is declared, so what you build after that helps. */
+export const WAR = {
+  first: 400, grudge: 40, chance: 0.35, calm: 0.12, sureAfter: 480, rest: 300,
+  decide: 6, gap: 20, assaults: [0.75, 0.95, 1.1], army: 1.05, supplies: 0.3, every: 10,
+  peace: 0.25, reparations: 5, lossStones: 0.25,
+  /** Night raid on their camp by up to this many. */
+  camp: { party: 3, guards: 0.3, cut: 0.15, death: 0.18 },
+};
 export const TIDE = { first: 330, every: [300, 420] as [number, number], warn: 20, base: 100, perDay: 0.25 };
 /** Chance per day of a disaster (earthquake, fire, qi drought), from day 120. */
 export const DISASTER_CHANCE = 1 / 220;
@@ -711,3 +744,40 @@ export const ALLOTMENT = { first: 180, every: 360 };
 /** Moonflowers ripen twice a year: at most one brewing of Foundation Pills per this many days. */
 export const FOUNDATION_BREW_GAP = 180;
 export const PILL_CLAIM = { fromLayer: 6, askAgain: 45, surprise: 0.2, drive: 0.25, driveDays: 60 };
+
+// ---- The patriarch ----
+export const STANCES: Record<Stance, { label: string; icon: string; qi: number; text: string }> = {
+  govern: { label: 'Govern the sect', icon: '🏯', qi: 0.6, text: 'You are seen in the halls. Disciples below your level cultivate 10% faster, and you can step into battles and tribulations.' },
+  lecture: { label: 'Teach the Dao', icon: '📿', qi: 0.35, text: 'You lecture before the hall every day. Disciples below your level cultivate 30% faster. You can still fight.' },
+  seclusion: { label: 'Closed-door seclusion', icon: '🚪', qi: 2, text: 'You cultivate over three times as fast, burning stones every day. You cannot fight or teach, it takes 5 days to come out, and enemies grow bold.' },
+};
+export const PATRIARCH = {
+  base: 42,
+  /** What disciples below the patriarch's level gain from being led. */
+  lead: { govern: 0.1, lecture: 0.3, seclusion: 0 } as Record<Stance, number>,
+  emerge: 5,
+  /** Stones burned per day in seclusion. */
+  burn: { qi: 1, foundation: 4, core: 40, nascent: 200, soul: 800 } as Record<RealmId, number>,
+  /** Refining stones straight into qi: cost, share of the layer gained, days of rest between. */
+  refine: { cost: { qi: 60, foundation: 150, core: 2000, nascent: 9000, soul: 40000 } as Record<RealmId, number>, gain: 0.2, rest: 30 },
+  /** Share of a layer gained from what they live through. */
+  insight: { battle: 0.05, war: 0.4, shame: 0.25, disciple: 0.05 },
+  endurance: 160,
+  failHurt: 60,
+  /** Raids come this much more often while the patriarch is wounded or shut away. */
+  bold: 2,
+};
+export const DAOS: Record<DaoId, { label: string; icon: string; per: number; text: (pct: number) => string }> = {
+  sword: { label: 'Dao of the Sword', icon: '⚔️', per: 0.025, text: (p) => `Every disciple fights with +${p}% power.` },
+  pill: { label: 'Dao of the Cauldron', icon: '⚗️', per: 0.05, text: (p) => `Workshops make everything ${p}% faster.` },
+  mountain: { label: 'Dao of the Mountain', icon: '⛰️', per: 0.035, text: (p) => `The sect's defence is ${p}% stronger.` },
+  heaven: { label: 'Dao of Heaven', icon: '☯️', per: 0.03, text: (p) => `Every disciple cultivates ${p}% faster.` },
+};
+
+// ---- The dead, and what failure teaches ----
+export const RITES = { grand: { cost: 60, mood: 12, regard: 6 }, vow: { drive: 40, grudge: 25 } };
+export const LESSONS = {
+  walls: { label: 'Never through this gate again', icon: '🧱', text: 'Defence +4% for good.', defence: 0.04, max: 5 },
+  drill: { label: 'Drill until nobody can fall like that', icon: '🥋', text: 'Everyone trains fiercely for 40 days and gains 3 mastery.', days: 40, mastery: 3 },
+  insight: { label: 'Bear the shame alone', icon: '🧙', text: 'The patriarch turns it into insight: a quarter of a layer of qi.' },
+};

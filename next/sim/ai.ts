@@ -309,7 +309,7 @@ function buyFromHall(s: GameState, d: Disciple, item: string, want: () => boolea
   const price = s.policies.hall[item];
   // The sect keeps its last tribulation pill for the sect's own tribulations.
   // Everyday pills are sold only down to half their target, or the stores would never show any.
-  const reserve = ['foundationPill', 'corePill', 'thunderWardPill'].includes(item) ? 1 : EVERYDAY_PILLS.includes(item) ? Math.floor((s.policies.pillTargets[item] ?? 0) / 2) : 0;
+  const reserve = ['foundationPill', 'corePill', 'nascentPill', 'thunderWardPill'].includes(item) ? 1 : EVERYDAY_PILLS.includes(item) ? Math.floor((s.policies.pillTargets[item] ?? 0) / 2) : 0;
   // Nothing new goes on sale until the patriarch has seen it.
   if (s.reveals?.includes(`item:${item}`) || s.reveals?.includes(`made:${item}`)) return false;
   if (price === undefined || !want() || (s.items[item] ?? 0) <= reserve || !payOwn(s, d, price)) return false;
@@ -350,10 +350,11 @@ function decide(s: GameState, d: Disciple, offline: boolean): void {
   buyFromHall(s, d, 'longevityPill', () => d.ageDays > lifespanDays(d) * 0.6, () => (d.ageDays = Math.max(0, d.ageDays - 3600)));
   // Ready for the next realm?
   if (atPeak(d) && !d.bottleneck) {
-    const next = nextRealmAllowed(d);
+    const next = nextRealmAllowed(s, d);
     if (!next) {
-      d.thought = 'My method can take me no further. I need a better one.';
-      if (!d.ambition) d.ambition = { kind: 'method', target: 'azureCloud', progress: 0, goal: 1 };
+      const beyond = realmIndex(d.realm) >= 2;
+      d.thought = beyond ? 'No manual speaks of what lies beyond Core. I can only follow the patriarch.' : 'My method can take me no further. I need a better one.';
+      if (!beyond && !d.ambition) d.ambition = { kind: 'method', target: 'azureCloud', progress: 0, goal: 1 };
     } else d.thought = "I stand at the peak. I await the patriarch's word to face the heavens.";
   }
 
@@ -409,7 +410,7 @@ function decide(s: GameState, d: Disciple, offline: boolean): void {
   if (!d.ambition && chance(s, d.traits.includes('ambitious') ? 1 / 25 : 1 / 60)) {
     const opts: Disciple['ambition'][] = [{ kind: 'glory', progress: 0, goal: 2 }];
     if (!d.weapon || (ITEMS[d.weapon].power ?? 0) < 40) opts.push({ kind: 'item', target: 'jadeSword', progress: 0, goal: 1 });
-    if (d.realm !== 'core') opts.push({ kind: 'realm', progress: 0, goal: 1 });
+    if (NEXT_REALM[d.realm]) opts.push({ kind: 'realm', progress: 0, goal: 1 });
     if (d.method === 'basicBreath') opts.push({ kind: 'method', target: 'azureCloud', progress: 0, goal: 1 });
     d.ambition = pick(s, opts);
     log(s, `${d.name} resolves to ${ambitionText(d)}.`, 'info');

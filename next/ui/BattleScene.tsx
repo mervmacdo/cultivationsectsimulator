@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   BATTLE, ESCAPE_MAX, THUNDER, aidBattle, allHandsPower, allyHelp, closeBattle, duelOdds, eldersCommand, escapeSect,
-  escapees, fightRound, isAvailable, power, realmLabel, type Battle, type BattleAid, type BattleTactic, type GameState,
+  escapees, fightRound, isAvailable, patriarchBlow, patriarchReady, power, realmLabel, type Battle, type BattleAid, type BattleTactic, type GameState,
 } from '../sim';
 import { Arena } from './battle/Arena';
 import type { Bars, Director } from './battle/director';
@@ -74,7 +74,7 @@ function Live({ state, run }: PanelProps) {
     <div className="tribScene" role="dialog" aria-label="Battle" onPointerDown={startSound}>
       <div className="tribCard battle">
         <div className="tribHead">
-          <strong>{b.kind === 'tide' ? '🐺 Demon beast tide' : `⚔️ ${rival?.name ?? 'Raiders'} attack`}</strong>
+          <strong>{b.kind === 'tide' ? '🐺 Demon beast tide' : `⚔️ ${rival?.name ?? 'Black Wind bandits'} attack${b.war ? ` · assault ${b.war} of the war` : ''}`}</strong>
           <span>{b.done ? `${b.round} rounds` : `Round ${b.round + 1}`}</span>
         </div>
         <Arena onReady={ready} onBars={setBars} busy={busy} />
@@ -108,7 +108,7 @@ function Live({ state, run }: PanelProps) {
                 🔆 Great formation {view.buildings.array < 1 ? '(needs a Gathering Array)' : `(${BATTLE.formationCost} stones of ${stones.low}, −${Math.round((BATTLE.formationWard + BATTLE.formationPerLevel * view.buildings.array) * 100)}% losses next round)`}
               </button>
               <button disabled={!items.healPill || b.heals >= BATTLE.healMax || b.line >= b.lineMax} onClick={() => aid('heal')}>🩹 Healing pill (+{Math.round(b.lineMax * BATTLE.heal)}) · {items.healPill ?? 0}</button>
-              <button className="danger" disabled={b.used.includes('patriarch')} onClick={() => aid('patriarch')}>🧙 Fight yourself (once, −{Math.round(b.foesMax * BATTLE.patriarch)}, −{BATTLE.patriarchRenown} renown)</button>
+              <button className="danger" disabled={b.used.includes('patriarch') || !patriarchReady(view)} onClick={() => aid('patriarch')}>{patriarchReady(view) || b.used.includes('patriarch') ? `🧙 Fight yourself (once, −${Math.round(patriarchBlow(view))}, ${Math.round(BATTLE.patriarchHurt * 100)}% chance of a wound)` : `🧙 You cannot fight: ${view.patriarch.hurt > 0 ? 'wounded' : 'in seclusion'}`}</button>
             </fieldset>
             <button className="linkish small" disabled={busy} onClick={() => run(eldersCommand)}>Let the elders finish the battle</button>
           </>

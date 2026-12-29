@@ -1,6 +1,6 @@
 // Derived values. Pure functions of state; nothing here changes anything.
 import {
-  ALLIANCE, DROUGHT, TREASURE_EFFECT,
+  DAOS, LESSONS, PATRIARCH, ALLIANCE, DROUGHT, TREASURE_EFFECT,
   ARRAY_DEFENCE, ARRAY_QI, BASE_CAPACITY, BASE_QI, BUILD_DAYS, BUILDINGS, DORM_CAPACITY, FORMATION_QI, GRADE_VALUE,
   INSTRUCTOR_QI, ITEMS, NEXT_REALM, PILL_QI, POST_QI, PURSE_BURN, PURSE_QI, REALMS, ROOT_MULT, SECLUSION_QI,
   INFIRMARY, WALL_DEFENCE, BACKGROUNDS, MAP_TIERS, HALL_ELDER, HEIR, MAIN_HALL_SEATS, MASTER, PILL_CLAIM,
@@ -12,11 +12,11 @@ import type { Element } from './types';
 export { postSpeed };
 import type { BuildingId, Disciple, GameState, Rank, RealmId, Rival, Stones } from './types';
 
-export const REALM_ORDER: RealmId[] = ['qi', 'foundation', 'core'];
+export const REALM_ORDER: RealmId[] = ['qi', 'foundation', 'core', 'nascent', 'soul'];
 export const realmIndex = (r: RealmId) => REALM_ORDER.indexOf(r);
 
 export function rankOf(d: Pick<Disciple, 'realm' | 'layer'>): Rank {
-  if (d.realm === 'core') return 'elder';
+  if (realmIndex(d.realm) >= 2) return 'elder';
   if (d.realm === 'foundation') return 'core';
   return d.layer >= 6 ? 'inner' : 'outer';
 }
@@ -34,9 +34,34 @@ export function atPeak(d: Disciple): boolean {
 }
 
 /** The next realm, if their cultivation method can carry them there. */
-export function nextRealmAllowed(d: Disciple): RealmId | null {
+/** Past Core Formation no manual shows the way: a disciple can only follow where the patriarch has already walked. */
+export function walkedAhead(s: GameState, next: RealmId): boolean {
+  return realmIndex(next) < 3 || realmIndex(s.patriarch.realm) >= realmIndex(next);
+}
+
+/** The patriarch is out of seclusion, unhurt and ready to act. */
+export function patriarchReady(s: GameState): boolean {
+  const p = s.patriarch;
+  return p.stance !== 'seclusion' && p.hurt <= 0 && s.day >= (p.back ?? 0) && !p.trib;
+}
+
+/** How deep the patriarch's Dao runs: rises with their realm. */
+export const daoDepth = (s: GameState) => realmIndex(s.patriarch.realm) * 2 + (s.patriarch.layer >= 5 ? 1 : 0);
+/** Bonus the whole sect draws from the Dao, if it is this one (0.1 = +10%). */
+export const daoBonus = (s: GameState, dao: keyof typeof DAOS) => (s.patriarch.dao === dao ? DAOS[dao].per * daoDepth(s) : 0);
+/** What this disciple gains from a patriarch walking ahead of them. */
+export function leadBonus(s: GameState, d: Pick<Disciple, 'realm' | 'layer'>): number {
+  const p = s.patriarch;
+  const ahead = realmIndex(p.realm) - realmIndex(d.realm) || p.layer - d.layer;
+  if (ahead <= 0 || !patriarchReady(s)) return 0;
+  return PATRIARCH.lead[s.patriarch.stance];
+}
+export const patriarchPower = (s: GameState) => REALMS[s.patriarch.realm].power(s.patriarch.layer) * 1.4;
+
+export function nextRealmAllowed(s: GameState, d: Disciple): RealmId | null {
   const next = NEXT_REALM[d.realm];
   if (!next) return null;
+  if (realmIndex(next) >= 3) return walkedAhead(s, next) ? next : null;
   const max = ITEMS[d.method]?.maxRealm ?? 'qi';
   return realmIndex(next) <= realmIndex(max) ? next : null;
 }
@@ -105,6 +130,7 @@ export function dailyQi(s: GameState, d: Disciple): number {
   qi *= 1 + ARRAY_QI * s.buildings.array;
   qi *= elderBoost(s, 'array');
   if (s.heir === d.id) qi *= 1 + HEIR.qi;
+  qi *= (1 + leadBonus(s, d)) * (1 + daoBonus(s, 'heaven'));
   const master = masterOf(s, d);
   if (master && isAvailable(master)) qi *= 1 + MASTER.qi;
   if ((d.driveDays ?? 0) > 0) qi *= 1 + PILL_CLAIM.drive;
@@ -131,10 +157,10 @@ export function power(s: GameState, d: Disciple): number {
   if (d.traits.includes('proud')) p *= 1.1;
   p *= BACKGROUNDS[d.background]?.power ?? 1;
   p *= 1 + sig(d, 'attack') / 100;
+  p *= 1 + daoBonus(s, 'sword');
   if ((d.boosts?.wolfBlood ?? 0) > 0) p *= 1.25;
   p += sig(d, 'beastBond');
   if (d.weapon) p += ITEMS[d.weapon]?.power ?? 0;
-  void s;
   return p;
 }
 
@@ -153,10 +179,14 @@ export function allyHelp(r: Rival): number {
 }
 
 export function defence(s: GameState): number {
+  return homeDefence(s) + s.rivals.reduce((n, r) => n + allyHelp(r), 0);
+}
+
+/** What the sect can hold with alone, before any ally comes. */
+export function homeDefence(s: GameState): number {
   let total = s.buildings.wall * WALL_DEFENCE + s.buildings.array * ARRAY_DEFENCE;
   const wallElder = elderOf(s, 'wall');
   if (wallElder) total += (HALL_ELDER.wall?.work ?? 0) + power(s, wallElder) * 0.7;
-  for (const r of s.rivals) total += allyHelp(r);
   total += TREASURE_EFFECT.formationDisk.defence * Math.min(TREASURE_EFFECT.formationDisk.max, s.items.formationDisk ?? 0);
   total += TREASURE_EFFECT.beastEgg.defence * Math.min(TREASURE_EFFECT.beastEgg.max, s.items.beastEgg ?? 0);
   for (const d of s.disciples) {
@@ -164,7 +194,8 @@ export function defence(s: GameState): number {
     const p = power(s, d) * (1 + sig(d, 'bulwark') / 100);
     total += d.post === 'guardian' ? p * 1.5 : d.post === 'gate' ? p : d.post === 'formation' ? p * 0.8 : p * 0.3;
   }
-  return total;
+  const walls = Math.min(LESSONS.walls.max, (s.scars ?? []).filter((x) => x.lesson === 'walls').length);
+  return total * (1 + daoBonus(s, 'mountain')) * (1 + LESSONS.walls.defence * walls);
 }
 
 export function buildCost(s: GameState, b: BuildingId): number {
@@ -201,7 +232,7 @@ export function itemCount(s: GameState, id: string): number {
 /** How far the map reaches: 0 region, 1 continent, 2 other continents, 3 the whole planet. */
 export function mapTier(s: GameState): number {
   let tier = 0;
-  const hasCore = s.disciples.some((d) => d.realm === 'core');
+  const hasCore = s.disciples.some((d) => realmIndex(d.realm) >= 2);
   MAP_TIERS.forEach((t, i) => {
     if (s.buildings.hall >= t.hall && s.renown >= t.renown && (!t.core || hasCore)) tier = i;
   });

@@ -638,3 +638,38 @@ button.link { background: none; border: none; padding: 0 0 0 2px; color: var(--s
 .realmParty .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .realmParty .row button { min-height: 44px; }
 .saved { background: var(--jade-soft); border-left: 4px solid var(--jade); border-radius: 4px; padding: 6px 10px; }
+
+/* Danger always on screen, the patriarch, the dead and the defeats. */
+.dangers { display: flex; gap: 6px; flex-wrap: wrap; padding: 6px 0; }
+.dangers > * { font-size: 0.8rem; padding: 0.35em 0.7em; border-radius: 6px; border: 1px solid var(--line); text-align: left; }
+.danger0 { color: var(--ink-soft); }
+.danger1 { background: #fdf0d5; border-color: var(--gold) !important; }
+.danger2 { background: #8f1d1d; color: #fff; border-color: #5c0f0f !important; animation: dread 2.2s ease-in-out infinite; }
+@keyframes dread { 50% { background: #b3362a; } }
+@media (prefers-reduced-motion: reduce) { .danger2 { animation: none; } }
+.app.atWar .stage { outline: 3px solid #8f1d1d; outline-offset: 2px; border-radius: 4px; }
+.reckoning { z-index: 66; background: rgba(20, 18, 24, 0.78); }
+.reckoning .modal { text-align: center; border-top: 4px solid #2b2a27; }
+.reckoning.defeat .modal { border-top-color: var(--seal); }
+.reckoning .bigIcon { font-size: 3.2rem; }
+.reckoning h3 { margin: 0.3em 0; }
+.reckoning .eventOpts { display: grid; gap: 8px; text-align: left; margin-top: 12px; }
+.reckoning .eventOpts button { min-height: 44px; text-align: left; }
+.shade { filter: grayscale(0.85) sepia(0.15); }
+.deed { font-style: italic; margin: 2px 0; }
+.stances { display: grid; gap: 6px; }
+.stances button { text-align: left; min-height: 44px; }
+.stances .hintLine, .warCard .hintLine, .reckoning .hintLine { display: block; }
+.patriarch .breakBox p button { display: inline; min-height: 0; }
+.stances button.on { background: var(--jade-soft); border-color: var(--jade); opacity: 1; }
+.patriarch .breakBox { display: grid; gap: 8px; margin: 12px 0; }
+.patriarch .breakBox button { min-height: 44px; }
+.graveCard { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.graveCard .shade { flex: none; }
+.scarCard { padding: 10px; margin: 6px 0; background: #45423f; color: #f1ece2; border-radius: 4px; }
+.scarCard .muted { color: #bdb6a8; }
+.scarCard .lesson { color: #f0a497; font-style: italic; margin-top: 4px; }
+.warCard { border-color: #8f1d1d; background: #fbeae6; margin-bottom: 12px; display: grid; gap: 6px; }
+.warCard .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.warCard .chips button { min-height: 38px; }
+.warCard .chips button.on { background: #8f1d1d; color: #fff; }

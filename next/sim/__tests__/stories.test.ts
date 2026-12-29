@@ -234,7 +234,7 @@ it('a version 8 save with a party already out loads and plays on', () => {
   expect(save.version).toBe(SAVE_VERSION);
   expect(save.state.disciples).toHaveLength(s.disciples.length);
   expect(bondKind(save.state.disciples[0], save.state.disciples[1])).toBe('friend');
-  const later = watchDays(save.state, 200);
+  const later = watchDays(save.state, 200, true);
   expect(later.day).toBe(s.day + 200);
   expect(later.parties.some((p) => p.id === s.parties[0].id)).toBe(false);
 });

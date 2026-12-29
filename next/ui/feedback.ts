@@ -1,6 +1,6 @@
 // Turns "state before" and "state after" a player action into a plain result: what changed, in numbers,
 // and who it is about. Shown in a card at the bottom of the screen wherever the player has scrolled.
-import { BUILDINGS, HALL_ELDER, dailyQi, ITEMS, POSTS, RANK_LABEL, REALMS, craftStatus, defence, power, rankOf, stonesValue, trialFor, trialOdds, type GameState } from '../sim';
+import { DAOS, STANCES, daoBonus, qiFor, realmLabel, BUILDINGS, HALL_ELDER, dailyQi, ITEMS, POSTS, RANK_LABEL, REALMS, craftStatus, defence, power, rankOf, stonesValue, trialFor, trialOdds, type GameState } from '../sim';
 
 export interface Result {
   id: number;
@@ -18,6 +18,26 @@ export function describe(a: GameState, b: GameState): Omit<Result, 'id' | 'ok'> 
   if (a.battle?.done === 'fallen' && !b.battle) return { title: '🔥 You escape to rebuild', lines: [`${b.disciples.length} disciple${b.disciples.length === 1 ? '' : 's'} left to rebuild the sect. No one will attack the ruins for a while.`] };
   const lines: string[] = [];
   let title = '';
+  // The patriarch.
+  const p = a.patriarch, q = b.patriarch;
+  if (p.stance !== q.stance) {
+    title = `${STANCES[q.stance].icon} ${STANCES[q.stance].label}`;
+    lines.push(STANCES[q.stance].text);
+    if (q.back && q.back > b.day) lines.push(`The stone door opens in ${q.back - b.day} days.`);
+  }
+  if (p.dao !== q.dao && q.dao) {
+    title = `${DAOS[q.dao].icon} ${DAOS[q.dao].label}`;
+    lines.push(DAOS[q.dao].text(Math.round(daoBonus(b, q.dao) * 100)), 'It deepens with every realm you climb.');
+  }
+  if (p.realm !== q.realm || p.layer !== q.layer) lines.push(`You: ${realmLabel(p)} → ${realmLabel(q)}.`);
+  else if (q.qi > p.qi) lines.push(`Your qi ${Math.round((p.qi / qiFor(p)) * 100)}% → ${Math.round((q.qi / qiFor(q)) * 100)}% of the layer.`);
+  if (q.refineAfter !== p.refineAfter) title ||= '🔥 Stones refined into qi';
+  if (b.war && !a.war) { title ||= '⚔️ War'; lines.push(`The first assault comes in ${b.war.next - b.day} days. Man the walls, or raid their camp first (🗺️ World).`); }
+  if (a.war && !b.war && !a.battle) title ||= '🏳️ Peace';
+  if (a.war && b.war && a.war.army !== b.war.army) { title ||= '🔥 Their camp burns'; lines.push(`Their army ${a.war.army} → ${b.war.army}.`); }
+  else if (a.war && b.war && a.war.raided !== b.war.raided) title ||= '🩸 The night raid fails';
+  if ((a.reckonings?.length ?? 0) > (b.reckonings?.length ?? 0)) title ||= '🕯️ It is done';
+  if (a.incense !== b.incense) { title ||= '🕯️ Incense on the hill'; lines.push('Everyone\'s mood +4.'); }
   let who: string | undefined;
 
   // Disciples: new orders, joins, leaves, techniques.
