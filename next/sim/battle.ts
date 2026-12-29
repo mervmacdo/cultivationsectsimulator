@@ -85,7 +85,7 @@ export function battleRound(s: GameState, tactic: BattleTactic, duelist?: string
   b.line = Math.max(0, b.line - hurt);
   b.round++;
   b.ward = 0;
-  b.last = { tactic, move: b.next, hit: Math.round(hit), hurt: Math.round(hurt), duel };
+  b.last = { tactic, move: b.next, hit: Math.round(hit), hurt: Math.round(hurt), duel, duelist: d?.id };
   lines.unshift(`Round ${b.round}: they lose ${Math.round(hit)}, you lose ${Math.round(hurt)}.`);
   b.report.push(...lines);
   if (b.foes <= b.foesMax * BATTLE.breakAt) win(s, b);

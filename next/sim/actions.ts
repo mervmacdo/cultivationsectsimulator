@@ -419,6 +419,13 @@ export function closeBattle(state: GameState): ActionResult {
   });
 }
 
+/** Leave the scene of a fight on the road. */
+export function closeSkirmish(state: GameState): ActionResult {
+  return act(state, (s) => {
+    s.skirmish = undefined;
+  });
+}
+
 /** A gift to a neighbouring sect: warmer relations, fewer old grudges. */
 export function sendGift(state: GameState, id: string): ActionResult {
   return act(state, (s) => {
