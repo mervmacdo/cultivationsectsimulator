@@ -1,11 +1,11 @@
 // Pop-up alerts in the top-right corner, visible whatever panel is open. They fire once per thing:
 // a new event to decide, a disciple ready to break through, a realm/auction/tournament announced or about to open.
 import { useEffect, useRef, useState } from 'react';
-import { ITEMS, NEXT_REALM, POSTS, REALMS, SECRET_REALMS, atPeak, breakthroughReady, allianceNeeds, SECT_RANKS, eventView, idleWorkshops, rankGoals, rankOf, stonesValue, upkeep, type GameState } from '../sim';
+import { BUILDINGS, buildCost, canBuild, recoveryDays, ITEMS, NEXT_REALM, POSTS, REALMS, SECRET_REALMS, atPeak, breakthroughReady, allianceNeeds, SECT_RANKS, eventView, idleWorkshops, rankGoals, rankOf, stonesValue, upkeep, type GameState } from '../sim';
 
 import { bestFor } from './panels/Explore';
 
-export type AlertTarget = 'tale' | 'event' | 'calendar' | 'disciple' | 'news' | 'rank' | 'world' | 'post';
+export type AlertTarget = 'tale' | 'event' | 'calendar' | 'disciple' | 'news' | 'rank' | 'world' | 'post' | 'build';
 export interface Alert { key: string; icon: string; text: string; target: AlertTarget; ref?: string; urgent: boolean; at: number }
 
 const SOON = 6;
@@ -25,6 +25,16 @@ function candidates(s: GameState): Omit<Alert, 'at'>[] {
   for (const { post, makes } of idleWorkshops(s)) {
     const d = bestFor(s, post);
     if (d) out.push({ key: `idle-${post}`, icon: POSTS[post].icon, text: `Nobody is making ${makes.slice(0, 2).map((id) => ITEMS[id].label).join(' or ')}. ${d.name} (now ${POSTS[d.post].label}) could take the ${POSTS[post].label} order.`, target: 'post', ref: `${post}:${d.id}`, urgent: false });
+  }
+  // A destroyed building stays gone until the player rebuilds it: say so, once per loss.
+  for (const b of s.lost ?? []) {
+    if (s.construction?.building !== b && !canBuild(s, b)) out.push({ key: `lost-${b}`, icon: '🏚️', text: `The ${BUILDINGS[b].label} lies in ruins. Rebuild it for ${buildCost(s, b)} stones.`, target: 'build', ref: b, urgent: true });
+  }
+  const hurt = s.disciples.filter((d) => d.injuryDays >= 4 && !d.partyId);
+  if (hurt.length && s.buildings.infirmary < 1 && !s.lost?.includes('infirmary') && s.construction?.building !== 'infirmary') out.push({ key: 'want-infirmary', icon: '🏥', text: `${hurt[0].name} is injured for ${recoveryDays(s, hurt[0])} days. An Infirmary would heal the injured faster.`, target: 'build', ref: 'infirmary', urgent: false });
+  if (hurt.length && s.buildings.infirmary > 0 && !s.disciples.some((d) => d.post === 'healer')) {
+    const d = bestFor(s, 'healer');
+    if (d) out.push({ key: `healer-${s.buildings.infirmary}`, icon: '🩺', text: `The infirmary has no physician. ${d.name} (now ${POSTS[d.post].label}) could treat the injured.`, target: 'post', ref: `healer:${d.id}`, urgent: false });
   }
   for (const e of s.events) {
     const urgent = e.kind === 'raid' || e.kind === 'fallen' || e.kind === 'call' || e.kind === 'pillClaim' || e.kind === 'theft';
@@ -84,6 +94,7 @@ export function useAlerts(state: GameState, onUrgent: () => void) {
     });
     // Failing drops a disciple from their peak; growing ready again is news again. A trip away is not.
     for (const d of state.disciples) if (!atPeak(d)) seen.current!.delete(`ready-${d.id}-${d.realm}`);
+    for (const k of seen.current!) if (k.startsWith('lost-') && !live.has(k)) seen.current!.delete(k);
     const fresh = all.filter((a) => !seen.current!.has(a.key));
     if (!fresh.length) return;
     fresh.forEach((a) => seen.current!.add(a.key));
@@ -105,7 +116,7 @@ export function Toasts({ alerts, onOpen, onDismiss }: { alerts: Alert[]; onOpen:
         <div key={a.key} className={`toast ${a.urgent ? 'urgent' : ''}`}>
           <span className="ticon">{a.icon}</span>
           <span className="ttext">{a.text}</span>
-          {a.target !== 'news' && <button className="primary small" onClick={() => { onOpen(a); onDismiss(a.key); }}>{a.target === 'calendar' ? 'Open calendar' : a.target === 'disciple' ? 'See them' : a.target === 'rank' ? 'See trial' : a.target === 'post' ? 'Give the order' : a.target === 'tale' ? 'Hear the story' : 'Decide'}</button>}
+          {a.target !== 'news' && <button className="primary small" onClick={() => { onOpen(a); onDismiss(a.key); }}>{a.target === 'calendar' ? 'Open calendar' : a.target === 'disciple' ? 'See them' : a.target === 'rank' ? 'See trial' : a.target === 'build' ? 'See it' : a.target === 'post' ? 'Give the order' : a.target === 'tale' ? 'Hear the story' : 'Decide'}</button>}
           <button className="link" aria-label="Dismiss" onClick={() => onDismiss(a.key)}>✕</button>
         </div>
       ))}

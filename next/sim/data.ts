@@ -2,7 +2,7 @@
 import type { BackgroundId, BattleMove, BattleTactic, BuildingId, Element, SignatureKind, Grade, ItemKind, PartyOrder, PostId, Rank, RealmId, Root, Talent, Trait } from './types';
 
 export const GAME_TITLE = 'Sect Patriarch';
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 export const STORAGE_KEY = 'sect-patriarch-next';
 export const DAYS_PER_MONTH = 30;
 export const DAYS_PER_YEAR = 360;
@@ -105,6 +105,7 @@ export const POSTS: Record<PostId, PostInfo> = {
   scout: { label: 'Scout', icon: '🦅', suits: ['beast'], text: 'Learns more about secret realms before they open, and warns of raids.' },
   steward: { label: 'Steward', icon: '💰', suits: [], text: 'Runs your shopping errands to the market town and bids at auctions.' },
   mission: { label: 'Run missions', icon: '🗺️', suits: ['sword', 'beast', 'body'], text: 'Keeps taking jobs from the board with the others on this order, when the party is strong enough.' },
+  healer: { label: 'Physician', icon: '🩺', suits: ['alchemy'], needs: 'infirmary', text: 'Treats the injured so they recover much faster. When nobody is hurt, gathers medicinal herbs.' },
   instructor: { label: 'Instructor', icon: '🎓', suits: [], minRealm: 'foundation', staysHome: true, text: 'Outer and inner disciples cultivate 25% faster.' },
 };
 export const SUITED_SPEED = 1.5;
@@ -120,12 +121,15 @@ export const BUILDINGS: Record<BuildingId, { label: string; icon: string; cost: 
   forge: { label: 'Forge', icon: '🔨', cost: 180, max: 5, text: 'Lets blacksmiths work. Each level forges faster.' },
   library: { label: 'Library', icon: '📚', cost: 160, max: 5, text: 'Holds manuals so disciples can learn them.' },
   talismanRoom: { label: 'Talisman Room', icon: '📜', cost: 120, max: 5, text: 'Lets talisman masters work.' },
+  infirmary: { label: 'Infirmary', icon: '🏥', cost: 120, max: 5, text: 'The injured rest here and heal 25% faster per level. Lets physicians work.' },
   wall: { label: 'Protective Wall', icon: '🧱', cost: 140, max: 5, text: '+30 defence per level against raids.' },
 };
 export const BUILD_DAYS = 8; // x level
 export const DORM_CAPACITY = 4;
 export const BASE_CAPACITY = 7;
 export const WALL_DEFENCE = 30;
+/** Healing speed: 1 day per day, plus this per infirmary level and per physician. Physicians without patients gather herbs a day. */
+export const INFIRMARY = { perLevel: 0.25, perHealer: 0.75, herbs: 0.3 };
 export const ARRAY_DEFENCE = 20;
 
 // ---- Items ----
@@ -356,7 +360,7 @@ export const ELEMENT_COUNT: Record<Root, [number, number]> = { heavenly: [1, 1],
 export const VARIANT_CHANCE: Record<Root, number> = { heavenly: 0.35, good: 0.1, common: 0.02, mortal: 0 };
 /** The element each post draws on. A disciple whose root matches works faster. */
 export const POST_ELEMENT: Partial<Record<PostId, Element>> = {
-  gardener: 'wood', alchemist: 'fire', smith: 'metal', formation: 'earth', talisman: 'water', guardian: 'earth', hunter: 'metal',
+  gardener: 'wood', alchemist: 'fire', smith: 'metal', formation: 'earth', talisman: 'water', healer: 'water', guardian: 'earth', hunter: 'metal',
 };
 
 export interface BackgroundInfo {
@@ -437,19 +441,20 @@ export interface HuntGround {
   text: string;
 }
 export const HUNT_GROUNDS: Record<string, HuntGround> = {
-  demonWoods: { label: 'Demon Woods', x: 60, y: 42, reward: 1, danger: 1, element: 'wood', renown: 0, drop: 'spiritMushroom', rivals: ['hundredHerb'], text: 'Weak forest demons on your doorstep. Safe, steady stones.' },
-  wolfRidge: { label: 'Grey Wolf Ridge', x: 34, y: 16, reward: 1.7, danger: 1.8, element: 'metal', renown: 40, drop: 'wolfFang', rivals: ['azureSword'], text: 'Iron-furred wolf demons hunt in packs along the ridge.' },
-  serpentMarsh: { label: 'Black Serpent Marsh', x: 80, y: 74, reward: 2.6, danger: 3, element: 'water', renown: 120, drop: 'serpentBile', rivals: ['bloodMoon', 'hundredHerb'], text: 'Venomous serpents and richer cores. The Blood Moon Sect hunts here.' },
-  boneCanyon: { label: 'White Bone Canyon', x: 14, y: 72, reward: 4, danger: 5, element: 'earth', renown: 300, drop: 'boneMarrow', rivals: ['bloodMoon', 'azureSword'], text: 'Ancient demon bones and the things that feed on them. Mid-grade stones for the strong.' },
+  demonWoods: { label: 'Demon Woods', x: 71, y: 48, reward: 1, danger: 1, element: 'wood', renown: 0, drop: 'spiritMushroom', rivals: ['hundredHerb'], text: 'Weak forest demons on your doorstep. Safe, steady stones.' },
+  wolfRidge: { label: 'Grey Wolf Ridge', x: 31, y: 19, reward: 1.7, danger: 1.8, element: 'metal', renown: 40, drop: 'wolfFang', rivals: ['azureSword'], text: 'Iron-furred wolf demons hunt in packs along the ridge.' },
+  serpentMarsh: { label: 'Black Serpent Marsh', x: 81, y: 80, reward: 2.6, danger: 3, element: 'water', renown: 120, drop: 'serpentBile', rivals: ['bloodMoon', 'hundredHerb'], text: 'Venomous serpents and richer cores. The Blood Moon Sect hunts here.' },
+  boneCanyon: { label: 'White Bone Canyon', x: 17, y: 80, reward: 4, danger: 5, element: 'earth', renown: 300, drop: 'boneMarrow', rivals: ['bloodMoon', 'azureSword'], text: 'Ancient demon bones and the things that feed on them. Mid-grade stones for the strong.' },
 };
 export const DEFAULT_HUNT = 'demonWoods';
 /** Chance per hunt of meeting a neighbouring sect's hunters at a shared ground. */
 export const HUNT_CLASH = 0.04;
+/** Places on the painted region map (next/public/sect/region.jpg), in percent. */
 export const MAP_POS = {
-  sect: { x: 46, y: 50 },
-  market: { x: 58, y: 86 },
-  rivals: { bloodMoon: { x: 86, y: 52 }, azureSword: { x: 20, y: 30 }, hundredHerb: { x: 70, y: 22 } } as Record<string, { x: number; y: number }>,
-  realms: { mistyRemnant: { x: 38, y: 34 }, swordTomb: { x: 24, y: 50 }, crimsonPalace: { x: 96, y: 10 }, lotusRealm: { x: 66, y: 64 } } as Record<string, { x: number; y: number }>,
+  sect: { x: 48, y: 47 },
+  market: { x: 60, y: 80 },
+  rivals: { bloodMoon: { x: 90, y: 30 }, azureSword: { x: 12.5, y: 36 }, hundredHerb: { x: 68, y: 19 } } as Record<string, { x: number; y: number }>,
+  realms: { mistyRemnant: { x: 8, y: 58 }, swordTomb: { x: 43, y: 17 }, crimsonPalace: { x: 82, y: 13 }, lotusRealm: { x: 46, y: 86 } } as Record<string, { x: number; y: number }>,
 };
 /** The map widens as the sect grows: local region, the continent, other continents, the whole planet. */
 export const MAP_TIERS = [
@@ -659,6 +664,7 @@ export const HALL_ELDER: Partial<Record<BuildingId, { work?: number; text: strin
   forge: { work: 0.25, text: 'Smiths forge 25% faster.' },
   talismanRoom: { work: 0.25, text: 'Talisman masters write 25% faster.' },
   library: { work: 0.5, text: 'Everyone learns manuals 50% faster.' },
+  infirmary: { work: 0.25, text: 'The injured heal 25% faster.' },
   array: { work: 0.1, text: 'Everyone cultivates 10% faster.' },
   wall: { work: 40, text: '+40 defence, and the elder fights at full strength.' },
 };

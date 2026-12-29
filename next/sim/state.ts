@@ -87,7 +87,7 @@ export function newGame(seed = Date.now() >>> 0): GameState {
     stones: { low: 300, mid: 0, high: 0 },
     items: { ...STARTING_ITEMS },
     renown: 0,
-    buildings: { hall: 1, dorms: 0, array: 0, garden: 1, alchemy: 0, forge: 0, library: 0, talismanRoom: 0, wall: 0 },
+    buildings: { hall: 1, dorms: 0, array: 0, garden: 1, alchemy: 0, forge: 0, library: 0, talismanRoom: 0, infirmary: 0, wall: 0 },
     construction: null,
     disciples: [],
     candidates: [],
@@ -131,6 +131,7 @@ export function ruinBuilding(s: GameState): string | null {
   if (!ids.length) return null;
   const b = pick(s, ids);
   s.buildings[b]--;
+  if (s.buildings[b] < 1) s.lost = [...(s.lost ?? []).filter((x) => x !== b), b];
   if (s.construction?.building === b) s.construction = null;
   return `${BUILDINGS[b].label} (now level ${s.buildings[b]})`;
 }

@@ -120,7 +120,7 @@ function Detail({ d, state, run, onSelect }: PanelProps & { d: Disciple; onSelec
         <span className="small muted">💧 {Math.floor(d.spirit ?? 0)}/{maxSpirit(d)} qi</span>
       </div>
       <div className="row small">
-        <span>{activityText(d)}</span>
+        <span>{activityText(d, state)}</span>
         <span title="Power">⚔️ {Math.round(power(state, d))}</span>
         <span title="Contribution points">🏅 {Math.floor(d.contribution)}</span>
         <span title="Own stones">👛 {d.purse}</span>

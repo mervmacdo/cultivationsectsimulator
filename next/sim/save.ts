@@ -1,12 +1,12 @@
 // Saves: versioned JSON with migrations, plus offline catch-up.
 import { rankForExisting } from './ranks';
-import { MS_PER_DAY, NEW_FORGE_TARGETS, NEW_HALL, NEW_PILL_TARGETS, OFFLINE_CAP_HOURS, OFFLINE_SPEED, RIVALS, SAVE_VERSION } from './data';
+import { BUILDINGS, MS_PER_DAY, NEW_FORGE_TARGETS, NEW_HALL, NEW_PILL_TARGETS, OFFLINE_CAP_HOURS, OFFLINE_SPEED, RIVALS, SAVE_VERSION } from './data';
 import { advanceDays } from './tick';
 import { backfillPersona } from './persona';
 import { maxSpirit } from './techniques';
 import { seedBonds } from './memory';
 import { knowAll } from './newthings';
-import type { GameState, LogEntry } from './types';
+import type { BuildingId, GameState, LogEntry } from './types';
 
 export type Speed = 0 | 1 | 2 | 5;
 export interface SaveFile {
@@ -107,6 +107,13 @@ export const MIGRATIONS: Record<number, Migration> = {
   11: (save) => {
     knowAll(save.state);
     return { ...save, version: 12 };
+  },
+  // v13: the infirmary. Buildings already destroyed are remembered, so the player is told and can rebuild them.
+  12: (save) => {
+    const st = save.state;
+    st.buildings.infirmary ??= 0;
+    st.lost = (Object.keys(BUILDINGS) as BuildingId[]).filter((b) => st.buildings[b] < 1 && st.log.some((l) => l.text.includes(`${BUILDINGS[b].label} (now level 0)`)));
+    return { ...save, version: 13 };
   },
 };
 

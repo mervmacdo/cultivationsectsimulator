@@ -4,12 +4,15 @@
 import type { BuildingId, Disciple, GameState } from '../../sim';
 import { BLADE, WOODEN } from './weapon';
 import { robeColor } from './robe';
-import { Grounds, Pine, Leafy } from './Grounds';
-import { BUILDINGS, SECRET_REALMS, SECT_RANKS, TALENTS, stonesValue } from '../../sim';
+import { Grounds } from './Grounds';
+import { Hall, Prop, Wing } from './sprites';
+import { BUILDINGS, canBuild, SECRET_REALMS, SECT_RANKS, TALENTS, stonesValue } from '../../sim';
 
 export const T = 16;
 export const W = 64;
 export const H = 40;
+/** Room above the ground for the roof of a great hall. */
+const SKY = 3;
 type Pt = { x: number; y: number };
 interface Rect { x: number; y: number; w: number; h: number }
 
@@ -37,6 +40,7 @@ export function layout(s: GameState) {
     array: { x: mid - 4, y: c.y + 15.2 + slack * 0.5, w: 8, h: 7 },
     garden: { x: c.x + 1.2, y: c.y + ch - 6.6, w: 8, h: 5 },
     forge: { x: mid + 6.4, y: c.y + 17 + slack * 0.5, w: 5, h: 4 },
+    infirmary: { x: c.x + cw - 6, y: c.y + 12.9, w: 5.2, h: 3.6 },
     wall: c,
   };
   const yard: Rect = { x: c.x + cw - 6, y: c.y + 2, w: 5.2, h: 8 };
@@ -50,7 +54,7 @@ export function layout(s: GameState) {
 }
 export type Layout = ReturnType<typeof layout>;
 
-/** Meditation mats: two rows in front of the hall, one in the forecourt, then the bamboo grove, the
+/** Meditation mats: two rows in front of the hall, one in the forecourt, then the
  *  training yard and the garden beds as the sect fills up. */
 function mat(L: Layout, i: number): Pt {
   const x = L.mid - 7 + (i % 6) * 2.8;
@@ -60,9 +64,8 @@ function mat(L: Layout, i: number): Pt {
   const row = Math.floor(g / 2) % 2;
   const side = g % 2;
   const east = L.c.x + L.c.w - 4.7 + side * 2.7;
-  if (g < 4) return { x: east, y: L.yard.y + L.yard.h + 3.6 + row * 4 };
-  if (g < 8) return { x: east, y: L.yard.y + 2 + row * 4 };
-  return { x: L.mid + (g < 12 ? -10.4 : 10.4) + (side - 0.5) * 2.6, y: L.c.y + 9.5 + row * 4.2 };
+  if (g < 4) return { x: east, y: L.yard.y + 2 + row * 4 };
+  return { x: L.mid + (g < 10 ? -10.4 : 10.4) + (side - 0.5) * 2.6, y: L.c.y + 9.5 + row * 4.2 };
 }
 
 function workSpot(s: GameState, d: Disciple, L: Layout, i: number, f: number): Pt {
@@ -78,6 +81,7 @@ function workSpot(s: GameState, d: Disciple, L: Layout, i: number, f: number): P
     case 'smith': return { x: P.forge.x - 1.5, y: P.forge.y + 2 };
     case 'scripture': return { x: P.library.x + 2, y: P.library.y + P.library.h + 1.2 };
     case 'talisman': return { x: P.talismanRoom.x + 1.5, y: P.talismanRoom.y + P.talismanRoom.h + 1.2 };
+    case 'healer': return { x: P.infirmary.x + 0.2 + (i % 2) * 4.4, y: P.infirmary.y + P.infirmary.h - 0.9 };
     case 'formation': {
       const a = f * Math.PI * 2 + i;
       return { x: P.array.x + 4 + Math.cos(a) * 4.6, y: P.array.y + 4 + Math.sin(a) * 4.6 };
@@ -125,8 +129,13 @@ export function place(s: GameState, L: Layout, f: number): Placed[] {
       return;
     }
     if (s.tribulation?.live && s.tribulation.discipleId === d.id) return out.push({ d, p: { x: L.plots.array.x + 4, y: L.plots.array.y + 4 }, pose: 'sit', fight: false, showFx: false, facing: 1 });
+    if (d.activity === 'resting' && s.buildings.infirmary > 0) {
+      const bed = s.disciples.filter((x) => x.activity === 'resting' && !x.partyId).indexOf(d);
+      const r = L.plots.infirmary;
+      return out.push({ d, p: { x: r.x + 0.6 + (bed % 3) * 2.1, y: r.y + r.h + 1.9 + Math.floor(bed / 3) * 1.6 }, pose: 'lie', fight: false, showFx: false, facing: 1 });
+    }
     if (d.activity === 'resting') return out.push({ d, p: { x: L.plots.dorms.x + 2.5, y: L.plots.dorms.y + 2 + (i * 2.2) % Math.max(2, L.plots.dorms.h - 3) }, pose: 'lie', fight: false, showFx: false, facing: 1 });
-    if (d.activity === 'idle') return out.push({ d, p: { x: L.pond.x - 4 + (i % 3) * 2.4, y: L.pond.y - 5.2 }, pose: 'sit', fight: false, showFx: false, facing: 1 });
+    if (d.activity === 'idle') return out.push({ d, p: { x: L.mid + 9.2 + (i % 2) * 2.4, y: L.c.y + 10 + (i % 3) * 1.9 }, pose: 'sit', fight: false, showFx: false, facing: 1 });
     if (d.post === 'none' || d.activity === 'cultivating') return out.push({ d, p: home, pose: 'sit', fight: false, showFx: false, facing: 1 });
     // Day cycle for anyone with a post.
     const route = d.post === 'hunter' || d.post === 'scout' ? [home, L.gate, ...L.trail, workSpot(s, d, L, i, 0.5)] : [home, workSpot(s, d, L, i, 0.25)];
@@ -149,53 +158,6 @@ export function place(s: GameState, L: Layout, f: number): Placed[] {
   return out;
 }
 
-/** A building seen from above and a little in front: tiled roof with upturned eaves over a pillared front. */
-function Roof({ r, color, label, level, tiers = 1 }: { r: Rect; color: string; label: string; level: number; tiers?: number }) {
-  const x = r.x * T, y = r.y * T, w = r.w * T, h = r.h * T;
-  const front = Math.max(10, h * 0.34);
-  const roofH = h - front;
-  const fy = y + roofH;
-  const pillars = Math.max(2, Math.round(w / 22));
-  const eave = (yy: number, inset: number, hh: number) =>
-    `M${x + inset - 6} ${yy + hh} Q ${x + inset + 2} ${yy + hh - 3} ${x + inset + 6} ${yy + hh * 0.35} L${x + inset + 10} ${yy} H${x + w - inset - 10} L${x + w - inset - 6} ${yy + hh * 0.35} Q ${x + w - inset - 2} ${yy + hh - 3} ${x + w - inset + 6} ${yy + hh} Z`;
-  return (
-    <g>
-      <ellipse cx={x + w / 2 + 4} cy={y + h + 2} rx={w / 2 + 6} ry="6" fill="#000" opacity="0.18" />
-      {/* front wall */}
-      <rect x={x + 3} y={fy} width={w - 6} height={front} fill="#efe3c8" stroke="#6b5a44" strokeWidth="0.8" />
-      {Array.from({ length: pillars + 1 }, (_, i) => (
-        <rect key={i} x={x + 3 + (i * (w - 10)) / pillars} y={fy} width="4" height={front} fill="#a8322a" />
-      ))}
-      <rect x={x + w / 2 - 6} y={fy + front * 0.3} width="12" height={front * 0.7} fill="#5a2a1e" />
-      <rect x={x + 2} y={y + h - 3} width={w - 4} height="3" fill="#bfb39a" />
-      {/* roof */}
-      <path d={eave(y + 2, 0, roofH)} fill={color} stroke="#1f2522" strokeWidth="1" />
-      <path d={eave(y + 2, 0, roofH)} fill="url(#roofShade)" />
-      {Array.from({ length: Math.floor((w - 20) / 6) }, (_, i) => (
-        <line key={i} x1={x + 12 + i * 6} y1={y + 4} x2={x + 10 + i * 6 - (i - (w - 20) / 12) * 0.5} y2={y + roofH - 1} stroke="#000" opacity="0.18" />
-      ))}
-      {/* Higher levels stack more storeys upward, so a grown building visibly towers over a new one. */}
-      {Array.from({ length: tiers - 1 }, (_, i) => (
-        <g key={i}>
-          <rect x={x + w * (0.2 + i * 0.1)} y={y - roofH * (0.25 + i * 0.45)} width={w * (0.6 - i * 0.2)} height={roofH * 0.35} fill="#efe3c8" stroke="#6b5a44" strokeWidth="0.6" />
-          <path d={eave(y - roofH * (0.45 + i * 0.45), w * (0.18 + i * 0.1), roofH * 0.6)} fill={color} stroke="#1f2522" strokeWidth="1" />
-          <path d={eave(y - roofH * (0.45 + i * 0.45), w * (0.18 + i * 0.1), roofH * 0.6)} fill="url(#roofShade)" />
-        </g>
-      ))}
-      <path d={`M${x + 8} ${y + 3} H${x + w - 8}`} stroke={level >= 3 ? '#d9a93a' : '#1f2522'} strokeWidth="3" strokeLinecap="round" />
-      {level >= 4 && [0.2, 0.8].map((fx) => (
-        <g key={fx}>
-          <line x1={x + w * fx} y1={fy - 2} x2={x + w * fx} y2={fy + 5} stroke="#3b2f22" />
-          <ellipse cx={x + w * fx} cy={fy + 9} rx="4" ry="5" fill="#d2382b" stroke="#7a1f17" strokeWidth="0.6" className="lantern" />
-        </g>
-      ))}
-      {level >= 5 && <circle cx={x + w / 2} cy={y - (tiers - 1) * roofH * 0.45 - 4} r="4" fill="#f2c84b" stroke="#8a6a1f" className="glow" />}
-      <path d={`M${x + 8} ${y + 3} q -3 -1 -4 -5 M${x + w - 8} ${y + 3} q 3 -1 4 -5`} stroke="#1f2522" strokeWidth="2" fill="none" />
-      {label && <text x={x + w / 2} y={y + h + 13} textAnchor="middle" className="lbl">{label}{level > 1 ? ` · ${level}` : ''}</text>}
-    </g>
-  );
-}
-
 /** A jagged ridge line along the top edge. */
 function mountains(width: number, base: number, amp: number, peaks: number, seed: string): string {
   let d = `M0 0 H${width} V${base}`;
@@ -207,24 +169,6 @@ function mountains(width: number, base: number, amp: number, peaks: number, seed
   }
   return d + ' Z';
 }
-
-function Tree({ x, y, r, dark = false }: { x: number; y: number; r: number; dark?: boolean }) {
-  const c = dark ? ['#24361f', '#2f4a29', '#3d5c34'] : ['#4a6b3a', '#5f8549', '#7aa35c'];
-  return (
-    <g>
-      <ellipse cx={x + r * 0.35} cy={y + r * 0.75} rx={r} ry={r * 0.45} fill="#000" opacity="0.18" />
-      <rect x={x - 1.5} y={y} width="3" height={r * 0.7} fill="#5b4330" />
-      <circle cx={x} cy={y - r * 0.1} r={r} fill={c[0]} />
-      <circle cx={x - r * 0.25} cy={y - r * 0.35} r={r * 0.72} fill={c[1]} />
-      <circle cx={x - r * 0.4} cy={y - r * 0.55} r={r * 0.35} fill={c[2]} />
-    </g>
-  );
-}
-
-const ROOF: Record<BuildingId, string> = {
-  hall: '#2c3e3a', library: '#4b3f63', alchemy: '#7a4a24', dorms: '#6b5a44', array: '#2f6f62', garden: '#5d7d3f',
-  forge: '#4a4a4a', talismanRoom: '#8a6a1f', wall: '#777',
-};
 
 function Figure({ x, d, pose, fight, showFx, day, selected, facing, heir }: Placed & { x: Pt; day: number; selected: boolean; heir?: boolean }) {
   // Robe colour shows cultivation realm and layer (purple for elders); the belt and the carried item show the specialty.
@@ -338,6 +282,7 @@ function Tool({ post }: { post: Disciple['post'] }) {
     case 'gardener': return <g className="hoe"><line x1="5" y1="0" x2="12" y2="12" stroke="#6b4b2a" strokeWidth="2" /><circle cx="12" cy="12" r="2.5" fill="#7fb35a" /></g>;
     case 'alchemist': return <g><circle cx="14" cy="8" r="6" fill="#3d3a36" stroke="#1f2522" /><circle className="smoke" cx="14" cy="-2" r="3" fill="#cfc8bb" /><circle className="smoke s2" cx="16" cy="-4" r="2.4" fill="#cfc8bb" /></g>;
     case 'smith': return <g><rect x="9" y="6" width="12" height="6" fill="#555" /><line className="hammer" x1="4" y1="-4" x2="12" y2="4" stroke="#333" strokeWidth="3" /><circle className="spark" cx="14" cy="4" r="2" fill="#ffb347" /></g>;
+    case 'healer': return <g><path d="M8 6 H20 L18 12 H10 Z" fill="#f3ede0" stroke="#1f2522" /><path d="M14 -4 V2 M11 -1 H17" stroke="#c0392b" strokeWidth="2.6" /></g>;
     case 'talisman':
     case 'scripture': return <g><rect x="8" y="4" width="12" height="8" fill="#a07b4a" /><rect className="paper" x="10" y="2" width="6" height="7" fill="#f7efd9" stroke="#b23a2e" strokeWidth="0.8" /></g>;
     case 'hunter':
@@ -423,7 +368,7 @@ function RankBanners({ s, gx, gy }: { s: GameState; gx: number; gy: number }) {
   );
 }
 
-export function WorldView({ state, progress, selected, onSelect }: { state: GameState; progress: number; selected: string | null; onSelect: (id: string | null) => void }) {
+export function WorldView({ state, progress, selected, onSelect, onBuild }: { state: GameState; progress: number; selected: string | null; onSelect: (id: string | null) => void; onBuild: (b: BuildingId) => void }) {
   const L = layout(state);
   const P = L.plots;
   const b = state.buildings;
@@ -434,7 +379,7 @@ export function WorldView({ state, progress, selected, onSelect }: { state: Game
   const night = f < 0.08 || f > 0.92;
   const tint = night ? { color: '#0d1330', opacity: 0.28 } : f < 0.2 ? { color: '#ffb36b', opacity: 0.12 } : f > 0.8 ? { color: '#ff8247', opacity: 0.14 } : { color: '#fff4d0', opacity: 0.04 };
   return (
-    <svg viewBox={`0 0 ${W * T} ${H * T}`} className="world" role="img" aria-label={`${state.sectName} and its surroundings`} onClick={() => onSelect(null)}>
+    <svg viewBox={`0 ${-SKY * T} ${W * T} ${(H + SKY) * T}`} className="world" role="img" aria-label={`${state.sectName} and its surroundings`} onClick={() => onSelect(null)}>
       <defs>
         <pattern id="grass" width="48" height="48" patternUnits="userSpaceOnUse">
           <rect width="48" height="48" fill="#9fb67c" />
@@ -463,6 +408,7 @@ export function WorldView({ state, progress, selected, onSelect }: { state: Game
         const h = hash(`p${i}`);
         return <ellipse key={i} cx={(h % W) * T} cy={((h >>> 8) % H) * T} rx={(3 + (h % 5)) * T} ry={(2 + (h % 3)) * T} fill={i % 2 ? '#b2c58c' : '#8ea86c'} opacity="0.35" />;
       })}
+      <rect y={-SKY * T} width={W * T} height={(SKY + 0.6) * T} fill="#d9e2e2" />
       <path d={mountains(W * T, 2.9 * T, 0.9 * T, 7, 'far')} fill="url(#mtnFar)" />
       <path d={mountains(W * T, 2.4 * T, 1.6 * T, 11, 'near')} fill="url(#mtnNear)" />
       <path d={mountains(W * T, 1.0 * T, 0.5 * T, 7, 'far')} fill="#eef2f0" opacity="0.8" />
@@ -474,7 +420,7 @@ export function WorldView({ state, progress, selected, onSelect }: { state: Game
       {Array.from({ length: 46 }, (_, i) => {
         const h = hash(`w${i}`);
         return { i, x: (L.woods.x + (h % 1000) / 1000 * L.woods.w) * T, y: (L.woods.y + 1 + ((h >>> 10) % 1000) / 1000 * (L.woods.h - 1)) * T, r: 9 + (h % 6) };
-      }).sort((a, b) => a.y - b.y).map((t) => <Tree key={t.i} x={t.x} y={t.y} r={t.r} dark />)}
+      }).sort((a, b) => a.y - b.y).map((t) => <Prop key={t.i} kind="darktree" x={t.x / T} y={t.y / T + 0.6} w={t.r * 0.23} flip={t.i % 2 === 1} />)}
       <ellipse className="mist" cx={(L.woods.x + L.woods.w / 2) * T} cy={(L.woods.y + L.woods.h / 2) * T} rx={L.woods.w * T * 0.55} ry={L.woods.h * T * 0.45} fill="url(#miasma)" />
       <text x={(L.woods.x + L.woods.w / 2) * T} y={(L.woods.y + L.woods.h + 1.4) * T} textAnchor="middle" className="lbl big">Demon Woods · hunting grounds</text>
       {/* Scattered trees */}
@@ -484,7 +430,7 @@ export function WorldView({ state, progress, selected, onSelect }: { state: Game
         const inC = x > L.c.x - 2 && x < L.c.x + L.c.w + 2 && y < L.c.y + L.c.h + 2;
         const inW = x > L.woods.x - 2 && y < L.woods.y + L.woods.h + 2;
         if (inC || inW || y > H - 4 || y < 3 || Math.abs(x - L.gate.x) < 3) return null;
-        return h % 3 ? <Leafy key={i} kind="green" p={{ x, y }} k={0.8 + (h % 4) * 0.08} /> : <Pine key={i} p={{ x, y }} k={0.9} />;
+        return <Prop key={i} kind={(['pine', 'pine', 'bamboo', 'maple', 'blossom'] as const)[h % 5]} x={x} y={y} w={2.4 + (h % 4) * 0.25} flip={h % 2 === 1} />;
       })}
       {/* Roads */}
       <path d={`M${L.gate.x * T} ${L.gate.y * T} V${(H - 3) * T} H${W * T}`} stroke="#a8936a" strokeWidth={T * 1.9} fill="none" strokeLinejoin="round" />
@@ -493,7 +439,7 @@ export function WorldView({ state, progress, selected, onSelect }: { state: Game
       <path d={`M${L.gate.x * T} ${L.gate.y * T} ${L.trail.map((p) => `L${p.x * T} ${p.y * T}`).join(' ')}`} stroke="#b9a77a" strokeWidth="7" fill="none" strokeLinejoin="round" strokeLinecap="round" opacity="0.8" />
       <text x={(W - 1) * T} y={(H - 4.6) * T} textAnchor="end" className="lbl big">Market, jobs and realms →</text>
       {/* Courtyard */}
-      <Grounds hall={b.hall} rank={state.sectRank ?? 0} fame={[50, 300].filter((n) => state.renown >= n).length} grove={(state.sectRank ?? 0) >= 1 || state.disciples.length > 18} />
+      <Grounds hall={b.hall} rank={state.sectRank ?? 0} fame={[50, 300].filter((n) => state.renown >= n).length} grove={(state.sectRank ?? 0) >= 1 || b.infirmary > 0} />
       <rect x={L.c.x * T} y={L.c.y * T} width={L.c.w * T} height={L.c.h * T} fill="url(#light)" />
       {b.wall ? (
         <g>
@@ -545,10 +491,15 @@ export function WorldView({ state, progress, selected, onSelect }: { state: Game
           );
         }
         if (lvl === 0) {
+          const lost = state.lost?.includes(k);
+          const locked = canBuild(state, k);
+          const cx = (r.x + r.w / 2) * T, cy = (r.y + r.h / 2) * T;
           return (
-            <g key={k} opacity="0.75">
-              <rect x={r.x * T} y={r.y * T} width={r.w * T} height={r.h * T} fill="none" stroke="#9c8f6e" strokeDasharray="4 4" rx="3" />
-              <text x={(r.x + r.w / 2) * T} y={(r.y + r.h / 2) * T + 4} textAnchor="middle" className="lbl dim">{BUILDINGS[k].label}?</text>
+            <g key={k} opacity={locked ? 0.7 : 1} className="plot" onClick={(e) => { e.stopPropagation(); onBuild(k); }}>
+              <rect x={r.x * T} y={r.y * T} width={r.w * T} height={r.h * T} fill={lost ? '#6b5a44' : '#e9dcb8'} fillOpacity={lost ? 0.55 : locked ? 0 : 0.45} stroke={lost ? '#3b2a1c' : '#9c8f6e'} strokeDasharray="4 4" rx="3" />
+              {lost && [[-28, 4, 20], [-8, -6, -35], [14, 6, 60], [28, -4, 10], [2, 14, -10]].map(([x, y, a], n) => <rect key={n} x={cx + x - 11} y={cy + y - 14} width="22" height="4" fill={n % 2 ? '#4a3323' : '#8a5a3a'} stroke="#2b1a12" strokeWidth="0.6" transform={`rotate(${a} ${cx + x} ${cy + y - 12})`} />)}
+              <text x={cx} y={cy + (lost ? 20 : 0)} textAnchor="middle" className={`lbl ${locked ? 'dim' : ''}`}>{lost ? '🏚️' : locked ? '🔒' : '🔨'} {BUILDINGS[k].label}</text>
+              {!locked && <text x={cx} y={cy + (lost ? 32 : 13)} textAnchor="middle" className="lbl">{lost ? 'Tap to rebuild' : 'Tap to build'}</text>}
             </g>
           );
         }
@@ -574,10 +525,17 @@ export function WorldView({ state, progress, selected, onSelect }: { state: Game
             </g>
           );
         }
+        const label = (foot: number) => <text x={(r.x + r.w / 2 + (k === 'hall' ? 4.4 : 0)) * T} y={foot * T + 9} textAnchor="middle" className="lbl">{k === 'hall' ? '' : `${BUILDINGS[k].icon} `}{BUILDINGS[k].label}{lvl > 1 ? ` · ${lvl}` : ''}</text>;
         if (k === 'dorms') {
-          return <g key={k}>{Array.from({ length: Math.max(1, lvl) }, (_, i) => <Roof key={i} r={{ x: r.x, y: r.y + i * 3, w: r.w, h: 2.4 }} color={ROOF.dorms} label={i === lvl - 1 ? 'Dormitories' : ''} level={0} />)}</g>;
+          return <g key={k}>{Array.from({ length: Math.max(1, lvl) }, (_, i) => <Wing key={i} kind="hall" x={r.x + r.w / 2} y={r.y + i * 3 + 2.8} level={1} />)}{label(r.y + (Math.max(1, lvl) - 1) * 3 + 2.8)}</g>;
         }
-        return <Roof key={k} r={r} color={ROOF[k]} label={BUILDINGS[k].label} level={lvl} tiers={k === 'hall' ? Math.min(4, lvl) : 1 + (lvl >= 3 ? 1 : 0) + (lvl >= 5 ? 1 : 0)} />;
+        const foot = r.y + r.h + (k === 'hall' ? 1.1 : 0.4);
+        return (
+          <g key={k} className="plot" onClick={(e) => { e.stopPropagation(); onBuild(k); }}>
+            {k === 'hall' ? <Hall x={r.x + r.w / 2} y={foot} level={lvl} /> : <Wing kind={k === 'talismanRoom' ? 'talisman' : k as 'library' | 'alchemy' | 'forge' | 'infirmary'} x={r.x + r.w / 2} y={foot} level={lvl} />}
+            {label(foot)}
+          </g>
+        );
       })}
       {cons && b[cons.building] > 0 && (
         <text x={(P[cons.building].x + P[cons.building].w / 2) * T} y={P[cons.building].y * T - 4} textAnchor="middle" className="lbl">🏗️ {Math.round((1 - cons.daysLeft / cons.total) * 100)}%</text>
@@ -606,7 +564,7 @@ export function WorldView({ state, progress, selected, onSelect }: { state: Game
           <Figure {...pl} x={pl.p} day={state.day} selected={selected === pl.d.id} heir={state.heir === pl.d.id} />
         </g>
       ))}
-      <rect width={W * T} height={H * T} fill={tint.color} opacity={tint.opacity} pointerEvents="none" style={{ transition: 'opacity 1.2s, fill 1.2s' }} />
+      <rect y={-SKY * T} width={W * T} height={(H + SKY) * T} fill={tint.color} opacity={tint.opacity} pointerEvents="none" style={{ transition: 'opacity 1.2s, fill 1.2s' }} />
       <text x={T} y={(H - 0.6) * T} className="lbl">{night ? '🌙 Night: everyone cultivates' : f < 0.25 ? '🌅 Morning' : f < 0.75 ? '☀️ Day: disciples at their posts' : '🌇 Evening'}</text>
     </svg>
   );

@@ -1,5 +1,5 @@
 import type { ActionResult, Disciple, GameState } from '../sim';
-import { BACKGROUNDS, ELEMENTS, ITEMS, POSTS, RANK_LABEL, REALMS, TALENTS, TRAITS, ageYears, ambitionText, qiFor, rankOf, realmLabel, rootName } from '../sim';
+import { BACKGROUNDS, ELEMENTS, ITEMS, POSTS, RANK_LABEL, REALMS, TALENTS, TRAITS, ageYears, ambitionText, qiFor, rankOf, realmLabel, recoveryDays, rootName } from '../sim';
 import { Portrait } from './art/Portrait';
 import { ItemLink } from './ItemSheet';
 
@@ -17,10 +17,10 @@ export function Bar({ value, max, className = '' }: { value: number; max: number
   );
 }
 
-export function activityText(d: Disciple): string {
+export function activityText(d: Disciple, s: GameState): string {
   switch (d.activity) {
     case 'away': return '🗺️ Away';
-    case 'resting': return `🤕 Recovering (${d.injuryDays}d)`;
+    case 'resting': return `🤕 ${s.buildings.infirmary > 0 ? 'In the infirmary' : 'Recovering'} (${recoveryDays(s, d)}d)`;
     case 'idle': return '💤 Idle';
     case 'working': return `${POSTS[d.post].icon} ${POSTS[d.post].label}`;
     default: return '🧘 Cultivating';
