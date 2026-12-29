@@ -231,6 +231,8 @@ export interface Prep {
   win: number;
   /** Change in the chance that someone is wounded (negative is better). */
   hurt: number;
+  /** Change in the sect's strength on the day. */
+  more: number;
   act: (s: GameState) => ActionResult;
   /** Only the choice of people, which costs nothing, or the thing that must come first. */
   first?: boolean;
@@ -242,12 +244,12 @@ export function preps(s: GameState, e: BigEvent, now = eventOdds(s, e)): Prep[] 
   const days = daysTo(s, e);
   const purse = stonesValue(s);
   /** Tries it on a copy: only what really changes the odds is offered. */
-  const offer = (p: Omit<Prep, 'win' | 'hurt'>, keep = false) => {
+  const offer = (p: Omit<Prep, 'win' | 'hurt' | 'more'>, keep = false) => {
     const r = p.act(s);
     if (!r.ok) return;
     const o = eventOdds(r.state, e);
     const hurt = o.hurt - now.hurt;
-    if (keep || o.win - now.win >= 0.005 || hurt <= -0.02 || o.mine - now.mine >= 0.5) out.push({ ...p, win: o.win, hurt });
+    if (keep || o.win - now.win >= 0.005 || hurt <= -0.02 || o.mine - now.mine >= 0.5) out.push({ ...p, win: o.win, hurt, more: o.mine - now.mine });
   };
   const party = e.kind === 'tournament' ? tourneyTeam(s, e.entry) : partyFor(s, e);
   const fighters = e.kind === 'attack' ? s.disciples.filter((d) => !d.partyId) : party;
@@ -315,7 +317,7 @@ export function preps(s: GameState, e: BigEvent, now = eventOdds(s, e)): Prep[] 
       const o = eventOdds(given?.ok ? given.state : then, e);
       if (o.win - now.win < 0.005 && o.hurt - now.hurt > -0.02 && m.item !== 'qiPill') continue;
       const who = s.disciples.find((x) => x.id === trip.memberIds[0])!;
-      out.push({ id: `buy-${m.item}`, icon: '🏪', label: `Buy a ${it.label}`, why: `${m.price} stones. ${who.name} fetches it from the market, back in ${trip.daysLeft} days.`, win: Math.max(o.win, now.win), hurt: Math.min(0, o.hurt - now.hurt), act: (x) => fetchFromMarket(x, m.item, 1, e.entry?.plan?.ids) });
+      out.push({ id: `buy-${m.item}`, icon: '🏪', label: `Buy a ${it.label}`, why: `${m.price} stones. ${who.name} fetches it from the market, back in ${trip.daysLeft} days.`, win: Math.max(o.win, now.win), hurt: Math.min(0, o.hurt - now.hurt), more: o.mine - now.mine, act: (x) => fetchFromMarket(x, m.item, 1, e.entry?.plan?.ids) });
     }
   }
   return out.sort((a, b) => Number(!!b.first) - Number(!!a.first) || (b.win - b.hurt * 0.3) - (a.win - a.hurt * 0.3)).slice(0, 7);

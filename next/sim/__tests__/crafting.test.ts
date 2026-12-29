@@ -37,6 +37,7 @@ describe('crafting fed from outside', () => {
     s.items.spiritMushroom = 40;
     s.items.herb = 200;
     s.stones.low = 100000;
+    s.truceUntil = 999; // no bandits carrying the stores off meanwhile
     s = ok(setPost(s, s.disciples[0].id, 'alchemist'));
     s = advanceDays(s, 300);
     expect(s.items.mushroomRecipe).toBe(1);

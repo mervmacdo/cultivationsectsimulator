@@ -630,7 +630,7 @@ export const TIDE_DRAWN: [number, number] = [0.75, 1.15];
 /** Hostile sects gather strength against a rising power: each month they close part of the gap to this share of your defence. */
 export const RIVALRY = { share: 0.95, close: 0.12, raidRest: 50 };
 /** Bandits try a young sect before the great sects bother with it: [day they arrive, share of your defence, at least]. */
-export const BANDITS = { raids: [[18, 1, 10], [75, 1.4, 35], [148, 2.1, 80]] as [number, number, number][], warn: 6, paid: 0.25 };
+export const BANDITS = { raids: [[18, 1, 40], [75, 1.4, 60], [148, 2.1, 120]] as [number, number, number][], warn: 6, paid: 0.25 };
 /** War: up to three assaults, first side to win two. The army is counted when war is declared, so what you build after that helps. */
 export const WAR = {
   first: 400, grudge: 40, chance: 0.35, calm: 0.12, sureAfter: 480, rest: 300,

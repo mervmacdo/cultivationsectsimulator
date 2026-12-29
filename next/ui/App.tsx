@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { realmTaken, GAME_TITLE, SECT_RANKS, dateLabel, rankGoals, keepSect, nextBig, renameSect, setPost, type GameState, type PostId, type Speed } from '../sim';
+import { bigEvents, realmTaken, GAME_TITLE, SECT_RANKS, dateLabel, rankGoals, keepSect, nextBig, renameSect, setPost, type GameState, type PostId, type Speed } from '../sim';
 import { boot, useGame, type Boot } from './useGame';
 import { WorldView } from './art/World';
 import { SelectedPanel } from './panels/Selected';
@@ -155,6 +155,8 @@ function Game({ initial }: { initial: Boot }) {
   const fileRef = useRef<HTMLInputElement>(null);
   // A tribulation or battle fills the screen: only refusals may show over it.
   const inScene = !!state.tribulation?.live || !!state.battle || !!state.skirmish || !!state.patriarch.trib || (!!state.haul && !state.reckonings?.length);
+  /** What the Next event screen already shows needs no message on top of it. */
+  const onScreen = new Set(bigEvents(state).flatMap((e) => [e.key, e.eventId]));
   const facing = !inScene && !!state.reckonings?.length;
   /** Open a tab and, on a phone, bring it into view. */
   const go = (t: TabId) => { setTab(t); if (window.matchMedia('(max-width: 820px)').matches) setTimeout(() => document.querySelector('.side')?.scrollIntoView({ behavior: 'smooth' }), 50); };
@@ -279,7 +281,7 @@ function Game({ initial }: { initial: Boot }) {
       {(asking || (!state.begun && !game.report && !inScene)) && <NewSect state={state} first={!state.begun} onKeep={() => { setAsking(false); if (!state.begun) run(keepSect, true); }}
         onStart={async (name) => { const ok = await game.startNew(name); if (ok) { setAsking(false); setSelected(null); openNext(); } return ok; }} />}
       {(!inScene || game.result?.ok === false) && <ResultCard result={game.result} onWatch={watch} onClose={game.dismissResult} />}
-      {!inScene && <Toasts alerts={alerts} onOpen={openAlert} onDismiss={dismiss} />}
+      {!inScene && <Toasts alerts={view === 'next' ? alerts.filter((x) => !onScreen.has(x.key.replace(/^(ev|cal-[aos])-|-last$/g, ''))) : alerts} onOpen={openAlert} onDismiss={dismiss} />}
       {openTale && <TaleModal tale={openTale} onClose={() => setTale(null)} />}
       {!inScene && !facing && !game.report && !sheet && !openTale && (
         <NewThing state={state} run={run} onSheet={setSheet} onGo={(w) => { if (w === 'calendar') return openNext(); setTab(w); setTimeout(() => document.querySelector('.side')?.scrollIntoView({ behavior: 'smooth' }), 50); }} />

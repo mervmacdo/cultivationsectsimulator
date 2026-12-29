@@ -57,7 +57,7 @@ function HaulItem({ state, run, id, n, fresh }: PanelProps & { id: string; n: nu
           ))}
         </div>
       )}
-      {want.length > 1 && <div className="small muted">{want.slice(0, 3).map((d) => d.name).join(' and ')} both want it. Whoever is passed over will remember.</div>}
+      {want.length > 1 && <div className="small muted">{want.slice(0, 3).map((d) => d.name).join(' and ')} want it. Whoever is passed over will remember.</div>}
       {it.makes && state.craftMode?.[id] === 'hold' && <button onClick={() => run((s) => orderOne(s, id, maker?.id), true)}>{ITEMS[it.makes].icon} Have the first {ITEMS[it.makes].label} made{maker ? ` (by ${maker.name})` : ''}</button>}
       {it.makes && state.craftMode?.[id] === 'once' && <div className="small good">✓ The first {ITEMS[it.makes].label} is ordered.</div>}
     </div>

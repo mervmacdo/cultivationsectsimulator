@@ -691,6 +691,7 @@ button.big { display: block; width: 100%; min-height: 48px; font-size: 1rem; mar
 .neGoal { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; }
 .haul .modal, .newSect { max-height: calc(100dvh - 32px); }
 .haulItem { border-top: 1px solid var(--line); padding: 8px 0; display: grid; gap: 6px; }
+.haul .hintLine { display: block; font-size: 0.8rem; opacity: 0.85; }
 .haulWho { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .haulWho button { text-align: left; min-height: 44px; }
 .newTag { background: var(--seal); color: #fff; font-size: 0.68rem; border-radius: 4px; padding: 1px 5px; }

@@ -118,7 +118,7 @@ function Event({ state, run, e, onRun }: PanelProps & { e: BigEvent; onRun: (day
             <span className="pText"><b>{p.label}</b><span className="small muted">{p.why}</span></span>
             <span className="pGain">
               {p.win - odds.win >= 0.005 ? <><span className="muted">{pct(odds.win)} →</span> <b className="good">{pct(p.win)}</b></>
-                : p.hurt <= -0.01 ? <b className="good">wounds −{Math.round(-p.hurt * 100)}%</b> : <span className="muted">stronger later</span>}
+                : p.hurt <= -0.01 ? <b className="good">wounds −{Math.round(-p.hurt * 100)}%</b> : p.more >= 0.5 ? <b className="good">+{Math.round(p.more)} strength</b> : <span className="muted">helps later</span>}
             </span>
           </button>
         ))}
