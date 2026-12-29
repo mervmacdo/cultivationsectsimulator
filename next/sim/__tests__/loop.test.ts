@@ -35,7 +35,7 @@ describe('the core loop', () => {
     const careless = stands(0), careful = stands(2);
     expect(careful).toBeGreaterThanOrEqual(seeds.length * 3 * 0.75);
     expect(careless).toBeLessThanOrEqual(seeds.length * 3 * 0.5);
-  });
+  }, 30_000); // plays 16 half-years; about 3 s here, twice that on a CI machine
 
   it('a preparation does what its button says, and looking at the odds changes nothing', () => {
     const s = advanceDays(newGame(3), 1, { interactive: true });
