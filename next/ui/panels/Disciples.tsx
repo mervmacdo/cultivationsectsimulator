@@ -24,7 +24,7 @@ export function DisciplesPanel({ state, run, onSelect }: PanelProps & { onSelect
             <div className="clickable" onClick={() => onSelect?.(d.id)}><DiscipleHead d={d} /></div>
             <QiBar d={d} />
             <div className="row small">
-              <span>{activityText(d)}</span>
+              <span>{activityText(d, state)}</span>
               <span title="Power">⚔️ {Math.round(power(state, d))}</span>
               <span title="Contribution points">🏅 {Math.floor(d.contribution)}</span>
               <span title="Own stones">👛 {d.purse}</span>

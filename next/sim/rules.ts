@@ -3,7 +3,7 @@ import {
   ALLIANCE, DROUGHT, TREASURE_EFFECT,
   ARRAY_DEFENCE, ARRAY_QI, BASE_CAPACITY, BASE_QI, BUILD_DAYS, BUILDINGS, DORM_CAPACITY, FORMATION_QI, GRADE_VALUE,
   INSTRUCTOR_QI, ITEMS, NEXT_REALM, PILL_QI, POST_QI, PURSE_BURN, PURSE_QI, REALMS, ROOT_MULT, SECLUSION_QI,
-  WALL_DEFENCE, BACKGROUNDS, MAP_TIERS, HALL_ELDER, HEIR, MAIN_HALL_SEATS, MASTER, PILL_CLAIM,
+  INFIRMARY, WALL_DEFENCE, BACKGROUNDS, MAP_TIERS, HALL_ELDER, HEIR, MAIN_HALL_SEATS, MASTER, PILL_CLAIM,
 } from './data';
 import { affinity, postSpeed, rootPurity, sig } from './persona';
 import { masterOf, partyBond } from './memory';
@@ -56,6 +56,19 @@ export function elderOf(s: GameState, b: BuildingId): Disciple | undefined {
 /** Output multiplier a hall gets from its elder (1 when it has none). */
 export function elderBoost(s: GameState, b: BuildingId): number {
   return elderOf(s, b) ? 1 + (HALL_ELDER[b]?.work ?? 0) : 1;
+}
+
+/** How many days of recovery the injured make each day. */
+export function healRate(s: GameState): number {
+  const lvl = s.buildings.infirmary;
+  if (lvl < 1) return 1;
+  const care = onPost(s, 'healer').reduce((t, d) => t + postSpeed(d) * INFIRMARY.perHealer, 0);
+  return (1 + INFIRMARY.perLevel * lvl + care) * elderBoost(s, 'infirmary');
+}
+
+/** Days until an injured disciple is well, at the sect's present care. */
+export function recoveryDays(s: GameState, d: Disciple): number {
+  return Math.ceil(d.injuryDays / (healRate(s) + (d.signature?.kind === 'guard' ? 1 : 0)));
 }
 
 /** Seats on the Main Hall elder council (0 below Regional Power). */

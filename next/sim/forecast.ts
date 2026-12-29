@@ -1,8 +1,8 @@
 // What an order will likely do, in numbers, before the player gives it. Pure: never touches the RNG.
-import { BUILDINGS, DEFAULT_HUNT, HUNT, HUNT_GROUNDS, ITEMS, POSTS, TITHE } from './data';
+import { BUILDINGS, DEFAULT_HUNT, HUNT, HUNT_GROUNDS, INFIRMARY, ITEMS, POSTS, TITHE } from './data';
 import { craftSpeed, idleReason, nextCraft } from './craft';
 import { affinity, postSpeed, sigValue } from './persona';
-import { dailyQi, elderBoost, onPost, power, rankOf } from './rules';
+import { dailyQi, elderBoost, healRate, onPost, power, rankOf } from './rules';
 import type { Disciple, GameState, PostId } from './types';
 
 export interface Forecast {
@@ -44,6 +44,10 @@ function rawForecast(s: GameState, d: Disciple, post: PostId): Forecast {
     case 'gardener': {
       const herbs = speed * (1 + 0.5 * (s.buildings.garden - 1)) * (1 + sigValue(d, 'herbWhisper') / 100) * elderBoost(s, 'garden') * 30;
       return { short: `≈${r(herbs)} 🌿/mo`, long: `About ${r(herbs)} spirit herbs a month, and now and then a rare spirit grass. Safe.`, qi };
+    }
+    case 'healer': {
+      const now = healRate(s), then = healRate({ ...s, disciples: s.disciples.map((x) => (x.id === d.id ? as : x)) });
+      return { short: `heals ×${r(then)}`, long: `The injured recover ${r(then)}× as fast as without an infirmary (now ×${r(now)}). When nobody is hurt, gathers about ${r(speed * INFIRMARY.herbs * 30)} spirit herbs a month.`, qi };
     }
     case 'hunter': {
       const g = HUNT_GROUNDS[s.policies.huntGround ?? DEFAULT_HUNT] ?? HUNT_GROUNDS[DEFAULT_HUNT];

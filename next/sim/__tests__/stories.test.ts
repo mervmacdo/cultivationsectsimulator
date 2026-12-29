@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
+import { SAVE_VERSION,
   advanceDays, bondKind, bondOf, chooseEvent, closeSkirmish, dailyQi, eventView, newGame, parseSave, partyPower, regard, sendExplore, serialize, survivalOdds,
   type Disciple, type GameState, type PendingEvent,
 } from '..';
@@ -231,7 +231,7 @@ it('a version 8 save with a party already out loads and plays on', () => {
   const raw = JSON.parse(serialize(s, 1));
   raw.version = 8;
   const save = parseSave(JSON.stringify(raw));
-  expect(save.version).toBe(12);
+  expect(save.version).toBe(SAVE_VERSION);
   expect(save.state.disciples).toHaveLength(s.disciples.length);
   expect(bondKind(save.state.disciples[0], save.state.disciples[1])).toBe('friend');
   const later = watchDays(save.state, 200);

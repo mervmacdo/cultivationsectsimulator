@@ -630,3 +630,5 @@ button.link { background: none; border: none; padding: 0 0 0 2px; color: var(--s
 .newThing .row { justify-content: center; margin-top: 12px; }
 .newThing .ingr, .newThing .sheetBox, .newThing .targetRow { text-align: left; }
 .craftControl { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+
+.world .plot { cursor: pointer; }

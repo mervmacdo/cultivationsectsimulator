@@ -24,6 +24,7 @@ export function fallSect(s: GameState, cause: FallCause, by?: string, battle?: {
   for (const b of Object.keys(s.buildings) as (keyof GameState['buildings'])[]) {
     const keep = Math.max(b === 'hall' ? 1 : 0, Math.floor(s.buildings[b] * FALL.keepBuildings));
     if (keep < s.buildings[b]) lostLevels.push(b);
+    if (keep < 1 && s.buildings[b] > 0) s.lost = [...(s.lost ?? []), b];
     s.buildings[b] = keep;
   }
   s.construction = null;

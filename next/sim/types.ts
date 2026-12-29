@@ -32,7 +32,8 @@ export type PostId =
   | 'scout'
   | 'steward'
   | 'instructor'
-  | 'mission';
+  | 'mission'
+  | 'healer';
 export type BuildingId =
   | 'hall'
   | 'dorms'
@@ -42,6 +43,7 @@ export type BuildingId =
   | 'forge'
   | 'library'
   | 'talismanRoom'
+  | 'infirmary'
   | 'wall';
 export type Grade = 'low' | 'mid' | 'high';
 export type ItemKind = 'pill' | 'artifact' | 'method' | 'skill' | 'recipe' | 'plan' | 'material' | 'treasure' | 'talisman' | 'pattern';
@@ -94,6 +96,8 @@ export interface Disciple {
   loyalty: number; // 0-100
   mood: number; // 0-100
   injuryDays: number;
+  /** Part of a day's healing carried over to the next. */
+  healing?: number;
   pillDays: number;
   /** Pill effects still running: wolfBlood (power), mushroom (strong cultivation), in days. */
   boosts?: Record<string, number>;
@@ -354,6 +358,8 @@ export interface GameState {
   items: Record<string, number>;
   renown: number;
   buildings: Record<BuildingId, number>;
+  /** Buildings that stood and were destroyed, until they are rebuilt. */
+  lost?: BuildingId[];
   construction: { building: BuildingId; daysLeft: number; total: number } | null;
   disciples: Disciple[];
   candidates: Disciple[];

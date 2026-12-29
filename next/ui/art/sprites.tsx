@@ -31,8 +31,21 @@ export function Hall({ x, y, level }: { x: number; y: number; level: number }) {
   const st = hallStage(level);
   return <Painted name={`hall-${st}`} ratio={RATIO[`hall-${st}`]} x={x} y={y} w={[0, 9, 10, 10, 11, 10.6, 11.4][Math.min(6, level)]} />;
 }
+/** What each hall does, on the banner by its steps: books, pills, talismans, artifacts, medicine. */
+const SIGN: Partial<Record<string, string>> = { library: '書', alchemy: '丹', talisman: '符', forge: '器', infirmary: '醫' };
+function Sign({ text, x, y }: { text: string; x: number; y: number }) {
+  return (
+    <g transform={`translate(${x * T} ${y * T})`}>
+      <path d="M0 0 V-34 M-2 -31 H15" stroke="#4a2c1c" strokeWidth="2.2" />
+      <path d="M1.5 -30 H14.5 V-11 L8 -8 L1.5 -11 Z" fill={text === '醫' ? '#f7f3e8' : '#8f2a20'} stroke="#2b1a12" strokeWidth="0.8" />
+      <text x="8" y="-15.5" textAnchor="middle" fontSize="11" fontWeight="700" fill={text === '醫' ? '#a3241c' : '#f3d58a'}>{text}</text>
+    </g>
+  );
+}
 /** The other halls: the same paintings with their own roof colour. */
-export function Wing({ kind, x, y, level }: { kind: 'library' | 'alchemy' | 'talisman' | 'forge' | 'hall'; x: number; y: number; level: number }) {
+export function Wing({ kind, x, y, level }: { kind: 'library' | 'alchemy' | 'talisman' | 'forge' | 'infirmary' | 'hall'; x: number; y: number; level: number }) {
   const st = level >= 3 ? 2 : 1;
-  return <Painted name={`${kind}-${st}`} ratio={kind === 'hall' ? RATIO['hall-1'] : st === 2 ? RATIO.wing2 : RATIO.wing1} x={x} y={y} w={kind === 'hall' ? 4.2 : 5.6 + ((level - 1) % 2) * 0.5 + (level >= 5 ? 0.4 : 0)} />;
+  const w = kind === 'hall' ? 4.2 : 5.6 + ((level - 1) % 2) * 0.5 + (level >= 5 ? 0.4 : 0);
+  const sign = SIGN[kind];
+  return <g><Painted name={`${kind}-${st}`} ratio={kind === 'hall' ? RATIO['hall-1'] : st === 2 ? RATIO.wing2 : RATIO.wing1} x={x} y={y} w={w} />{sign && <Sign text={sign} x={x + w * 0.36} y={y + 0.15} />}</g>;
 }

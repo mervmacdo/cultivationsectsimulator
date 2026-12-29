@@ -1,12 +1,12 @@
 // Each disciple's own day: rest, learn, cultivate, work their post, and decide what they want.
 // The patriarch sets posts and policies; everything below happens without a click.
 import {
-  BOON, BOOST_DAYS, BOTTLENECK, CRAFT_GAIN, CRAFT_TIER, GRUDGE, NEXT_REALM, DISCOVER_CHANCE, DISCOVER_PLAN, DROP_CHANCE, DEFAULT_HUNT, HUNT, HUNT_CLASH, HUNT_GROUNDS, HOSTILE, ITEMS, EVERYDAY_PILLS, LEARN_DAYS, POST_CONTRIBUTION, POSTS, PURSE_BURN, REALMS, SCROLL_REST, SMITH_DIG,
+  BOON, INFIRMARY, BOOST_DAYS, BOTTLENECK, CRAFT_GAIN, CRAFT_TIER, GRUDGE, NEXT_REALM, DISCOVER_CHANCE, DISCOVER_PLAN, DROP_CHANCE, DEFAULT_HUNT, HUNT, HUNT_CLASH, HUNT_GROUNDS, HOSTILE, ITEMS, EVERYDAY_PILLS, LEARN_DAYS, POST_CONTRIBUTION, POSTS, PURSE_BURN, REALMS, SCROLL_REST, SMITH_DIG,
 } from './data';
 import { pushEvent } from './events';
 import { chance, pick, randInt } from './rng';
 import {
-  atPeak, dailyQi, elderBoost, lifespanDays, power, nextRealmAllowed, onPost, postSpeed, qiFor, realmIndex,
+  atPeak, dailyQi, elderBoost, healRate, recoveryDays, lifespanDays, power, nextRealmAllowed, onPost, postSpeed, qiFor, realmIndex,
 } from './rules';
 import { affinity, learnSpeed, sig } from './persona';
 import { gain } from './stones';
@@ -32,9 +32,11 @@ export function discipleDay(s: GameState, d: Disciple, offline: boolean): void {
     return;
   }
   if (d.injuryDays > 0) {
-    d.injuryDays = Math.max(0, d.injuryDays - (sig(d, 'guard') ? 2 : 1));
+    d.healing = (d.healing ?? 0) + healRate(s) + (sig(d, 'guard') ? 1 : 0);
+    d.injuryDays = Math.max(0, d.injuryDays - Math.floor(d.healing));
+    d.healing = d.injuryDays > 0 ? d.healing % 1 : 0;
     d.activity = 'resting';
-    d.thought = d.injuryDays > 0 ? `Recovering: ${d.injuryDays} more days.` : 'Back on my feet.';
+    d.thought = d.injuryDays > 0 ? `${s.buildings.infirmary > 0 ? 'In the infirmary' : 'Recovering'}: ${recoveryDays(s, d)} more days.` : 'Back on my feet.';
     if (d.injuryDays >= 8 && (useOwn(d, 'serpentElixir') || buyFromHall(s, d, 'serpentElixir', () => true, () => {}))) d.injuryDays = 0;
     if (d.injuryDays >= 4 && useOwn(d, 'healPill')) d.injuryDays = Math.ceil(d.injuryDays / 2);
     buyFromHall(s, d, 'healPill', () => d.injuryDays >= 4, () => (d.injuryDays = Math.ceil(d.injuryDays / 2)));
@@ -146,6 +148,22 @@ function work(s: GameState, d: Disciple): void {
         log(s, `${d.name} coaxes a rare spirit grass from the garden.`, 'good');
       }
       d.thought = 'The spirit herbs are coming along.';
+      return;
+    }
+    case 'healer': {
+      const patients = s.disciples.filter((x) => x.injuryDays > 0 && !x.partyId).length;
+      if (patients) {
+        d.thought = `Changing bandages for ${patients} ${patients > 1 ? 'patients' : 'patient'}.`;
+        d.fx!.push('🩹');
+        return;
+      }
+      d.craft += speed * INFIRMARY.herbs;
+      const herbs = Math.floor(d.craft);
+      d.craft -= herbs;
+      addItem(s, 'herb', herbs);
+      credit(d, 'herb', herbs);
+      if (herbs) d.fx!.push(`+${herbs} 🌿`);
+      d.thought = 'Every bed is empty. Time to gather medicinal herbs.';
       return;
     }
     case 'alchemist':

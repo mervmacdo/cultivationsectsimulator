@@ -23,6 +23,7 @@ export function worldDay(s: GameState, offline: boolean, live = false): void {
     const b = s.construction.building;
     const def = defence(s);
     s.buildings[b]++;
+    s.lost = s.lost?.filter((x) => x !== b);
     s.renown += 5 * s.buildings[b];
     const gain = Math.round(defence(s) - def);
     log(s, `${BUILDINGS[b].label} reaches level ${s.buildings[b]}.`, 'good');

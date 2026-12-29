@@ -60,7 +60,15 @@ function Game({ initial }: { initial: Boot }) {
   const onUrgent = useCallback(() => { if (autoRef.current) setSpeed(0); }, [setSpeed]);
   const { alerts, dismiss } = useAlerts(state, onUrgent);
   const giveOrder = (ref: string) => { const [post, id] = ref.split(':'); run((s) => setPost(s, id, post as PostId)); };
-  const openAlert = (a: Alert) => (a.target === 'post' ? giveOrder(a.ref!) : a.target === 'tale' ? setTale(a.ref ?? null) : a.target === 'rank' ? setTab('build') : a.target === 'world' ? setTab('world') : a.target === 'calendar' ? setTab('calendar') : a.target === 'disciple' ? select(a.ref ?? null) : setFlash((n) => n + 1));
+  const openAlert = (a: Alert) => (a.target === 'post' ? giveOrder(a.ref!) : a.target === 'build' ? openBuild(a.ref!) : a.target === 'tale' ? setTale(a.ref ?? null) : a.target === 'rank' ? setTab('build') : a.target === 'world' ? setTab('world') : a.target === 'calendar' ? setTab('calendar') : a.target === 'disciple' ? select(a.ref ?? null) : setFlash((n) => n + 1));
+  const openBuild = (b: string) => {
+    setTab('build');
+    setTimeout(() => {
+      const card = document.getElementById(`bld-${b}`);
+      card?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card?.animate([{ boxShadow: '0 0 0 4px #b23a2e' }, { boxShadow: '0 0 0 4px transparent' }], 1800);
+    }, 60);
+  };
   const select = (id: string | null) => {
     setSelected(id);
     if (!id) return;
@@ -192,7 +200,7 @@ function Game({ initial }: { initial: Boot }) {
           </div>
           <div className={`viewWrap ${fit ? 'fit' : ''}`}>
             {view === 'sect' ? (
-              <WorldView state={state} progress={game.dayProgress} selected={selected} onSelect={(id) => { select(id); }} />
+              <WorldView state={state} progress={game.dayProgress} selected={selected} onSelect={(id) => { select(id); }} onBuild={openBuild} />
             ) : view === 'map' ? (
               <div className="dashScroll"><MapView state={state} run={run} onCalendar={() => setTab('calendar')} /></div>
             ) : (
