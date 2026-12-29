@@ -1,7 +1,7 @@
 // You: your realm, what you give your days to, the Dao the sect follows, and your own road to heaven.
 import { useState } from 'react';
 import {
-  DAOS, ITEMS, NEXT_REALM, PATRIARCH, REALMS, STANCES, TRIBULATION, TRIBULATION_PILL, beginAscension, chooseDao, daoDepth, patriarchAtPeak, patriarchOutlook,
+  DAOS, NEXT_REALM, PATRIARCH, REALMS, STANCES, TRIBULATION, TRIBULATION_PILL, beginAscension, chooseDao, daoDepth, patriarchAtPeak, patriarchOutlook,
   patriarchPower, patriarchQi, patriarchReady, qiFor, realmIndex, realmLabel, refineStones, refineWait, setStance, stonesValue, type DaoId, type Stance,
 } from '../../sim';
 import { Bar, fmt, type PanelProps } from '../common';
@@ -60,7 +60,7 @@ export function PatriarchPanel({ state, run }: PanelProps) {
             {peak ? <>{TRIBULATION.waves[next]} strikes, about <b>{look.damage}</b> damage in all; you can take <b>{look.endurance}</b>. <span className={look.damage > look.endurance ? 'bad' : 'good'}>{look.damage > look.endurance * 1.6 ? 'Reckless as you are now.' : look.damage > look.endurance ? 'You will need pills, talismans and someone beside you.' : 'You should live through it.'}</span></>
               : 'Opens when you reach layer 9 with full qi.'}
           </p>
-          <p className="small muted"><ItemLink id={pill} />: {(state.items[pill] ?? 0) > 0 ? 'one is ready and will be used (−30%)' : `none in the stores (would take 30% off)`}. A stronger {ITEMS.talismanCharge.label.toLowerCase()} stock, the Gathering Array and a formation master help too. Failing does not kill you, but you lose half your qi and lie wounded for {PATRIARCH.failHurt} days while every enemy hears of it.</p>
+          <p className="small muted"><ItemLink id={pill} />: {(state.items[pill] ?? 0) > 0 ? 'one is ready and will be used (−30%)' : `none in the stores (would take 30% off)`}. The Spirit Gathering Array and a formation master weaken the lightning; healing pills and talismans help while it falls. Failing does not kill you, but you lose half your qi and lie wounded for {PATRIARCH.failHurt} days while every enemy hears of it.</p>
         </div>
       )}
 

@@ -659,6 +659,8 @@ button.link { background: none; border: none; padding: 0 0 0 2px; color: var(--s
 .deed { font-style: italic; margin: 2px 0; }
 .stances { display: grid; gap: 6px; }
 .stances button { text-align: left; min-height: 44px; }
+.stances .hintLine, .warCard .hintLine, .reckoning .hintLine { display: block; }
+.patriarch .breakBox p button { display: inline; min-height: 0; }
 .stances button.on { background: var(--jade-soft); border-color: var(--jade); opacity: 1; }
 .patriarch .breakBox { display: grid; gap: 8px; margin: 12px 0; }
 .patriarch .breakBox button { min-height: 44px; }
