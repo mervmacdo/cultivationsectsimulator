@@ -4,6 +4,7 @@ import { BUILDINGS, ELDER_SEATS, HEIR, HUNT_GROUNDS, MAIN_HALL_RENOWN } from './
 import { defence, mainHallSeats, power, rankOf } from './rules';
 import { chance } from './rng';
 import { gain, stonesValue } from './stones';
+import { scar } from './graves';
 import { log, makeDisciple, pushNews } from './state';
 import { tideStrength, upkeep } from './world';
 import type { BuildingId, GameState } from './types';
@@ -139,6 +140,7 @@ export function trialDay(s: GameState): void {
     gain(s, 'low', -Math.min(s.stones.low, lost));
     s.renown = Math.max(0, s.renown - TRIAL.failRenown);
     log(s, `${t.label} is lost (${Math.round(t.score)} against ${t.need}). The sect loses face and stones. It may try again in ${TRIAL.cooldown} days.`, 'bad');
+    scar(s, '🏳️', `${t.label} was lost`, `Before the whole region: ${Math.round(t.score)} against the ${t.need} it asked for. −${lost} stones, −${TRIAL.failRenown} renown, and laughter all the way down the mountain.`);
     pushNews(s, '🏳️', `${t.label} failed: ${Math.round(t.score)} against ${t.need}. −${lost} stones, −${TRIAL.failRenown} renown. Try again in ${TRIAL.cooldown} days.`);
   }
 }

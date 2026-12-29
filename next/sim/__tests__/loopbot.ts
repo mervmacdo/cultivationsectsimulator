@@ -1,6 +1,6 @@
 // A stand-in player for the core loop: gets ready for each big event with the buttons on the "Next event" screen.
 import {
-  advanceDays, bigEvents, canUse, chooseEvent, closeBattle, closeSkirmish, duelOdds, escapeSect, escapees, eventOdds, eventView, fightRound, finishHaul,
+  advanceDays, canUse, closeBattle, closeSkirmish, duelOdds, escapeSect, escapees, eventOdds, faceDeath, faceScar, fightRound, finishHaul,
   giveFromHaul, isAvailable, nextBig, newGame, preps, recruit, seenIt, type ActionResult, type GameState,
 } from '..';
 
@@ -16,6 +16,7 @@ export function playLoop(seed: number, days: number, effort: 0 | 1 | 2): { s: Ga
   for (let guard = 0; s.day < days && guard < days * 30; guard++) {
     if (s.reveals?.length) { s = go(s, seenIt(s)); continue; }
     if (s.skirmish) { s = go(s, closeSkirmish(s)); continue; }
+    if (s.reckonings?.length && !s.battle) { s = go(s, s.reckonings[0].kind === 'death' ? faceDeath(s, 'quiet') : faceScar(s, 'walls')); continue; }
     if (s.haul) {
       beats.push({ day: s.day, what: s.haul.title, odds, outcome: s.haul.outcome });
       if (effort === 2) for (const id of Object.keys(s.haul.items)) {
@@ -36,14 +37,6 @@ export function playLoop(seed: number, days: number, effort: 0 | 1 | 2): { s: Ga
       }
       continue;
     }
-    const call = s.events.find((e) => e.kind === 'call' || e.kind === 'raid');
-    if (call) {
-      const v = eventView(s, call);
-      const i = v.options.findIndex((o) => !o.disabled);
-      s = go(s, chooseEvent(s, call.id, Math.max(0, i)));
-      if (s.events.some((e) => e.id === call.id)) s = advanceDays(s, 1, { interactive: true });
-      continue;
-    }
     const e = nextBig(s);
     if (e && effort) {
       const list = preps(s, e).filter((p) => p.first || (effort === 2 && s.stones.low > 60));
@@ -53,6 +46,5 @@ export function playLoop(seed: number, days: number, effort: 0 | 1 | 2): { s: Ga
     if (effort === 2 && s.candidates.length && s.stones.low > 150 && s.disciples.length < 7) { s = go(s, recruit(s, s.candidates[0].id)); }
     s = advanceDays(s, 1, { interactive: true });
   }
-  void bigEvents;
   return { s, beats };
 }

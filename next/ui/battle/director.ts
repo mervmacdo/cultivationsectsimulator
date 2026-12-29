@@ -1,6 +1,6 @@
 // Turns what the rules decided into a scene: raids and beast tides as a war, a champion's challenge as a
 // duel, and fights on the road as party against party. It only shows results; sim/battle.ts decides them.
-import { BATTLE, REALMS, isAvailable, power, type Battle, type Disciple, type Element, type GameState, type Skirmish } from '../../sim';
+import { REALMS, isAvailable, power, type Battle, type Disciple, type Element, type GameState, type RealmId, type Skirmish } from '../../sim';
 import { robeColor } from '../art/robe';
 import { REALM_LOOK, type Actor, type Figure, type Realm } from './figure';
 import { castSpell, spellFor } from './spells';
@@ -13,9 +13,11 @@ export interface Bars { line: number; foes: number }
 
 /** The main root decides the spells; a signature skill's element wins, since it is their own path. */
 const rootOf = (d: Disciple): Element | undefined => d.signature?.element ?? d.elements?.[0];
+/** Everything past Core fights with Core's spells for now. */
+const look = (r: RealmId): Realm => (r === 'qi' || r === 'foundation' ? r : 'core');
 export function actorOf(d: Disciple): Actor {
   const el = rootOf(d);
-  return { id: d.id, name: d.name, realm: d.realm, art: d.hallElder ? 'elder' : ['sword', 'body', 'beast'].includes(d.talent) ? 'sword' : 'woman', robe: robeColor(d), glow: el ? ELEMENT_GLOW[el] : REALM_LOOK[d.realm].glow };
+  return { id: d.id, name: d.name, realm: look(d.realm), art: d.hallElder ? 'elder' : ['sword', 'body', 'beast'].includes(d.talent) ? 'sword' : 'woman', robe: robeColor(d), glow: el ? ELEMENT_GLOW[el] : REALM_LOOK[look(d.realm)].glow };
 }
 /** The realm a fighter of this strength would be at. */
 export const realmOf = (strength: number): Realm => (strength >= REALMS.core.power(1) ? 'core' : strength >= REALMS.foundation.power(1) ? 'foundation' : 'qi');
@@ -64,7 +66,7 @@ export class Director {
       await st.wait(0.5);
     }
     if (b.heals > a.heals) await this.heal();
-    if (b.used.includes('patriarch') && !a.used.includes('patriarch')) await this.patriarch(b);
+    if (b.used.includes('patriarch') && !a.used.includes('patriarch')) await this.patriarch(a.foes - b.foes);
     if (b.thunder > a.thunder) {
       const to = st.standing('right'), f = st.standing('left')[0];
       if (f && to.length) await castSpell(st, f, 'thunder', to.slice(0, 4), () => {});
@@ -89,13 +91,13 @@ export class Director {
     for (const f of st.left) { if (f.down) f.stand(); f.glow(0.5, 0.8); for (let i = 0; i < 5; i++) st.spark(f.cx + st.rnd(-0.3, 0.3) * f.h, f.y, 0, -120, { tint: 0x7fe3a0, life: 1, size: 12 }); }
     await st.wait(0.7);
   }
-  private async patriarch(b: Battle): Promise<void> {
+  private async patriarch(blow: number): Promise<void> {
     const st = this.st, f = st.standing('left')[0], to = st.standing('right');
     if (!f || !to.length) return;
     // The strongest steps aside; the patriarch's own dharma form does the rest.
     play('bell'); st.flash(0xffe2a0, 0.4);
     await castSpell(st, f, 'phantom', to, () => {}, false);
-    st.number(st.W * 0.72, st.H * 0.35, `−${Math.round(b.foesMax * BATTLE.patriarch)}`, 0xffe08a);
+    st.number(st.W * 0.72, st.H * 0.35, `−${Math.round(blow)}`, 0xffe08a);
   }
   private async round(b: Battle, a: Battle): Promise<void> {
     const st = this.st, { tactic, hit, hurt, move } = b.last!, many = b.round - a.round > 1;
@@ -152,7 +154,7 @@ export class Director {
   async skirmish(s: GameState, k: Skirmish): Promise<void> {
     const st = this.st, party = k.members.map((id) => s.disciples.find((d) => d.id === id)).filter((d) => !!d).sort((x, y) => power(s, y) - power(s, x)).slice(0, 4);
     party.forEach((d) => this.learn(d));
-    const r = s.rivals.find((x) => x.id === k.rival), best = party[0]?.realm ?? 'qi';
+    const r = s.rivals.find((x) => x.id === k.rival), best = look(party[0]?.realm ?? 'qi');
     const foes = k.foe === 'beast' ? [wolf(0, true)] : k.foe === 'pack' ? [0, 1, 2, 3].map((i) => wolf(i)) : [0, 1, 2].map((i) => ({ ...raider(i, r?.color ?? '#6b3a3a', best), name: r?.name ?? 'Rival' }));
     await st.cast('party', party.map(actorOf), foes, 'pass');
     if (!party.length) return;

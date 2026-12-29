@@ -2,6 +2,7 @@
 // game does not end. The survivors rebuild from the ashes on the same save.
 import { EVENT_DAYS, FALL, ITEMS, TRUCE_DAYS } from './data';
 import { pick } from './rng';
+import { scar } from './graves';
 import { log, makeDisciple, newId } from './state';
 import type { Disciple, GameState } from './types';
 
@@ -28,6 +29,8 @@ export function fallSect(s: GameState, cause: FallCause, by?: string, battle?: {
     s.buildings[b] = keep;
   }
   s.construction = null;
+  s.war = undefined;
+  s.loan = undefined;
   s.stones = { low: FALL.stones, mid: 0, high: 0 };
   // Knowledge lives on in the survivors; stores and artifacts are plundered; one treasure is lost.
   for (const [id, n] of Object.entries(s.items)) {
@@ -40,6 +43,7 @@ export function fallSect(s: GameState, cause: FallCause, by?: string, battle?: {
   if (lostTreasure) s.items[lostTreasure]--;
   s.renown = Math.floor(s.renown * FALL.keepRenown);
   s.debt = 0;
+  s.warAfter = s.day + TRUCE_DAYS * 2;
   s.truceUntil = s.day + TRUCE_DAYS;
   s.tribulation = null;
   s.events = s.events.filter((e) => e.kind !== 'raid');
@@ -68,5 +72,6 @@ export function fallSect(s: GameState, cause: FallCause, by?: string, battle?: {
     'Your methods, recipes and plans survive with you.',
   ].filter(Boolean);
   log(s, `THE SECT HAS FALLEN. ${parts.join(' ')}`, 'big');
+  scar(s, '🔥', `${s.sectName} fell`, parts.join(' '), false);
   s.events.push({ id: newId(s, 'v'), kind: 'fallen', day: s.day, expires: s.day + EVENT_DAYS, ref: cause, b: parts.join(' ') });
 }

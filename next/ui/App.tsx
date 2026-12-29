@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { realmTaken, GAME_TITLE, SECT_RANKS, dateLabel, rankGoals, keepSect, renameSect, setPost, type GameState, type PostId, type Speed } from '../sim';
+import { realmTaken, GAME_TITLE, SECT_RANKS, dateLabel, rankGoals, keepSect, nextBig, renameSect, setPost, type GameState, type PostId, type Speed } from '../sim';
 import { boot, useGame, type Boot } from './useGame';
 import { WorldView } from './art/World';
 import { SelectedPanel } from './panels/Selected';
@@ -14,6 +14,7 @@ import { StoresPanel } from './panels/Stores';
 import { BuildPanel } from './panels/Build';
 import { ExplorePanel } from './panels/Explore';
 import { WorldPanel } from './panels/World';
+import { WarCard } from './panels/War';
 import { Events, TribulationCard } from './Moments';
 import { TribulationScene } from './TribulationScene';
 import { BattleScene } from './BattleScene';
@@ -25,15 +26,22 @@ import { NewThing } from './NewThing';
 import { NextEventPanel, NextStrip } from './panels/NextEvent';
 import { HaulScene } from './HaulScene';
 import { EarlierSects, NewSect } from './NewSect';
+import { DangerStrip } from './DangerStrip';
+import { Reckoning } from './Reckoning';
+import { AscensionScene } from './AscensionScene';
+import { PatriarchPanel } from './panels/Patriarch';
+import { MemorialPanel } from './panels/Memorial';
 
 const TABS = [
-  { id: 'disciple', label: '👤 Disciple' },
   { id: 'disciples', label: '🧘 Orders' },
+  { id: 'disciple', label: '👤 Disciple' },
+  { id: 'patriarch', label: '🧙 Patriarch' },
   { id: 'explore', label: '🧭 Hunt & explore' },
   { id: 'calendar', label: '📅 Calendar' },
   { id: 'stores', label: '📦 Stores' },
   { id: 'build', label: '🔨 Build & rank' },
   { id: 'world', label: '🗺️ World' },
+  { id: 'memorial', label: '🪦 Memorial' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 const SPEEDS: { value: Speed; label: string }[] = [
@@ -56,19 +64,20 @@ function Game({ initial }: { initial: Boot }) {
   const [fit, setFit] = useState(false);
   const [autoPause, setAutoPause] = useState(() => localStorage.getItem('sect-next-autopause') !== 'off');
   const [focus, setFocus] = useState<string | null>(null);
-  const [runTo, setRunTo] = useState<number | null>(null);
+  const [runTo, setRunTo] = useState<{ day: number; known: string[] } | null>(null);
   const [asking, setAsking] = useState(false);
   const [flash, setFlash] = useState(0);
   const [tale, setTale] = useState<string | null>(null);
   const toTop = () => setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 50);
   const openNext = (key: string | null = null) => { setFocus(key); setView('next'); toTop(); };
   /** Let the days run fast until the event, and stop for anything that needs the player. */
-  const runDays = (day: number) => { setRunTo(day); setSpeed(5); };
-  const needsYou = !!state.haul || !!state.battle || !!state.reveals?.length || state.events.some((e) => ['call', 'raid', 'theft', 'pillClaim', 'fallen'].includes(e.kind));
+  const runDays = (day: number) => { setRunTo({ day, known: state.events.map((e) => e.id) }); setSpeed(5); };
+  const needsYou = !!state.haul || !!state.battle || !!state.reveals?.length || !!state.reckonings?.length
+    || state.events.some((e) => !runTo?.known.includes(e.id) && ['call', 'war', 'bandits', 'raid', 'creditors', 'theft', 'pillClaim', 'fallen'].includes(e.kind));
   useEffect(() => {
     if (runTo === null) return;
     if (speed !== 5) setRunTo(null); // paused, or slowed by hand
-    else if (needsYou || state.day >= runTo) { setRunTo(null); setSpeed(1); }
+    else if (needsYou || state.day >= runTo.day) { setRunTo(null); setSpeed(1); }
   }, [runTo, speed, needsYou, state.day, setSpeed]);
   const openTale = state.tales?.find((t) => t.id === tale);
   const autoRef = useRef(autoPause);
@@ -145,13 +154,16 @@ function Game({ initial }: { initial: Boot }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   // A tribulation or battle fills the screen: only refusals may show over it.
-  const inScene = !!state.tribulation?.live || !!state.battle || !!state.skirmish || !!state.haul;
+  const inScene = !!state.tribulation?.live || !!state.battle || !!state.skirmish || !!state.patriarch.trib || (!!state.haul && !state.reckonings?.length);
+  const facing = !inScene && !!state.reckonings?.length;
+  /** Open a tab and, on a phone, bring it into view. */
+  const go = (t: TabId) => { setTab(t); if (window.matchMedia('(max-width: 820px)').matches) setTimeout(() => document.querySelector('.side')?.scrollIntoView({ behavior: 'smooth' }), 50); };
   const st = state.stones;
   const upcoming = state.calendar.filter((c) => c.kind === 'realm' && state.day >= c.announce && state.day < c.closes && !realmTaken(state, c)).length;
 
   return (
     <ItemSheetContext.Provider value={setSheet}>
-    <div className={`app desktop ${game.result ? 'hasResult' : ''}`}>
+    <div className={`app desktop ${state.war ? 'atWar' : ''} ${game.result ? 'hasResult' : ''}`}>
       <header className="top">
         <div className="title">
           <span className="seal">宗</span>
@@ -204,13 +216,14 @@ function Game({ initial }: { initial: Boot }) {
         </div>
       </header>
 
+      <DangerStrip state={state} skip={nextBig(state)} onGo={(to) => { if (to === 'event') { setFlash((n) => n + 1); setTimeout(() => { const card = document.querySelector('.event'); if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' }); else openNext(state.events.find((e) => ['bandits', 'raid'].includes(e.kind))?.id ?? null); }, 50); } else if (to === 'dash') { setView('dash'); document.querySelector('.stage')?.scrollIntoView({ behavior: 'smooth' }); } else go(to); }} />
       {game.notice && <div className="notice" onClick={game.dismissNotice}>{game.notice} <span className="x">✕</span></div>}
 
       <div className="desk">
         <div className="stage">
           <div className={`moments overlay ${flash ? 'flash' : ''}`} key={flash}>
             <TribulationCard state={state} run={run} />
-            <Events state={state} run={run} />
+            <Events state={state} run={run} hide={view === 'next' ? ['bandits', 'raid'] : []} />
           </div>
           {view !== 'next' && <NextStrip state={state} onOpen={() => openNext()} />}
           <div className="viewTabs">
@@ -223,14 +236,14 @@ function Game({ initial }: { initial: Boot }) {
             {view === 'next' ? (
               <div className="dashScroll"><NextEventPanel state={state} run={run} focus={focus} onFocus={setFocus} onRun={runDays} /></div>
             ) : view === 'sect' ? (
-              <WorldView state={state} progress={game.dayProgress} selected={selected} onSelect={(id) => { select(id); }} onBuild={openBuild} />
+              <WorldView state={state} progress={game.dayProgress} selected={selected} onSelect={(id) => { select(id); }} onBuild={openBuild} onPatriarch={() => go('patriarch')} onGraves={() => go('memorial')} />
             ) : view === 'map' ? (
               <div className="dashScroll"><MapView state={state} run={run} onCalendar={openCalendar} /></div>
             ) : (
               <div className="dashScroll"><Dashboard state={state} /></div>
             )}
             {view === 'sect' && <button className="zoomBtn mobileOnly" onClick={() => setFit(!fit)}>{fit ? '🔍 Zoom in' : '🗺️ Whole map'}</button>}
-            {(speed === 0 || !!state.reveals?.length) && <div className="pausedTag">⏸ Paused</div>}
+            {(speed === 0 || !!state.reveals?.length || facing) && <div className="pausedTag">⏸ Paused</div>}
             {follow && <button className="followTag" onClick={() => setFollow(null)}>👁 Following {state.disciples.find((d) => d.id === follow)?.name} · ✕</button>}
           </div>
           <Feed state={state} />
@@ -244,27 +257,31 @@ function Game({ initial }: { initial: Boot }) {
             ))}
           </nav>
           <section className="panel">
+            {tab === 'patriarch' && <PatriarchPanel state={state} run={run} />}
+            {tab === 'memorial' && <MemorialPanel state={state} run={run} />}
             {tab === 'disciple' && <SelectedPanel state={state} run={run} id={selected} onSelect={select} />}
             {tab === 'disciples' && <DisciplesPanel state={state} run={run} onSelect={select} />}
             {tab === 'explore' && <ExplorePanel state={state} run={run} />}
             {tab === 'calendar' && <CalendarPanel state={state} run={run} />}
             {tab === 'stores' && <StoresPanel state={state} run={run} />}
             {tab === 'build' && <BuildPanel state={state} run={run} />}
-            {tab === 'world' && <><WorldPanel state={state} run={run} /><Chronicle log={state.log} /></>}
+            {tab === 'world' && <><WarCard state={state} run={run} /><WorldPanel state={state} run={run} /><Chronicle log={state.log} /></>}
           </section>
         </aside>
       </div>
       <TribulationScene state={state} run={run} />
       <BattleScene state={state} run={run} />
+      {!state.battle && !state.tribulation?.live && <AscensionScene state={state} run={run} />}
+      {facing && !game.report && <Reckoning state={state} run={run} />}
       {!state.battle && !state.tribulation?.live && state.skirmish && <SkirmishScene state={state} run={run} />}
       <ItemSheet state={state} run={run} id={sheet} onClose={() => setSheet(null)} onGo={(w) => { setTab(w); if (window.matchMedia('(max-width: 820px)').matches) setTimeout(() => document.querySelector('.side')?.scrollIntoView({ behavior: 'smooth' }), 50); }} />
-      {state.haul && !state.battle && !state.skirmish && !state.tribulation?.live && <HaulScene state={state} run={run} onNext={() => openNext()} />}
+      {state.haul && !state.reckonings?.length && !state.battle && !state.skirmish && !state.tribulation?.live && <HaulScene state={state} run={run} onNext={() => openNext()} />}
       {(asking || (!state.begun && !game.report && !inScene)) && <NewSect state={state} first={!state.begun} onKeep={() => { setAsking(false); if (!state.begun) run(keepSect, true); }}
         onStart={async (name) => { const ok = await game.startNew(name); if (ok) { setAsking(false); setSelected(null); openNext(); } return ok; }} />}
       {(!inScene || game.result?.ok === false) && <ResultCard result={game.result} onWatch={watch} onClose={game.dismissResult} />}
       {!inScene && <Toasts alerts={alerts} onOpen={openAlert} onDismiss={dismiss} />}
       {openTale && <TaleModal tale={openTale} onClose={() => setTale(null)} />}
-      {!inScene && !game.report && !sheet && !openTale && (
+      {!inScene && !facing && !game.report && !sheet && !openTale && (
         <NewThing state={state} run={run} onSheet={setSheet} onGo={(w) => { if (w === 'calendar') return openNext(); setTab(w); setTimeout(() => document.querySelector('.side')?.scrollIntoView({ behavior: 'smooth' }), 50); }} />
       )}
       {game.report && <OfflineModal report={game.report} onClose={game.dismissReport} />}

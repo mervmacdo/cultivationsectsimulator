@@ -1,6 +1,6 @@
 // The whole game state is plain data, so it saves as JSON and replays from its seed.
 
-export type RealmId = 'qi' | 'foundation' | 'core';
+export type RealmId = 'qi' | 'foundation' | 'core' | 'nascent' | 'soul';
 export type Root = 'mortal' | 'common' | 'good' | 'heavenly';
 export type Trait = 'diligent' | 'lazy' | 'greedy' | 'brave' | 'timid' | 'loyal' | 'ambitious' | 'kind' | 'calm' | 'curious' | 'proud';
 export type Element = 'metal' | 'wood' | 'water' | 'fire' | 'earth' | 'lightning' | 'ice';
@@ -242,6 +242,8 @@ export interface CalendarEntry {
   closes: number;
   /** 0-2: how much the scouts have learned. */
   intel: number;
+  /** A beast tide's strength, once the scouts have counted it. */
+  force?: number;
   /** Realms: who the patriarch chose. They leave by themselves on the opening day, unless picked while it is
       already open (hold), when they wait for the button until the last day. */
   plan?: { ids: string[]; order: PartyOrder; hold?: boolean };
@@ -273,6 +275,9 @@ export interface TribulationLive {
   boost: number; // extra shield for the next strike only (stones poured into the array)
   block: number; // share of the next strike stopped (talismans, the patriarch)
   patriarchUsed: boolean;
+  /** Healing pills and talismans thrown in so far: only so many can reach them through the lightning. */
+  heals?: number;
+  tals?: number;
   last: { dmg: number; blocked: boolean } | null;
   done: 'ascended' | 'fallen' | 'died' | null;
 }
@@ -286,6 +291,8 @@ export interface Battle {
   kind: 'raid' | 'tide';
   /** The attacking sect, in a raid. */
   rival?: string;
+  /** Which assault of a war this is (1-3). */
+  war?: number;
   round: number;
   foes: number; // their strength left
   foesMax: number;
@@ -375,7 +382,85 @@ export interface Haul {
   fresh?: string[];
 }
 
+/** What the patriarch gives their days to. */
+export type Stance = 'govern' | 'lecture' | 'seclusion';
+export type DaoId = 'sword' | 'pill' | 'mountain' | 'heaven';
+export interface Patriarch {
+  realm: RealmId;
+  layer: number;
+  qi: number;
+  stance: Stance;
+  /** The Dao they lead the sect along, once chosen. */
+  dao: DaoId | null;
+  /** Days of wounds left: they can neither fight, teach nor sit in seclusion. */
+  hurt: number;
+  /** Coming out of seclusion, they are back among the living on this day. */
+  back?: number;
+  /** Next day stones may be refined into qi. */
+  refineAfter?: number;
+  /** Their own tribulation, while it is being fought. */
+  trib?: TribulationLive & { elder?: string };
+}
+
+/** A headstone on the Ancestral Hill. */
+export interface Grave {
+  id: string;
+  day: number;
+  how: string;
+  /** The sect that killed them, if one did. */
+  killer?: string;
+  /** Who they were, as they were at the end. */
+  d: Disciple;
+  deeds: string[];
+  heir?: boolean;
+  rite?: 'grand' | 'quiet' | 'vow';
+}
+/** A failure the sect will not forget, cut into the stele on the hill. */
+export interface Scar {
+  id: string;
+  day: number;
+  icon: string;
+  title: string;
+  text: string;
+  /** What the patriarch made of it. */
+  lesson?: 'walls' | 'drill' | 'insight';
+}
+/** Something that stops the clock until the patriarch has faced it. */
+export type Reckoning = { kind: 'death'; ids: string[]; day: number } | { kind: 'scar'; id: string; day: number };
+
+export interface War {
+  rival: string;
+  since: number;
+  /** Day of the next assault. */
+  next: number;
+  /** Assaults fought, won and lost. */
+  fought: number;
+  won: number;
+  lost: number;
+  /** Their army, counted when war was declared. */
+  army: number;
+  /** A greater power stands behind them. */
+  backed: boolean;
+  /** Assault before which their camp has already been raided. */
+  raided?: number;
+}
+
 export interface GameState {
+  patriarch: Patriarch;
+  graves?: Grave[];
+  scars?: Scar[];
+  reckonings?: Reckoning[];
+  war?: War;
+  /** No new war before this day. */
+  warAfter?: number;
+  /** Raiders leave the sect alone until this day. */
+  raidAfter?: number;
+  /** Day incense was last burned on the hill. */
+  incense?: number;
+  /** Times the bandits were bought off: each makes the next band bigger. */
+  banditsPaid?: number;
+  /** Money owed to the Jade Lake lenders: this much each month. */
+  loan?: { months: number; amount: number };
   version: number;
   day: number;
   rng: number;

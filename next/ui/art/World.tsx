@@ -5,8 +5,9 @@ import type { BuildingId, Disciple, GameState } from '../../sim';
 import { BLADE, WOODEN } from './weapon';
 import { robeColor } from './robe';
 import { Grounds } from './Grounds';
+import { AncestralHill, HILL, Omens, PatriarchInSect } from './Patriarch';
 import { Hall, Prop, Wing } from './sprites';
-import { BUILDINGS, canBuild, SECRET_REALMS, SECT_RANKS, TALENTS, stonesValue } from '../../sim';
+import { BUILDINGS, canBuild, SECRET_REALMS, SECT_RANKS, TALENTS, realmIndex, stonesValue } from '../../sim';
 
 export const T = 16;
 export const W = 64;
@@ -182,8 +183,8 @@ function Figure({ x, d, pose, fight, showFx, day, selected, facing, heir }: Plac
       {(heir || d.hallElder) && <text y="-19" textAnchor="middle" fontSize="9">{heir ? '👑' : d.hallElder === 'hall' ? '🏯' : '🏛️'}</text>}
       {selected && <circle r="15" fill="none" stroke="#b23a2e" strokeWidth="2" strokeDasharray="4 3" className="spin selRing" />}
       {d.postDay !== undefined && day - d.postDay <= 1 && <circle r="12" fill="none" stroke="#3f7d6e" strokeWidth="2.5" className="orderPing" />}
-      {d.realm !== 'qi' && <circle r={d.realm === 'core' ? 15 : 13} fill={glow} opacity="0.28" className="aura" />}
-      {d.realm === 'core' && <circle r="17" fill="none" stroke={glow} strokeWidth="1.2" strokeDasharray="2 3" className="spin" />}
+      {d.realm !== 'qi' && <circle r={realmIndex(d.realm) >= 2 ? 15 : 13} fill={glow} opacity="0.28" className="aura" />}
+      {realmIndex(d.realm) >= 2 && <circle r="17" fill="none" stroke={glow} strokeWidth="1.2" strokeDasharray="2 3" className="spin" />}
       {pose === 'sit' && <circle r="13" fill="none" stroke={glow} strokeWidth="2" className="qiRing" />}
       <g transform={`scale(${facing} 1)`}><g className="body">
         {pose === 'lie' ? (
@@ -239,9 +240,9 @@ function Figure({ x, d, pose, fight, showFx, day, selected, facing, heir }: Plac
   );
 }
 
-const REALM_GLOW: Record<Disciple['realm'], string> = { qi: '#9fe3cf', foundation: '#f5c842', core: '#ff9f2e' };
-const REALM_BADGE: Record<Disciple['realm'], string> = { qi: '#e6f2ec', foundation: '#f6dc85', core: '#f7a94b' };
-const REALM_SHORT: Record<Disciple['realm'], string> = { qi: 'Qi', foundation: 'Fdn', core: 'Core' };
+const REALM_GLOW: Record<Disciple['realm'], string> = { qi: '#9fe3cf', foundation: '#f5c842', core: '#ff9f2e', nascent: '#ff6a55', soul: '#5fe0cc' };
+const REALM_BADGE: Record<Disciple['realm'], string> = { qi: '#e6f2ec', foundation: '#f6dc85', core: '#f7a94b', nascent: '#f29a8c', soul: '#9fe9dc' };
+const REALM_SHORT: Record<Disciple['realm'], string> = { qi: 'Qi', foundation: 'Fdn', core: 'Core', nascent: 'Nasc', soul: 'Soul' };
 /** Robe colour shows cultivation realm. */
 
 /** The weapon they really carry, slung over the shoulder and coloured by its make. */
@@ -300,7 +301,7 @@ function Prosperity({ s, L }: { s: GameState; L: Layout }) {
   const renownTier = [50, 150, 300, 600, 1000, 2000].filter((n) => s.renown >= n).length;
   const wealth = stonesValue(s);
   const chests = [100, 500, 1500, 4000, 10000].filter((n) => wealth >= n).length;
-  const top = s.disciples.some((d) => d.realm === 'core') ? 'core' : s.disciples.some((d) => d.realm === 'foundation') ? 'foundation' : 'qi';
+  const top = s.disciples.some((d) => realmIndex(d.realm) >= 2) ? 'core' : s.disciples.some((d) => d.realm === 'foundation') ? 'foundation' : 'qi';
   const pathTop = P.hall.y + P.hall.h + 1;
   const pathLen = L.gate.y - pathTop - 1.5;
   const cx = (P.hall.x + P.hall.w / 2) * T;
@@ -368,7 +369,7 @@ function RankBanners({ s, gx, gy }: { s: GameState; gx: number; gy: number }) {
   );
 }
 
-export function WorldView({ state, progress, selected, onSelect, onBuild }: { state: GameState; progress: number; selected: string | null; onSelect: (id: string | null) => void; onBuild: (b: BuildingId) => void }) {
+export function WorldView({ state, progress, selected, onSelect, onBuild, onPatriarch, onGraves }: { state: GameState; progress: number; selected: string | null; onSelect: (id: string | null) => void; onBuild: (b: BuildingId) => void; onPatriarch: () => void; onGraves: () => void }) {
   const L = layout(state);
   const P = L.plots;
   const b = state.buildings;
@@ -429,9 +430,11 @@ export function WorldView({ state, progress, selected, onSelect, onBuild }: { st
         const x = (h % W), y = ((h >>> 8) % H);
         const inC = x > L.c.x - 2 && x < L.c.x + L.c.w + 2 && y < L.c.y + L.c.h + 2;
         const inW = x > L.woods.x - 2 && y < L.woods.y + L.woods.h + 2;
-        if (inC || inW || y > H - 4 || y < 3 || Math.abs(x - L.gate.x) < 3) return null;
+        const inH = x > HILL.x - 1 && y > HILL.y - 1 && y < HILL.y + HILL.h + 2;
+        if (inC || inW || inH || y > H - 4 || y < 3 || Math.abs(x - L.gate.x) < 3) return null;
         return <Prop key={i} kind={(['pine', 'pine', 'bamboo', 'maple', 'blossom'] as const)[h % 5]} x={x} y={y} w={2.4 + (h % 4) * 0.25} flip={h % 2 === 1} />;
       })}
+      <AncestralHill state={state} onOpen={onGraves} />
       {/* Roads */}
       <path d={`M${L.gate.x * T} ${L.gate.y * T} V${(H - 3) * T} H${W * T}`} stroke="#a8936a" strokeWidth={T * 1.9} fill="none" strokeLinejoin="round" />
       <path d={`M${L.gate.x * T} ${L.gate.y * T} V${(H - 3) * T} H${W * T}`} stroke="#d6c59a" strokeWidth={T * 1.5} fill="none" strokeLinejoin="round" />
@@ -564,6 +567,8 @@ export function WorldView({ state, progress, selected, onSelect, onBuild }: { st
           <Figure {...pl} x={pl.p} day={state.day} selected={selected === pl.d.id} heir={state.heir === pl.d.id} />
         </g>
       ))}
+      <PatriarchInSect state={state} x={P.hall.x - 0.4} y={P.hall.y + P.hall.h + 0.4} onOpen={onPatriarch} />
+      <Omens state={state} gate={L.gate} hall={{ x: L.mid, y: P.hall.y + P.hall.h - 1 }} />
       <rect y={-SKY * T} width={W * T} height={(H + SKY) * T} fill={tint.color} opacity={tint.opacity} pointerEvents="none" style={{ transition: 'opacity 1.2s, fill 1.2s' }} />
       <text x={T} y={(H - 0.6) * T} className="lbl">{night ? '🌙 Night: everyone cultivates' : f < 0.25 ? '🌅 Morning' : f < 0.75 ? '☀️ Day: disciples at their posts' : '🌇 Evening'}</text>
     </svg>

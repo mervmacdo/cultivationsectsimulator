@@ -110,6 +110,7 @@ export function newGame(seed = Date.now() >>> 0): GameState {
     log: [],
     sectRank: 0,
     begun: true,
+    patriarch: { realm: 'qi', layer: 7, qi: 0, stance: 'govern', dao: null, hurt: 0 },
   };
   // A balanced start: a gardener, a hunter, an alchemist and one free to train, so every start has a party
   // worth sending and something for each to do. Who they are is still up to fate.

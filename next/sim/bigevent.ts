@@ -2,11 +2,11 @@
 // what every preparation is worth. The odds here are worked out from the same rules that decide the
 // event, on the sect as it will be on the day, so a button's "48% → 63%" is what it really does.
 import { BATTLE, DRILL, EXPLORE_SITES, ITEMS, OUTCOMES, PARTY_ORDERS, SECRET_REALMS, TOURNAMENT_FORCE, TOURNAMENT_PRIZES } from './data';
-import { buildCost, buildDays, defence, isAvailable, partyPower, power, qiFor, dailyQi, allyHelp, recoveryDays, healRate } from './rules';
+import { buildCost, buildDays, homeDefence, isAvailable, partyPower, power, qiFor, dailyQi, recoveryDays, healRate } from './rules';
 import { chosenFor, isPromised, realmBar, realmTaken } from './realms';
 import { canBuild } from './ranks';
 import { stonesValue } from './stones';
-import { tideStrength } from './world';
+import { comingAttacks, type Attack } from './war';
 import type { ActionResult } from './actions';
 import { build, callToWalls, canUse, drillParty, fetchFromMarket, giveItem, givePill, planRealm } from './actions';
 import type { CalendarEntry, Disciple, Element, GameState, PartyOrder } from './types';
@@ -23,18 +23,23 @@ export interface BigEvent {
   entry?: CalendarEntry;
   /** Attacks: their strength, if anyone has counted it. */
   force?: number;
+  /** Attacks: the message that offers another way out, if there is one. */
+  eventId?: string;
   max: number;
   element?: Element;
 }
 
+const ATTACK: Record<Attack['kind'], { icon: string; text: string }> = {
+  tide: { icon: '👹', text: 'A horde of demon beasts comes down on the sect.' },
+  bandits: { icon: '🗡️', text: 'They want your stores, and they have counted your swords.' },
+  raid: { icon: '🗡️', text: 'Disciples of a hostile sect are on the road to your gate.' },
+  war: { icon: '⚔️', text: 'The war goes to whoever wins two assaults. Under World you can strike their camp by night, or buy peace.' },
+};
+
 /** Every attack anyone has seen coming, soonest first. */
-function attacks(s: GameState): BigEvent[] {
-  const out: BigEvent[] = [];
-  for (const c of s.calendar) {
-    if (c.kind === 'tide' && s.day >= c.announce) out.push({ key: c.id, kind: 'attack', icon: '👹', label: 'Demon beast tide', text: 'A horde of demon beasts comes down on the sect.', opens: c.opens, closes: c.opens, force: tideStrength(s, c.opens), max: 0 });
-  }
-  return out;
-}
+const attacks = (s: GameState): BigEvent[] => comingAttacks(s).filter((a) => s.day >= a.announce).map((a) => ({
+  key: a.id, kind: 'attack', ...ATTACK[a.kind], label: a.title, opens: a.opens, closes: a.opens, force: a.force, max: 0, eventId: a.eventId,
+}));
 
 /** Big events the sect knows about, soonest first. A realm nobody has entered stays until it seals. */
 export function bigEvents(s: GameState): BigEvent[] {
@@ -198,7 +203,7 @@ export function partyFor(s: GameState, e: BigEvent): Disciple[] {
 export function eventOdds(s: GameState, e: BigEvent): Odds {
   const t = sectIn(s, daysTo(s, e));
   if (e.kind === 'attack') {
-    const line = defence(t) - t.rivals.reduce((n, r) => n + allyHelp(r), 0);
+    const line = homeDefence(t);
     const force = e.force ?? 0;
     const best = Math.max(0, ...t.disciples.filter(isAvailable).map((d) => power(t, d)));
     const win = force ? battleOdds(line, force, best) : 0;

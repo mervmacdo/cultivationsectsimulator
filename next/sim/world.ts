@@ -3,19 +3,21 @@
 import { apprenticePair, bondsMonth, farewell, remember } from './memory';
 import { callDays } from './calls';
 import {
-  ALLOTMENT, ALLIANCE, ANNOUNCE_DAYS, RAID_GRACE, AUCTION_EVERY, BANKRUPT_AFTER, DILEMMA_CHANCE, GRUDGE, COVET, DISASTER_CHANCE, RUIN_AFTER, TIDE, UPKEEP, AUCTION_FIRST, AUCTION_POOL, BUILDINGS, DAYS_PER_MONTH, DAYS_PER_YEAR, HOSTILE, ITEMS,
+  BANDITS, PATRIARCH, RIVALRY, TIDE_DRAWN, ALLOTMENT, ALLIANCE, ANNOUNCE_DAYS, RAID_GRACE, AUCTION_EVERY, BANKRUPT_AFTER, DILEMMA_CHANCE, GRUDGE, COVET, DISASTER_CHANCE, RUIN_AFTER, TIDE, UPKEEP, AUCTION_FIRST, AUCTION_POOL, BUILDINGS, DAYS_PER_MONTH, DAYS_PER_YEAR, HOSTILE, ITEMS,
   JOB_TEMPLATES, JOBS_ON_BOARD, MARKET_POOL, MARKET_SIZE, RAID_CHANCE, SECRET_REALMS, RIFT_FIRST, RIFT_GAP, riftId, STIPEND_EXPECTED, TOURNAMENT_DAY, TOURNAMENT_FORCE,
   TOURNAMENT_PRIZES, REALM_WAIT_DAYS } from './data';
 import { pushEvent } from './events';
 import { chance, pick, rand, randInt } from './rng';
 import { isPromised, realmTaken } from './realms';
-import { defence, isAvailable, onPost, partyPower, power, rankOf } from './rules';
+import { defence, homeDefence, isAvailable, onPost, patriarchReady, partyPower, power, rankOf } from './rules';
 import { autoBattle, startBattle } from './battle';
 import { fallSect } from './fall';
 import { sig } from './persona';
+import { scar } from './graves';
 import { gain, pay } from './stones';
 import { addItem, log, makeDisciple, newId, pushNews, ruinBuilding } from './state';
-import { bigEvents, tourneyTeam } from './bigevent';
+import { tourneyTeam } from './bigevent';
+import { comingAttacks } from './war';
 import { openHaul, strengthNow } from './haul';
 import type { CalendarEntry, GameState } from './types';
 
@@ -50,14 +52,22 @@ export function worldDay(s: GameState, offline: boolean, live = false): void {
   scheduleCalendar(s);
   runCalendar(s, offline, live);
 
+  const band = BANDITS.raids.find((b) => b[0] - BANDITS.warn === s.day);
+  if (band && !offline && s.day > (s.truceUntil ?? 0) && (s.sectRank ?? 0) < 3) {
+    const force = Math.round(Math.max(band[2], homeDefence(s) * band[1]) * (1 + BANDITS.paid * (s.banditsPaid ?? 0)));
+    pushEvent(s, { kind: 'bandits', ref: String(force) }, offline, BANDITS.warn);
+    log(s, `Black Wind bandits are seen below the mountain, about ${force} strong. ${BANDITS.warn} days until they reach the gate.`, 'bad');
+  }
+
   // Rivals grow; relations drift back to each sect's nature.
   for (const r of s.rivals) r.strength += r.growth;
   // Raids, with warning.
-  if (s.day > RAID_GRACE && s.day > (s.truceUntil ?? 0) && !s.events.some((e) => e.kind === 'raid')) {
+  if (s.day > RAID_GRACE && !s.war && s.day > Math.max(s.truceUntil ?? 0, s.raidAfter ?? 0) && !s.events.some((e) => e.kind === 'raid')) {
     for (const r of s.rivals) {
-      if (r.relation > HOSTILE || !chance(s, RAID_CHANCE * (1 + (r.grudge ?? 0) / 50) * (r.temper === 'ruthless' ? 1.3 : 1))) continue;
+      if (r.relation > HOSTILE || !chance(s, RAID_CHANCE * (patriarchReady(s) ? 1 : PATRIARCH.bold) * (1 + (r.grudge ?? 0) / 50) * (r.temper === 'ruthless' ? 1.3 : 1))) continue;
       const warned = onPost(s, 'scout').length || onPost(s, 'gate').length ? 4 : 1;
       pushEvent(s, { kind: 'raid', ref: r.id }, offline, warned);
+      s.raidAfter = s.day + RIVALRY.raidRest;
       if (!offline) log(s, `${r.name} disciples are seen on the road. ${warned} day${warned > 1 ? 's' : ''} until they arrive.`, 'bad');
       break;
     }
@@ -103,6 +113,7 @@ export function worldDay(s: GameState, offline: boolean, live = false): void {
 
 /** Monthly running costs. Unpaid months pile up: mood and loyalty fall, then buildings fall into ruin. */
 function payUpkeep(s: GameState, offline: boolean): void {
+  payLoan(s, offline);
   const cost = upkeep(s);
   if (pay(s, cost)) {
     if (s.debt) log(s, `The treasury pays the sect's upkeep (${cost}) again.`, 'good');
@@ -111,6 +122,7 @@ function payUpkeep(s: GameState, offline: boolean): void {
   }
   // While you are away the sect scrapes by: no debt piles up, but hunger still hurts.
   if (!offline) s.debt = (s.debt ?? 0) + 1;
+  if (!offline && !s.loan && !s.events.some((e) => e.kind === 'creditors')) pushEvent(s, { kind: 'creditors' }, offline, 10);
   for (const d of s.disciples) {
     d.mood = Math.max(0, d.mood - 10);
     d.loyalty = Math.max(0, d.loyalty - 8);
@@ -121,13 +133,38 @@ function payUpkeep(s: GameState, offline: boolean): void {
   }
   if (!offline && (s.debt ?? 0) >= RUIN_AFTER) {
     const b = ruinBuilding(s);
+    scar(s, '💸', 'The treasury ran dry', `${s.debt} months unpaid. ${b ? `The ${b} fell into ruin because nobody could be paid to hold it up.` : 'Disciples went hungry.'}`);
     log(s, `The sect cannot pay its upkeep for the ${s.debt}${s.debt === 2 ? 'nd' : s.debt === 3 ? 'rd' : 'th'} month running. ${b ? `The ${b} falls into ruin.` : ''} Disciples whisper about leaving.`, 'bad');
   } else log(s, `The treasury cannot pay this month's upkeep of ${cost} stones. Disciples go hungry; another month like this and buildings will fall into ruin.`, 'bad');
 }
 
 export function upkeep(s: GameState): number {
-  const levels = Object.values(s.buildings).reduce((a, b) => a + b, 0);
-  return s.disciples.length * UPKEEP.perDisciple + levels * UPKEEP.perBuildingLevel;
+  const halls = Object.values(s.buildings).reduce((a, b) => a + b * b, 0);
+  return s.disciples.reduce((n, d) => n + UPKEEP.perRealm[d.realm], 0) + halls * UPKEEP.perBuildingLevel;
+}
+
+/** Everything the treasury owes in a month: upkeep, stipends, tribute, loans, and stones burned in seclusion. */
+export function monthlyCosts(s: GameState): number {
+  const stipends = s.disciples.reduce((t, d) => t + s.policies.stipend[rankOf(d)], 0);
+  return upkeep(s) + stipends + (s.tribute?.amount ?? 0) + (s.loan?.amount ?? 0) + (s.patriarch.stance === 'seclusion' ? PATRIARCH.burn[s.patriarch.realm] * DAYS_PER_MONTH : 0);
+}
+
+/** The lenders come first. If they are not paid they take a building's worth of beams and tiles. */
+function payLoan(s: GameState, offline: boolean): void {
+  if (!s.loan) return;
+  if (pay(s, s.loan.amount)) {
+    if (--s.loan.months <= 0) {
+      s.loan = undefined;
+      log(s, 'The last of the Jade Lake loan is paid. The sect owes nobody.', 'good');
+    }
+    return;
+  }
+  if (offline) return;
+  const b = ruinBuilding(s);
+  const text = `The Jade Lake lenders were not paid. ${b ? `Their men carry off the ${b}, beam by beam.` : 'Their men find nothing worth taking.'}`;
+  log(s, text, 'bad');
+  s.loan = undefined; // they take the building in place of the rest
+  if (b) scar(s, '💸', 'The lenders took their due', text);
 }
 
 /** Each month relations drift back toward each sect's nature, but strong sects covet weak neighbours. */
@@ -135,6 +172,9 @@ function driftRelations(s: GameState, offline: boolean): void {
   const def = Math.max(1, defence(s));
   for (const r of s.rivals) {
     r.grudge = Math.max(0, (r.grudge ?? 0) - GRUDGE.fade);
+    // A rising power makes its enemies arm.
+    const aim = homeDefence(s) * RIVALRY.share;
+    if (!r.ally && r.relation <= HOSTILE && r.strength < aim) r.strength += (aim - r.strength) * RIVALRY.close;
     if (r.ally && r.relation < 20) {
       r.ally = false;
       log(s, `The alliance with ${r.name} breaks.`, 'bad');
@@ -226,7 +266,7 @@ function scheduleRift(s: GameState): void {
   let opens = RIFT_FIRST;
   if (s.day >= RIFT_FIRST - 1) {
     const soon = (day: number) => day >= s.day && day <= s.day + RIFT_GAP.quiet;
-    if (s.calendar.some((c) => c.kind !== 'auction' && soon(c.opens) && !(c.kind === 'realm' && realmTaken(s, c))) || bigEvents(s).some((e) => e.kind === 'attack' && soon(e.opens))) return;
+    if (s.calendar.some((c) => c.kind !== 'auction' && soon(c.opens) && !(c.kind === 'realm' && realmTaken(s, c))) || comingAttacks(s).some((a) => soon(a.opens))) return;
     opens = s.day + RIFT_GAP.notice;
   }
   // A sect from before the rift starts at the deepest layer it could manage today.
@@ -242,7 +282,7 @@ function scheduleRift(s: GameState): void {
 
 /** The attack is over: those called from their work go back to it. */
 function standDown(s: GameState): void {
-  if (!s.disciples.some((d) => d.wasPost) || s.battle || s.events.some((e) => e.kind === 'raid') || bigEvents(s).some((e) => e.kind === 'attack')) return;
+  if (!s.disciples.some((d) => d.wasPost) || s.battle || s.war || comingAttacks(s).some((a) => s.day >= a.announce)) return;
   for (const d of s.disciples) {
     if (!d.wasPost) continue;
     d.post = d.wasPost;
@@ -282,19 +322,20 @@ function scheduleCalendar(s: GameState): void {
 
 function runCalendar(s: GameState, offline: boolean, live: boolean): void {
   for (const c of [...s.calendar]) {
+    if (c.kind === 'tide' && c.force === undefined && s.day >= c.announce) c.force = Math.round(Math.max(tideStrength(s, c.opens), homeDefence(s) * (TIDE_DRAWN[0] + rand(s) * (TIDE_DRAWN[1] - TIDE_DRAWN[0]))));
     if (s.day === c.announce) {
       if (c.kind === 'realm') log(s, `Rumours spread: the ${SECRET_REALMS[c.ref].label} will open in ${c.opens - s.day} days. Choose who goes, and get them ready.`, 'big');
       if (c.kind === 'auction') {
         s.auction = pickLots(s);
         log(s, `The Jade Lake Auction House announces its sale in 30 days: ${s.auction.map((l) => ITEMS[l.item].label).join(', ')}.`, 'big');
       }
-      if (c.kind === 'tide') log(s, `Scouts report a demon beast tide gathering in the wilds: about ${Math.round(tideStrength(s, c.opens))} strong, arriving in ${c.opens - s.day} days. Your defence: ${Math.round(defence(s))}. Call disciples home and man the walls.`, 'big');
+      if (c.kind === 'tide') log(s, `Scouts report a demon beast tide gathering in the wilds: about ${Math.round(tideForce(s, c))} strong, arriving in ${c.opens - s.day} days. Your defence: ${Math.round(defence(s))}. Call disciples home and man the walls.`, 'big');
       if (c.kind === 'tournament') log(s, 'The Heavenly Sword Sect invites the valley to its tournament in 30 days. Choose the three who fight, or your strongest will.', 'big');
     }
     if (s.day === c.opens) {
       if (c.kind === 'auction') runAuction(s);
       if (c.kind === 'tournament') runTournament(s, c, live);
-      if (c.kind === 'tide') runTide(s, offline, live);
+      if (c.kind === 'tide') runTide(s, tideForce(s, c), offline, live);
     }
     // Nobody loses a realm to time away: with no party sent, it stays open until the player is back.
     if (offline && c.kind === 'realm' && s.day >= c.closes - REALM_WAIT_DAYS && s.day >= c.opens && !realmTaken(s, c)) c.closes = s.day + REALM_WAIT_DAYS;
@@ -309,9 +350,12 @@ export function tideStrength(_s: GameState, day: number): number {
   return TIDE.base + TIDE.perDay * day;
 }
 
+/** What the scouts counted, or the yearly guess before they have. */
+export const tideForce = (s: GameState, c: { opens: number; force?: number }): number => c.force ?? tideStrength(s, c.opens);
+
 /** The horde hits the sect. No tribute buys them off. */
-function runTide(s: GameState, offline: boolean, live: boolean): void {
-  const horde = tideStrength(s, s.day) * (0.8 + rand(s) * 0.4);
+function runTide(s: GameState, force: number, offline: boolean, live: boolean): void {
+  const horde = force * (0.9 + rand(s) * 0.2);
   if (live) startBattle(s, 'tide', horde);
   else autoBattle(s, 'tide', horde, undefined, offline);
 }

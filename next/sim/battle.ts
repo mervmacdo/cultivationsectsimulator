@@ -6,7 +6,10 @@ import { tryBreak } from './bottleneck';
 import { fallSect } from './fall';
 import { mourn, remember } from './memory';
 import { chance, pick, rand, randInt } from './rng';
-import { allyHelp, defence, isAvailable, power } from './rules';
+import { allyHelp, homeDefence, isAvailable, patriarchPower, patriarchReady, power } from './rules';
+import { insight } from './patriarch';
+import { scar } from './graves';
+import { warOutcome } from './war';
 import { addItem, injure, log, ruinBuilding, takeItem } from './state';
 import { pay, stonesValue } from './stones';
 import { readyFor } from './techniques';
@@ -17,21 +20,21 @@ const MOVES: BattleMove[] = ['rush', 'spread', 'champion'];
 const GUARDS = ['guardian', 'gate', 'formation'];
 const rivalOf = (s: GameState, b: Battle) => s.rivals.find((r) => r.id === b.rival);
 const home = (s: GameState) => s.disciples.filter(isAvailable);
-const foeName = (s: GameState, b: Battle) => (b.kind === 'tide' ? 'the beast tide' : `the ${rivalOf(s, b)?.name ?? 'raiders'}`);
+const foeName = (s: GameState, b: Battle) => (b.kind === 'tide' ? 'the beast tide' : `the ${rivalOf(s, b)?.name ?? 'Black Wind bandits'}`);
 const byPower = (s: GameState, list: Disciple[]) => [...list].sort((x, y) => power(s, y) - power(s, x));
 
 /** Mutates s. The enemy is at the gate; the clock stands still until the battle ends. */
-export function startBattle(s: GameState, kind: Battle['kind'], attack: number, rival?: string): void {
+export function startBattle(s: GameState, kind: Battle['kind'], attack: number, rival?: string, war?: number): void {
   for (const d of home(s)) readyFor(s, d, 'raid');
   // Allies are not on the walls until you call them.
-  const line = Math.max(1, defence(s) - s.rivals.reduce((n, r) => n + allyHelp(r), 0));
+  const line = Math.max(1, homeDefence(s));
   s.battle = {
     had: strengthNow(s),
-    kind, rival, round: 0, foes: attack, foesMax: attack, line, lineMax: line,
+    kind, rival, war, round: 0, foes: attack, foesMax: attack, line, lineMax: line,
     champion: attack * BATTLE.champion * (0.8 + rand(s) * 0.4),
     next: pick(s, MOVES), ward: 0, used: [], thunder: 0, heals: 0, allies: [], report: [], last: null, done: null,
   };
-  log(s, kind === 'tide' ? 'The demon beast tide reaches the walls!' : `The ${rivalOf(s, s.battle)?.name} attack the sect!`, 'big');
+  log(s, kind === 'tide' ? 'The demon beast tide reaches the walls!' : `The ${rivalOf(s, s.battle)?.name ?? 'Black Wind bandits'} attack the sect!`, 'big');
 }
 
 /** Chance that this disciple beats the enemy champion in single combat. */
@@ -44,6 +47,13 @@ export function duelOdds(s: GameState, d: Disciple): number {
 /** Strength of the disciples who are at home but not standing guard, if all of them take up arms. */
 export function allHandsPower(s: GameState): number {
   return home(s).filter((d) => !GUARDS.includes(d.post)).reduce((n, d) => n + power(s, d) * BATTLE.allHands, 0);
+}
+
+/** What the patriarch's own blow would take from them. */
+export function patriarchBlow(s: GameState): number {
+  const b = s.battle!;
+  const k = BATTLE.patriarch;
+  return b.foesMax * Math.min(k.max, k.base + (k.scale * patriarchPower(s)) / b.foesMax);
 }
 
 /** One round. Mutates s. Returns why it can't happen, or null. */
@@ -90,7 +100,7 @@ export function battleRound(s: GameState, tactic: BattleTactic, duelist?: string
   b.last = { tactic, move: b.next, hit: Math.round(hit), hurt: Math.round(hurt), duel, duelist: d?.id };
   lines.unshift(`Round ${b.round}: they lose ${Math.round(hit)}, you lose ${Math.round(hurt)}.`);
   b.report.push(...lines);
-  if (b.foes <= b.foesMax * BATTLE.breakAt) win(s, b);
+  if (b.foes <= b.foesMax * BATTLE.breakAt) win(s, b, offline);
   else if (b.line <= b.lineMax * BATTLE.breakAt) lose(s, b, offline);
   else b.next = pick(s, MOVES);
   return null;
@@ -152,16 +162,22 @@ export function battleAid(s: GameState, aid: BattleAid, ref?: string): string | 
     }
     case 'patriarch':
       if (once()) return once();
-      b.foes = Math.max(b.foesMax * BATTLE.breakAt * 0.5, b.foes - b.foesMax * BATTLE.patriarch);
-      s.renown = Math.max(0, s.renown - BATTLE.patriarchRenown);
+      if (!patriarchReady(s)) return 'You are wounded or in seclusion. The sect must hold without you.';
+      b.foes = Math.max(b.foesMax * BATTLE.breakAt * 0.5, b.foes - patriarchBlow(s));
+      insight(s, 'battle');
       b.report.push('You step out of the hall yourself. The mountain shakes.');
+      if (chance(s, BATTLE.patriarchHurt)) {
+        s.patriarch.hurt = randInt(s, BATTLE.patriarchHurtDays[0], BATTLE.patriarchHurtDays[1]);
+        b.report.push(`A blade finds you in the melee. You are wounded for ${s.patriarch.hurt} days, and everyone saw it.`);
+        log(s, `The patriarch is wounded in battle: ${s.patriarch.hurt} days before you can fight or teach.`, 'bad');
+      }
       break;
   }
   b.used.push(aid);
   return null;
 }
 
-function win(s: GameState, b: Battle): void {
+function win(s: GameState, b: Battle, offline: boolean): void {
   b.done = 'won';
   const how = b.kind === 'tide' ? 'in the fury of the battle against the beast tide' : 'in the heat of defending the sect';
   let text: string;
@@ -182,7 +198,7 @@ function win(s: GameState, b: Battle): void {
       r.strength *= 0.95;
       r.grudge = Math.min(100, (r.grudge ?? 0) + GRUDGE.raidRepelled);
     }
-    text = `${r?.name ?? 'The raiders'}'s raid breaks against your walls. +12 renown.`;
+    text = `The ${r?.name ?? 'Black Wind bandits'} break against your walls. +12 renown.`;
   }
   for (const id of b.allies) {
     const r = s.rivals.find((x) => x.id === id);
@@ -195,9 +211,19 @@ function win(s: GameState, b: Battle): void {
     injure(d, randInt(s, 4, 10));
     hurt.push(d.name);
   }
+  // A line that nearly broke did not hold for free.
+  const guards = home(s).filter((d) => GUARDS.includes(d.post));
+  const costly = !offline && b.line < b.lineMax * BATTLE.costly && guards.length > 0 && s.disciples.length > 3 && chance(s, BATTLE.costlyDeath);
+  const fallen = costly ? pick(s, guards) : null;
+  if (fallen) {
+    s.disciples = s.disciples.filter((x) => x !== fallen);
+    text += ` But ${fallen.name} did not live to see it: they held the gate alone until the line re-formed.`;
+  }
   if (hurt.length) text += ` Lightly wounded: ${hurt.join(', ')}.`;
   b.report.push(text);
   log(s, text, 'big');
+  if (fallen) mourn(s, fallen, `holding the gate against ${foeName(s, b)}`);
+  if (b.war) warOutcome(s, true);
 }
 
 function lose(s: GameState, b: Battle, offline: boolean): void {
@@ -238,10 +264,12 @@ function lose(s: GameState, b: Battle, offline: boolean): void {
     }
   }
   for (const o of s.disciples) o.mood = Math.max(0, o.mood - 8 - dead.length * 5);
-  const text = `${tide ? 'The demon beast tide overruns the sect!' : `The ${r?.name ?? 'raiders'} break in.`} ${stones} stones and ${tide ? 'most' : 'much'} of the herb stores are lost.${taken}${ruined.length ? ` Ruined: ${ruined.join(', ')}.` : ''}${hurt.length ? ` Wounded: ${hurt.join(', ')}.` : ''}${dead.length ? ` Killed: ${dead.map((d) => d.name).join(', ')}.` : ''}`;
+  const text = `${tide ? 'The demon beast tide overruns the sect!' : `The ${r?.name ?? 'Black Wind bandits'} break in.`} ${stones} stones and ${tide ? 'most' : 'much'} of the herb stores are lost.${taken}${ruined.length ? ` Ruined: ${ruined.join(', ')}.` : ''}${hurt.length ? ` Wounded: ${hurt.join(', ')}.` : ''}${dead.length ? ` Killed: ${dead.map((d) => d.name).join(', ')}.` : ''}`;
   b.report.push(text);
   log(s, text, 'bad');
   for (const d of dead) mourn(s, d, tide ? 'in the beast tide' : `defending the sect against ${foeName(s, b)}`);
+  scar(s, tide ? '🐺' : '⚔️', tide ? 'The beasts came over the wall' : `${r?.name ?? 'Black Wind bandits'} broke the gate`, text, !(b.war && s.war && s.war.lost >= 1)); // a war lost has its own stone
+  if (b.war) warOutcome(s, false);
 }
 
 /** Who could slip away through the back mountain, strongest first. Those out on the road are safe already. */
@@ -259,8 +287,10 @@ export function escapeWith(s: GameState, ids: string[]): string | null {
   if (!chosen.length && can.length) return 'Choose at least one to carry on the sect.';
   const lost = can.filter((d) => !chosen.includes(d));
   s.disciples = s.disciples.filter((d) => !lost.includes(d));
+  const held = s.reckonings ?? [];
   for (const d of lost) mourn(s, d, `holding the gate against ${foeName(s, b)}`);
   for (const d of chosen) if (lost.length) remember(s, d, '🔥', `${lost.length === 1 ? `${lost[0].name} held` : `${lost.length} of us held`} the gate so I could live.`, 10);
+  s.reckonings = held; // the fall itself is what stops the clock, with every name on it
   s.battle = undefined;
   fallSect(s, b.kind, b.rival, { escaped: chosen, lost });
   return null;
@@ -274,8 +304,8 @@ export function finishBattle(s: GameState, offline = false): void {
 }
 
 /** A battle nobody watches, from first blow to aftermath. Mutates s. */
-export function autoBattle(s: GameState, kind: Battle['kind'], attack: number, rival: string | undefined, offline: boolean): void {
-  startBattle(s, kind, attack, rival);
+export function autoBattle(s: GameState, kind: Battle['kind'], attack: number, rival: string | undefined, offline: boolean, war?: number): void {
+  startBattle(s, kind, attack, rival, war);
   finishBattle(s, offline);
   if (s.battle?.done === 'fallen') escapeWith(s, escapees(s).slice(0, ESCAPE_MAX).map((d) => d.id));
   s.battle = undefined;

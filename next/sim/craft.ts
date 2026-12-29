@@ -2,7 +2,7 @@
 // thing is not being made. The game and every screen that explains it use the same answers.
 import { CRAFT_TIER, FOUNDATION_BREW_GAP, ITEMS, POSTS, BUILDINGS } from './data';
 import { postSpeed } from './persona';
-import { elderBoost, isAvailable } from './rules';
+import { daoBonus, elderBoost, isAvailable } from './rules';
 import { addItem, takeItem } from './state';
 import type { BuildingId, Disciple, GameState, PostId } from './types';
 
@@ -35,7 +35,7 @@ function wanted(s: GameState, recipe: string): boolean {
 /** Days of craft one day of work is worth. */
 export function craftSpeed(s: GameState, d: Disciple, post: PostId): number {
   const hall = HALL[post];
-  const base = postSpeed({ ...d, post }) * (d.traits.includes('ambitious') ? 1.1 : 1) * (1 + (d.craftSkill ?? 0) / 100);
+  const base = postSpeed({ ...d, post }) * (d.traits.includes('ambitious') ? 1.1 : 1) * (1 + (d.craftSkill ?? 0) / 100) * (1 + daoBonus(s, 'pill'));
   return hall ? base * (1 + 0.25 * (s.buildings[hall] - 1)) * elderBoost(s, hall) : base;
 }
 

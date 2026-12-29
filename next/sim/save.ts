@@ -6,6 +6,7 @@ import { backfillPersona } from './persona';
 import { maxSpirit } from './techniques';
 import { seedBonds } from './memory';
 import { knowAll } from './newthings';
+import { patriarchFor } from './patriarch';
 import type { BuildingId, GameState, LogEntry } from './types';
 
 export type Speed = 0 | 1 | 2 | 5;
@@ -115,6 +116,12 @@ export const MIGRATIONS: Record<number, Migration> = {
     st.lost = (Object.keys(BUILDINGS) as BuildingId[]).filter((b) => st.buildings[b] < 1 && st.log.some((l) => l.text.includes(`${BUILDINGS[b].label} (now level 0)`)));
     return { ...save, version: 13 };
   },
+  // v14: the patriarch cultivates, a little ahead of the strongest disciple; graves, wars, and realms past Core.
+  13: (save) => {
+    const st = save.state;
+    st.patriarch = patriarchFor(st);
+    return { ...save, version: 14 };
+  },
 };
 
 export function serialize(state: GameState, speed: Speed): string {
@@ -162,7 +169,7 @@ export interface OfflineReport {
 
 export function applyOffline(state: GameState, ms: number): { state: GameState; report: OfflineReport | null } {
   const { days, capped } = offlineDays(ms);
-  if (days < 1 || state.tribulation?.live || state.battle) return { state, report: null };
+  if (days < 1 || state.tribulation?.live || state.patriarch.trib || state.battle || state.reckonings?.length) return { state, report: null };
   const next = advanceDays(state, days, { offline: true });
   return { state: next, report: { days, capped, entries: next.log.filter((e) => e.day > state.day) } };
 }

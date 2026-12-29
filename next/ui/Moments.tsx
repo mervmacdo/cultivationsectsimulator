@@ -9,14 +9,16 @@ import { type PanelProps } from './common';
 import { Portrait } from './art/Portrait';
 
 /** What can't wait comes first: people on the road, raids, the pill. */
-const FIRST = ['call', 'raid', 'theft', 'pillClaim'];
+const FIRST = ['war', 'call', 'bandits', 'raid', 'creditors', 'theft', 'pillClaim'];
 const urgency = (kind: string) => (FIRST.includes(kind) ? FIRST.indexOf(kind) : FIRST.length);
 
-export function Events({ state, run }: PanelProps) {
+/** `hide`: kinds already answered elsewhere on the screen (the Next event screen shows attacks itself). */
+export function Events({ state, run, hide = [] }: PanelProps & { hide?: string[] }) {
   const [idx, setIdx] = useState(0);
-  if (!state.events.length) return null;
-  const i = Math.min(idx, state.events.length - 1);
-  const e = [...state.events].sort((a, b) => urgency(a.kind) - urgency(b.kind))[i];
+  const events = state.events.filter((e) => !hide.includes(e.kind));
+  if (!events.length) return null;
+  const i = Math.min(idx, events.length - 1);
+  const e = [...events].sort((a, b) => urgency(a.kind) - urgency(b.kind))[i];
   const v = eventView(state, e);
   const left = e.expires - state.day;
   // Faces of those it is about, for the choices between people.
@@ -29,7 +31,7 @@ export function Events({ state, run }: PanelProps) {
         <h4>{v.title}</h4>
         <span className="muted small">
           {left} day{left === 1 ? '' : 's'} to decide
-          {state.events.length > 1 && <button className="link" onClick={() => setIdx((i + 1) % state.events.length)}> · {i + 1} of {state.events.length} ›</button>}
+          {events.length > 1 && <button className="link" onClick={() => setIdx((i + 1) % events.length)}> · {i + 1} of {events.length} ›</button>}
         </span>
       </div>
       {faces.length > 0 && (
@@ -60,7 +62,7 @@ export function TribulationCard({ state, run }: PanelProps) {
   const carries = !!d.bag?.includes(pill);
   const odds = survivalOdds(state, t);
   const shield = tribulationShield(state, t);
-  const missing = breakthroughNeeds(d).filter((n) => !n.done);
+  const missing = breakthroughNeeds(state, d).filter((n) => !n.done);
   return (
     <div className="event trib">
       <div className="eventHead">

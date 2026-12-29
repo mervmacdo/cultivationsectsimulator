@@ -6,7 +6,7 @@ import { allianceNeeds, giftWait } from './diplomacy';
 import { breakthroughNeeds, startTribulation, strike } from './tribulation';
 import { chooseEventIn } from './events';
 import { canBuild, canHunt, rankGoals, trialFor, trialOdds, TRIAL } from './ranks';
-import { mainHallSeats } from './rules';
+import { mainHallSeats, patriarchReady } from './rules';
 import { buildCost, buildDays, capacity, isAvailable, realmIndex } from './rules';
 import { gain, pay, stonesValue } from './stones';
 import { log, newId, note, takeItem } from './state';
@@ -22,7 +22,7 @@ import type { BattleAid, BattleTactic, BuildingId, Disciple, GameState, PartyOrd
 
 export type ActionResult = { ok: true; state: GameState } | { ok: false; error: string };
 
-function act(state: GameState, fn: (s: GameState) => string | void | null): ActionResult {
+export function act(state: GameState, fn: (s: GameState) => string | void | null): ActionResult {
   const s = structuredClone(state);
   const error = fn(s);
   return error ? { ok: false, error } : { ok: true, state: s };
@@ -454,7 +454,7 @@ export function beginBreakthrough(state: GameState): ActionResult {
 function notReady(s: GameState, id: string): string | null {
   const d = find(s, id);
   if (!d) return 'No such disciple.';
-  const needs = breakthroughNeeds(d);
+  const needs = breakthroughNeeds(s, d);
   if (!needs.length) return `${d.name} is already at the highest realm.`;
   const missing = needs.filter((n) => !n.done);
   return missing.length ? `${d.name} is not ready. Still needed: ${missing.map((n) => n.text.toLowerCase()).join(', ')}.` : null;
@@ -476,13 +476,17 @@ export function aidTribulation(state: GameState, aid: TribulationAid): ActionRes
     if (!d || !next) return 'No tribulation is under way.';
     switch (aid) {
       case 'heal':
+        if ((L.heals ?? 0) >= TRIBULATION.maxHeals) return `Their body can take no more than ${TRIBULATION.maxHeals} pills in one tribulation.`;
         if (!takeItem(s, 'healPill')) return 'No healing pills left.';
+        L.heals = (L.heals ?? 0) + 1;
         L.hp = Math.min(L.maxHp, L.hp + TRIBULATION.healPill);
         log(s, `A healing pill is thrown to ${d.name} between strikes.`, 'info');
         return;
       case 'talisman':
         if (L.block >= 0.8) return 'Talismans already cover the next strike.';
+        if ((L.tals ?? 0) >= TRIBULATION.maxTalismans) return `The storm burns every talisman after the first ${TRIBULATION.maxTalismans}.`;
         if (!takeItem(s, 'talismanCharge')) return 'No protective talismans left.';
+        L.tals = (L.tals ?? 0) + 1;
         L.block = Math.min(0.8, L.block + TRIBULATION.talismanBlock);
         return;
       case 'stones': {
@@ -493,6 +497,7 @@ export function aidTribulation(state: GameState, aid: TribulationAid): ActionRes
       }
       case 'patriarch':
         if (L.patriarchUsed) return 'You have already stepped in once.';
+        if (!patriarchReady(s)) return 'You are wounded or in seclusion and cannot step in.';
         L.patriarchUsed = true;
         L.block = 1;
         s.renown = Math.max(0, s.renown - TRIBULATION.patriarchRenown);
@@ -542,7 +547,7 @@ export function closeBattle(state: GameState): ActionResult {
     const home = s.disciples.filter((d) => !d.partyId);
     s.battle = undefined;
     if (b.had) openHaul(s, b.had, {
-      title: b.kind === 'tide' ? 'the beast tide' : 'the battle at the gate', outcome: b.done === 'won' ? 'The sect stands' : 'The walls were broken', good: b.done === 'won',
+      title: b.kind === 'tide' ? 'the beast tide' : b.war ? 'the assault' : b.rival ? 'the raid' : 'the bandit attack', outcome: b.done === 'won' ? 'The sect stands' : 'The walls were broken', good: b.done === 'won',
       memberIds: home.map((d) => d.id), names: home.map((d) => d.name), lines: b.report.slice(-1),
     });
   });

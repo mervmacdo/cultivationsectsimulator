@@ -2,7 +2,7 @@
 // every way left to improve it, with what each is worth. Then one button to let the days run.
 import { useMemo, useState } from 'react';
 import {
-  ITEMS, SECRET_REALMS, SECT_RANKS, TOURNAMENT_PRIZES, bigEvents, callToWalls, chosenFor, dateLabel, daysTo, eventOdds, partiesOut, partyFor, partyPower, planRealm, power,
+  ITEMS, chooseEvent, eventView, SECRET_REALMS, SECT_RANKS, TOURNAMENT_PRIZES, bigEvents, callToWalls, chosenFor, dateLabel, daysTo, eventOdds, partiesOut, partyFor, partyPower, planRealm, power,
   preps, rankGoals, realmBar, realmDelay, sendToRealm, stonesValue, tourneyTeam, type BigEvent, type Disciple, type GameState, type Odds, type PartyOrder,
 } from '../../sim';
 import type { PanelProps } from '../common';
@@ -86,6 +86,8 @@ function Event({ state, run, e, onRun }: PanelProps & { e: BigEvent; onRun: (day
   const plan = e.entry?.plan;
   const days = daysTo(state, e);
   const blind = e.kind === 'attack' && !e.force;
+  const asks = state.events.find((x) => x.id === e.eventId);
+  const way = asks && eventView(state, asks);
   const ready = party.filter((d) => !realmDelay(d));
   return (
     <div className="neCard neMain">
@@ -121,6 +123,10 @@ function Event({ state, run, e, onRun }: PanelProps & { e: BigEvent; onRun: (day
           </button>
         ))}
       </div>
+
+      {way && <><h3>Or settle it now</h3><div className="preps">{way.options.map((o, k) => (
+        <button key={o.label} className="prep" disabled={!!o.disabled} onClick={() => run((s) => chooseEvent(s, e.eventId!, k))}><span className="pText"><b>{o.label}</b><span className="small muted">{o.disabled ?? o.hint}</span></span></button>
+      ))}</div></>}
 
       {open ? (
         <button className="primary big" disabled={!ready.length} onClick={() => run((s) => sendToRealm(s, e.key, ready.map((d) => d.id), plan?.order ?? order))}>{e.icon} {ready.length ? `Send ${ready.length} in now` : 'Choose who goes first'}</button>
