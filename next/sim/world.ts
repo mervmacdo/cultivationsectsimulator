@@ -5,10 +5,10 @@ import { callDays } from './calls';
 import {
   ALLOTMENT, ALLIANCE, ANNOUNCE_DAYS, RAID_GRACE, AUCTION_EVERY, BANKRUPT_AFTER, DILEMMA_CHANCE, GRUDGE, COVET, DISASTER_CHANCE, RUIN_AFTER, TIDE, UPKEEP, AUCTION_FIRST, AUCTION_POOL, BUILDINGS, DAYS_PER_MONTH, DAYS_PER_YEAR, HOSTILE, ITEMS,
   JOB_TEMPLATES, JOBS_ON_BOARD, MARKET_POOL, MARKET_SIZE, RAID_CHANCE, SECRET_REALMS, STIPEND_EXPECTED, TOURNAMENT_DAY,
-  TOURNAMENT_PRIZES,
-} from './data';
+  TOURNAMENT_PRIZES, REALM_WAIT_DAYS } from './data';
 import { pushEvent } from './events';
 import { chance, pick, rand, randInt } from './rng';
+import { isPromised, realmTaken } from './realms';
 import { defence, isAvailable, onPost, partyPower, power, rankOf } from './rules';
 import { autoBattle, startBattle } from './battle';
 import { fallSect } from './fall';
@@ -261,6 +261,8 @@ function runCalendar(s: GameState, offline: boolean, live: boolean): void {
       if (c.kind === 'tournament') runTournament(s);
       if (c.kind === 'tide') runTide(s, offline, live);
     }
+    // Nobody loses a realm to time away: with no party sent, it stays open until the player is back.
+    if (offline && c.kind === 'realm' && s.day >= c.closes - REALM_WAIT_DAYS && s.day >= c.opens && !realmTaken(s, c)) c.closes = s.day + REALM_WAIT_DAYS;
     if (s.day >= c.closes) {
       s.calendar = s.calendar.filter((x) => x !== c);
       if (c.kind === 'realm' && SECRET_REALMS[c.ref].every === null) s.doneRealms.push(c.ref);
@@ -346,7 +348,7 @@ function runTournament(s: GameState): void {
 
 /** Disciples on the "Run missions" order take the best job they can handle, by themselves. */
 function autoMissions(s: GameState): void {
-  const crew = s.disciples.filter((d) => d.post === 'mission' && isAvailable(d)).slice(0, 4);
+  const crew = s.disciples.filter((d) => d.post === 'mission' && isAvailable(d) && !isPromised(s, d)).slice(0, 4);
   if (!crew.length) return;
   const strength = partyPower(s, crew);
   const job = s.jobs.filter((j) => j.danger * 1.1 <= strength).sort((a, b) => b.reward.low - a.reward.low)[0];

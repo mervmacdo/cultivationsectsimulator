@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
-  ITEMS, OUTCOMES, defence, tideStrength, POSTS, REALMS, SECRET_REALMS, dateLabel, isAvailable, partyPower, power, realmIndex, sendToJob,
-  sendToRealm, setBid, type Disciple, type GameState, type PartyOrder,
+  ITEMS, OUTCOMES, defence, tideStrength, POSTS, REALMS, SECRET_REALMS, dateLabel, isAvailable, partyPower, power, sendToJob,
+  chosenFor, planRealm, realmBar, realmDelay, sendToRealm, setBid, type CalendarEntry, type Disciple, type GameState, type PartyOrder,
 } from '../../sim';
 import { type PanelProps } from '../common';
 import { OnTheRoad, OrderPicker } from '../Tales';
@@ -11,36 +11,85 @@ function likely(ratio: number) {
   return OUTCOMES.find((o) => ratio >= o.min)!.label;
 }
 
-function PartyPicker({ state, max, allow, onSend, label }: {
-  state: GameState; max: number; allow: (d: Disciple) => string | null; onSend: (ids: string[], order: PartyOrder) => void; label: string;
+interface Pick { ids: string[]; order: PartyOrder }
+
+/** The list of disciples to tick. Whoever uses it keeps the choice. */
+function PartyPicker({ state, max, bar, pick, onChange }: {
+  state: GameState; max: number; bar: (d: Disciple) => string | null; pick: Pick; onChange: (p: Pick) => void;
 }) {
-  const [picked, setPicked] = useState<string[]>([]);
-  const [order, setOrder] = useState<PartyOrder>('together');
-  const pool = state.disciples.filter((d) => isAvailable(d) && !POSTS[d.post].staysHome);
-  const party = state.disciples.filter((d) => picked.includes(d.id));
+  const party = state.disciples.filter((d) => pick.ids.includes(d.id));
+  const pool = [...state.disciples].sort((a, b) => Number(!!bar(a)) - Number(!!bar(b)) || power(state, b) - power(state, a));
   return (
     <div className="picker">
       <div className="pickList">
         {pool.map((d) => {
-          const why = allow(d);
-          const on = picked.includes(d.id);
+          const why = bar(d);
+          const on = pick.ids.includes(d.id);
+          const note = why ?? realmDelay(d);
           return (
-            <label key={d.id} className={`pick ${on ? 'on' : ''} ${why ? 'off' : ''}`} title={why ?? ''}>
-              <input type="checkbox" checked={on} disabled={!!why || (!on && picked.length >= max)}
-                onChange={() => setPicked((p) => (on ? p.filter((x) => x !== d.id) : [...p, d.id]))} />
-              <span><strong>{d.name}</strong> <span className="muted small">{REALMS[d.realm].label} {d.layer}{d.traits.includes('brave') ? ' · brave' : ''}</span></span>
+            <label key={d.id} className={`pick ${on ? 'on' : ''} ${why ? 'off' : ''}`}>
+              <input type="checkbox" checked={on} disabled={!on && (!!why || party.length >= max)}
+                onChange={() => onChange({ ...pick, ids: on ? party.filter((x) => x !== d).map((x) => x.id) : [...party.map((x) => x.id), d.id] })} />
+              <span><strong>{d.name}</strong> <span className="muted small">{REALMS[d.realm].label} {d.layer}{d.traits.includes('brave') ? ' · brave' : ''}{note ? ` · ${note}` : ''}</span></span>
               <span className="muted small">⚔️ {Math.round(power(state, d))}</span>
             </label>
           );
         })}
-        {!pool.length && <p className="empty small">No one free. Guards, guardians and instructors stay home.</p>}
       </div>
       <BondNote members={party} />
-      <OrderPicker value={order} onChange={setOrder} />
-      <button className="primary" disabled={!party.length} onClick={() => { onSend(picked, order); setPicked([]); }}>
-        {label} {party.length ? `· power ${Math.round(partyPower(state, party))}` : ''}
-      </button>
+      <OrderPicker value={pick.order} onChange={(order) => onChange({ ...pick, order })} />
     </div>
+  );
+}
+
+/** Choosing who enters a realm. Every tick is kept at once, so leaving the screen loses nothing. */
+function RealmParty({ state, run, c }: { state: GameState; run: PanelProps['run']; c: CalendarEntry }) {
+  const [open, setOpen] = useState(false);
+  const [order, setOrder] = useState<PartyOrder>('together');
+  const r = SECRET_REALMS[c.ref];
+  const chosen = chosenFor(state, c);
+  const isOpen = state.day >= c.opens;
+  const pick: Pick = { ids: chosen.map((d) => d.id), order: c.plan?.order ?? order };
+  const names = chosen.map((d) => d.name).join(', ');
+  // Those who can't leave today stay behind; the rest can still be sent.
+  const ready = chosen.filter((d) => !realmBar(d, c.ref) && !realmDelay(d));
+  const late = chosen.filter((d) => !ready.includes(d));
+  return (
+    <div className="realmParty">
+      {chosen.length > 0 && (
+        <div className="saved small">
+          <b>✓ Party saved: {names}</b> · power {Math.round(partyPower(state, chosen, r.element))}
+          <div>{isOpen ? (c.plan?.hold ? 'Send them now. If you forget, they leave by themselves on the last day.' : 'They leave as soon as one of them is able.') : `They leave by themselves on ${dateLabel(c.opens)}, the day it opens. Nothing more to do.`}</div>
+          {late.length > 0 && <div className="bad">{late.map((d) => `${d.name}: ${realmBar(d, c.ref) ?? realmDelay(d)}`).join('. ')}. Anyone not able to leave {isOpen ? 'today' : 'that day'} stays behind.</div>}
+        </div>
+      )}
+      {open && (
+        <PartyPicker state={state} max={r.party} bar={(d) => realmBar(d, c.ref)} pick={pick}
+          onChange={(p) => { setOrder(p.order); run((s) => planRealm(s, c.id, p.ids, p.order), true); }} />
+      )}
+      <div className="row">
+        {isOpen && chosen.length > 0 && (
+          <button className="primary" disabled={!ready.length} onClick={() => run((s) => sendToRealm(s, c.id, ready.map((d) => d.id), pick.order))}>
+            🌀 Send {ready.length || 'them'} in now
+          </button>
+        )}
+        <button className={chosen.length || open ? '' : 'primary'} onClick={() => setOpen(!open)}>{open ? 'Done' : chosen.length ? 'Change party' : 'Choose a party'}</button>
+      </div>
+    </div>
+  );
+}
+
+function JobParty({ state, run, id, onSent }: { state: GameState; run: PanelProps['run']; id: string; onSent: () => void }) {
+  const [pick, setPick] = useState<Pick>({ ids: [], order: 'together' });
+  const party = state.disciples.filter((d) => pick.ids.includes(d.id));
+  const bar = (d: Disciple) => realmDelay(d) ?? (POSTS[d.post].staysHome ? `stays home as ${POSTS[d.post].label.toLowerCase()}` : d.hallElder ? 'stays home as an elder' : null);
+  return (
+    <>
+      <PartyPicker state={state} max={4} bar={bar} pick={pick} onChange={setPick} />
+      <button className="primary" disabled={!party.length} onClick={() => run((s) => sendToJob(s, id, pick.ids, pick.order)) && onSent()}>
+        Take the job {party.length ? `· power ${Math.round(partyPower(state, party))}` : ''}
+      </button>
+    </>
   );
 }
 
@@ -59,7 +108,7 @@ export function CalendarPanel({ state, run }: PanelProps) {
         {realms.map((c) => {
           const r = SECRET_REALMS[c.ref];
           const known = state.day >= c.announce;
-          const going = state.parties.find((p) => p.target === c.ref);
+          const going = state.parties.find((p) => p.kind === 'realm' && p.target === c.ref);
           const days = c.opens - state.day;
           return (
             <div key={c.id} className={`card realm ${known ? 'known' : ''}`}>
@@ -78,20 +127,12 @@ export function CalendarPanel({ state, run }: PanelProps) {
                     <li>Rumoured treasure: {c.intel >= 2 ? r.loot.items.map((i) => ITEMS[i].label).join(', ') : c.intel >= 1 ? `${r.loot.grade}-grade spirit stones and more` : 'unknown'}</li>
                   </ul>
                   {going ? (
-                    <div className="small good">Party on its way: {going.memberIds.map((id) => state.disciples.find((d) => d.id === id)?.name).join(', ')}</div>
-                  ) : days > 0 ? (
-                    open === c.id ? (
-                      <PartyPicker
-                        state={state}
-                        max={r.party}
-                        label="Send party"
-                        allow={(d) => (realmIndex(d.realm) > realmIndex(r.maxRealm) ? 'Too strong for the barrier' : null)}
-                        onSend={(ids, order) => run((s) => sendToRealm(s, c.id, ids, order)) && setOpen(null)}
-                      />
-                    ) : (
-                      <button className="primary" onClick={() => setOpen(c.id)}>Choose a party</button>
-                    )
-                  ) : null}
+                    <div className="small good">Your party is inside, back in {going.daysLeft} days: {going.memberIds.map((id) => state.disciples.find((d) => d.id === id)?.name).join(', ')}</div>
+                  ) : c.went ? (
+                    <div className="small muted">Your party has already been inside this time.</div>
+                  ) : (
+                    <RealmParty state={state} run={run} c={c} />
+                  )}
                 </>
               )}
             </div>
@@ -107,7 +148,7 @@ export function CalendarPanel({ state, run }: PanelProps) {
             <h4>{j.title}</h4>
             <div className="small">Danger {j.danger} · {j.days} days · reward {j.reward.low} 💠{j.extra ? ` + ${j.extra.qty} ${ITEMS[j.extra.item].label}` : ''}</div>
             {open === j.id ? (
-              <PartyPicker state={state} max={4} label="Take the job" allow={() => null} onSend={(ids, order) => run((s) => sendToJob(s, j.id, ids, order)) && setOpen(null)} />
+              <JobParty state={state} run={run} id={j.id} onSent={() => setOpen(null)} />
             ) : (
               <button onClick={() => setOpen(j.id)}>Choose a party</button>
             )}

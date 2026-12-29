@@ -1,7 +1,7 @@
 // Pop-up alerts in the top-right corner, visible whatever panel is open. They fire once per thing:
 // a new event to decide, a disciple ready to break through, a realm/auction/tournament announced or about to open.
 import { useEffect, useRef, useState } from 'react';
-import { BUILDINGS, buildCost, canBuild, recoveryDays, ITEMS, NEXT_REALM, POSTS, REALMS, SECRET_REALMS, atPeak, breakthroughReady, allianceNeeds, SECT_RANKS, eventView, idleWorkshops, rankGoals, rankOf, stonesValue, upkeep, type GameState } from '../sim';
+import { chosenFor, realmDelay, realmTaken, BUILDINGS, buildCost, canBuild, recoveryDays, ITEMS, NEXT_REALM, POSTS, REALMS, SECRET_REALMS, atPeak, breakthroughReady, allianceNeeds, SECT_RANKS, eventView, idleWorkshops, rankGoals, rankOf, stonesValue, upkeep, type GameState } from '../sim';
 
 import { bestFor } from './panels/Explore';
 
@@ -41,13 +41,20 @@ function candidates(s: GameState): Omit<Alert, 'at'>[] {
     out.push({ key: `ev-${e.id}`, icon: e.kind === 'raid' ? '⚔️' : e.kind === 'fallen' ? '🔥' : e.kind === 'call' ? '📨' : e.kind === 'pillClaim' ? '🌕' : '❗', text: eventView(s, e).title.replace(/^(📨|🌕) /, ''), target: 'event', urgent });
   }
   for (const c of s.calendar) {
-    if (s.day < c.announce || s.day >= c.opens) continue;
+    if (s.day < c.announce) continue;
     const name = calLabel(c.ref, c.kind);
-    const sent = s.parties.some((p) => p.kind === 'realm' && p.target === c.ref);
+    const sent = c.kind === 'realm' && realmTaken(s, c);
+    const chosen = chosenFor(s, c);
+    if (c.kind === 'realm' && s.day >= c.opens && s.day < c.closes && !sent) {
+      const left = c.closes - s.day;
+      const last = left <= 3;
+      out.push({ key: `cal-o-${c.id}${last ? '-last' : ''}`, icon: '🌀', text: `${name} is open and none of yours are inside. It seals in ${left} day${left === 1 ? '' : 's'}.`, target: 'calendar', urgent: true });
+    }
+    if (s.day >= c.opens) continue;
     out.push({ key: `cal-a-${c.id}`, icon: '📅', text: `${name} opens in ${c.opens - s.day} days.`, target: 'calendar', urgent: false });
     if (c.opens - s.day <= SOON && !sent) {
-      const tail = c.kind === 'realm' ? ' No party chosen yet.' : c.kind === 'auction' ? ' Set your bids.' : '';
-      out.push({ key: `cal-s-${c.id}`, icon: '⏳', text: `${name} opens in ${c.opens - s.day} days.${tail}`, target: 'calendar', urgent: c.kind === 'realm' });
+      const tail = c.kind === 'realm' ? (chosen.length ? ` ${chosen.map((d) => `${d.name}${realmDelay(d) ? ` (${realmDelay(d)})` : ''}`).join(', ')} will go.` : ' No party chosen yet.') : c.kind === 'auction' ? ' Set your bids.' : '';
+      out.push({ key: `cal-s-${c.id}`, icon: '⏳', text: `${name} opens in ${c.opens - s.day} days.${tail}`, target: 'calendar', urgent: c.kind === 'realm' && (!chosen.length || chosen.some((d) => !!realmDelay(d))) });
     }
   }
   // Money trouble: warn in the last days of the month if next month's costs can't be met.
@@ -81,15 +88,15 @@ export function useAlerts(state: GameState, onUrgent: () => void) {
   const seen = useRef<Set<string> | null>(null);
   const [alerts, setAlerts] = useState<Alert[]>([]);
   if (seen.current === null) {
-    // Calendar notices already past at load time are not news; pending events and tribulations are.
-    seen.current = new Set(candidates(state).filter((a) => a.target === 'calendar').map((a) => a.key));
+    // Calendar notices already past at load time are not news; an open realm, pending events and tribulations are.
+    seen.current = new Set(candidates(state).filter((a) => a.target === 'calendar' && !a.key.startsWith('cal-o-')).map((a) => a.key));
   }
   useEffect(() => {
     const all = candidates(state);
     const live = new Set(all.map((a) => a.key));
     // Drop alerts for things already dealt with (an event answered, a tribulation over).
     setAlerts((prev) => {
-      const kept = prev.filter((a) => a.target === 'calendar' || live.has(a.key));
+      const kept = prev.filter((a) => (a.target === 'calendar' && !a.key.startsWith('cal-')) || live.has(a.key));
       return kept.length === prev.length ? prev : kept;
     });
     // Failing drops a disciple from their peak; growing ready again is news again. A trip away is not.

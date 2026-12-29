@@ -238,6 +238,11 @@ export interface CalendarEntry {
   closes: number;
   /** 0-2: how much the scouts have learned. */
   intel: number;
+  /** Realms: who the patriarch chose. They leave by themselves on the opening day, unless picked while it is
+      already open (hold), when they wait for the button until the last day. */
+  plan?: { ids: string[]; order: PartyOrder; hold?: boolean };
+  /** Realms: a party has gone in this time. */
+  went?: boolean;
 }
 
 export interface AuctionLot {

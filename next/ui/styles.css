@@ -632,3 +632,9 @@ button.link { background: none; border: none; padding: 0 0 0 2px; color: var(--s
 .craftControl { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 
 .world .plot { cursor: pointer; }
+
+/* A realm party: the kept choice, always in sight */
+.realmParty { display: grid; gap: 8px; margin-top: 6px; }
+.realmParty .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.realmParty .row button { min-height: 44px; }
+.saved { background: var(--jade-soft); border-left: 4px solid var(--jade); border-radius: 4px; padding: 6px 10px; }
