@@ -11,6 +11,8 @@ import { pillDay, theftDay } from './pillclaim';
 import { worldDay } from './world';
 import { trialDay } from './ranks';
 import { fallSect } from './fall';
+import { patriarchDay } from './patriarch';
+import { warDay } from './war';
 import { PERMADEATH } from './data';
 import type { GameState } from './types';
 
@@ -24,8 +26,8 @@ export interface TickOptions {
 export function advanceDays(state: GameState, days: number, opts: TickOptions = {}): GameState {
   const s = structuredClone(state);
   for (let i = 0; i < days; i++) {
-    if (opts.interactive && s.reveals?.length) break; // something new waits to be looked at
-    if (s.tribulation?.live || s.battle) break; // the world waits while the heavens strike or the walls are stormed
+    if (opts.interactive && (s.reveals?.length || s.reckonings?.length)) break; // something waits to be faced
+    if (s.tribulation?.live || s.patriarch.trib || s.battle) break; // the world waits while the heavens strike or the walls are stormed
     step(s, !!opts.offline, !!opts.interactive);
   }
   return s;
@@ -34,7 +36,9 @@ export function advanceDays(state: GameState, days: number, opts: TickOptions = 
 function step(s: GameState, offline: boolean, interactive: boolean): void {
   s.day++;
   const live = interactive && !offline;
+  patriarchDay(s, offline);
   worldDay(s, offline, live);
+  warDay(s, offline, live);
   for (const d of [...s.disciples]) {
     discipleDay(s, d, offline);
     if (PERMADEATH && !offline && !d.partyId && d.ageDays > lifespanDays(d)) {

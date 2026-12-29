@@ -26,7 +26,7 @@ export function SelectedPanel({ state, run, id, onSelect }: PanelProps & { id: s
             <button key={x.id} className="pickRow" onClick={() => onSelect(x.id)}>
               <span className="robeDot" style={{ background: robeColor(x), borderColor: TALENTS[x.talent].color }} />
               <strong>{x.name}</strong>
-              <span className="muted small">{realmLabel(x)} · {POSTS[x.post].icon} {POSTS[x.post].label}{x.partyId ? ' · away' : ''}{breakthroughReady(x) ? ' · ⚡ ready to break through' : ''}</span>
+              <span className="muted small">{realmLabel(x)} · {POSTS[x.post].icon} {POSTS[x.post].label}{x.partyId ? ' · away' : ''}{breakthroughReady(state, x) ? ' · ⚡ ready to break through' : ''}</span>
             </button>
           ))}
         </div>
@@ -176,7 +176,7 @@ function Detail({ d, state, run, onSelect }: PanelProps & { d: Disciple; onSelec
 function Breakthrough({ d, state, run }: PanelProps & { d: Disciple }) {
   const next = NEXT_REALM[d.realm];
   if (!next) return null;
-  const needs = breakthroughNeeds(d);
+  const needs = breakthroughNeeds(state, d);
   const ready = needs.every((n) => n.done);
   const preparing = state.tribulation?.discipleId === d.id;
   const show = () => setTimeout(() => document.querySelector('.event.trib')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);

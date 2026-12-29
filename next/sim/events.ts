@@ -1,11 +1,13 @@
 // Moments that need the patriarch: each has options, and a cautious fallback taken if you
 // don't answer in time or are away.
 import { isPromised } from './realms';
-import { ALLIANCE, AUCTION_POOL, BOON, DROUGHT, GRUDGE, EVENT_DAYS, RAID_FORCE, HOME_EVENT_CHANCE, HOSTILE, ITEMS } from './data';
+import { beginWar, buyPeace, peacePrice, warArmy } from './war';
+import { monthlyCosts } from './world';
+import { ALLIANCE, AUCTION_POOL, BANKRUPT_AFTER, LOAN, RUIN_AFTER, WAR, BOON, DROUGHT, GRUDGE, EVENT_DAYS, RAID_FORCE, HOME_EVENT_CHANCE, HOSTILE, ITEMS } from './data';
 import { chance, pick, rand, randInt } from './rng';
-import { capacity, defence, isAvailable, partyPower, power, qiFor } from './rules';
+import { capacity, defence, homeDefence, isAvailable, partyPower, power, qiFor } from './rules';
 import { receive } from './spoils';
-import { canAfford, pay, stonesValue } from './stones';
+import { canAfford, gain, pay, stonesValue } from './stones';
 import { addItem, injure, log, makeDisciple, newId, ruinBuilding, takeItem } from './state';
 import { readyFor } from './techniques';
 import { autoBattle, startBattle } from './battle';
@@ -41,6 +43,10 @@ function rescuers(s: GameState, e: PendingEvent) {
   const members = s.disciples.filter((d) => isAvailable(d) && d.id !== e.a).sort((a, b) => power(s, b) - power(s, a)).slice(0, 4);
   return { members, power: partyPower(s, members) };
 }
+const banditPrice = (s: GameState) => Math.max(50, Math.round(stonesValue(s) * 0.3));
+/** The most valuable thing in the vault that can be sold. */
+const bestToSell = (s: GameState) => Object.keys(s.items).filter((id) => (s.items[id] ?? 0) > 0 && ['treasure', 'artifact', 'skill', 'pill'].includes(ITEMS[id]?.kind) && ITEMS[id].value >= 100).sort((a, b) => ITEMS[b].value - ITEMS[a].value)[0];
+const loanPayment = (cost: number) => Math.round((cost * LOAN.months * LOAN.interest) / LOAN.over);
 const quakeCost = (s: GameState) => 40 + 20 * Object.values(s.buildings).reduce((a, b) => a + b, 0);
 const tribute = (s: GameState) => Math.max(60, Math.floor(stonesValue(s) * 0.15));
 
@@ -154,6 +160,75 @@ export const EVENTS: Record<string, EventDef> = {
       const attack = r.strength * RAID_FORCE * (0.8 + rand(s) * 0.4);
       if (live) startBattle(s, 'raid', attack, r.id);
       else autoBattle(s, 'raid', attack, r.id, !!offline);
+    },
+  },
+  bandits: {
+    title: () => 'Black Wind bandits on the mountain road',
+    text: (s, e) => `Smoke over Stone Village. ${s.day < 120 ? 'They have heard that a new sect has opened, with full stores and few swords.' : 'They are back, and there are more of them.'} About ${e.ref} strong against your ${Math.round(homeDefence(s))}. Beaten, they scatter. If they break in, they take stones, wreck a building and leave wounded or worse.`,
+    options: (s) => [
+      { label: 'Meet them at the gate', hint: 'You lead the defence, round by round' },
+      { label: `Pay them off (${banditPrice(s)})`, hint: 'They will be back, and hungrier', disabled: canAfford(s, banditPrice(s)) ? undefined : 'Not enough stones' },
+    ],
+    fallback: 0,
+    resolve(s, e, c, offline, live) {
+      if (c === 1) {
+        pay(s, banditPrice(s));
+        s.renown = Math.max(0, s.renown - 5);
+        s.banditsPaid = (s.banditsPaid ?? 0) + 1;
+        log(s, 'You pay the Black Wind bandits. They laugh all the way down the mountain.', 'bad');
+        return;
+      }
+      if (live) startBattle(s, 'raid', Number(e.ref));
+      else autoBattle(s, 'raid', Number(e.ref), undefined, !!offline);
+    },
+  },
+  war: {
+    title: (s, e) => `${rival(s, e.ref)?.patriarch ?? 'A patriarch'} declares war`,
+    text: (s, e) => {
+      const r = rival(s, e.ref);
+      if (!r) return 'The messenger is gone.';
+      const w = warArmy(s, r);
+      return `A severed banner is nailed to your gate. The ${r.name}${w.backed ? ', with troops lent by the Black Sun Cult from beyond the mountains,' : ''} will come with about ${Math.round(w.army)} strong; you can hold with ${Math.round(homeDefence(s))} alone. They will storm the sect up to three times, ${WAR.gap} days apart. Whoever wins twice wins the war. Losing it costs a quarter of the treasury, a treasure and your name.`;
+    },
+    options: (s) => [
+      { label: 'Raise the war banner', hint: `The first assault comes in ${WAR.gap} days: prepare, or raid their camp first` },
+      { label: `Sue for peace (${peacePrice(s)} stones)`, hint: 'And a fifth of your renown. Nobody dies.', disabled: canAfford(s, peacePrice(s)) ? undefined : 'Not enough stones' },
+    ],
+    fallback: 0,
+    resolve(s, e, c) {
+      const r = rival(s, e.ref);
+      if (!r) return;
+      if (c === 1) buyPeace(s, r);
+      else beginWar(s, r);
+    },
+  },
+  creditors: {
+    title: () => 'Creditors at the gate',
+    text: () => `The sect could not pay its costs. Merchants, masons and rice sellers wait in the courtyard. ${RUIN_AFTER} unpaid months and buildings fall into ruin; ${BANKRUPT_AFTER} and the sect is stripped bare.`,
+    options: (s) => {
+      const t = bestToSell(s);
+      const cost = monthlyCosts(s);
+      return [
+        { label: `Borrow ${cost * LOAN.months} stones from the Jade Lake lenders`, hint: `Pay back ${loanPayment(cost)} a month for ${LOAN.over} months. Miss one and they take a building.` },
+        { label: t ? `Sell the ${ITEMS[t].label} (${Math.round(ITEMS[t].value * 0.6)})` : 'Sell a treasure', hint: 'Gone for good', disabled: t ? undefined : 'Nothing worth selling' },
+        { label: 'Send them away', hint: 'Every disciple hears it: loyalty falls' },
+      ];
+    },
+    fallback: 2,
+    resolve(s, _e, c) {
+      const t = bestToSell(s);
+      if (c === 0) {
+        const cost = monthlyCosts(s);
+        gain(s, 'low', cost * LOAN.months);
+        s.loan = { months: LOAN.over, amount: loanPayment(cost) };
+        log(s, `You sign with the Jade Lake lenders: ${cost * LOAN.months} stones now, ${s.loan.amount} a month for ${LOAN.over} months.`, 'big');
+      } else if (c === 1 && t && takeItem(s, t)) {
+        gain(s, 'low', Math.round(ITEMS[t].value * 0.6));
+        log(s, `The ${ITEMS[t].label} is carried out of the vault and sold to pay for rice.`, 'bad');
+      } else {
+        for (const d of s.disciples) d.loyalty = Math.max(0, d.loyalty - 5);
+        log(s, 'You send the creditors away with nothing. They will be back, and the disciples heard every word.', 'bad');
+      }
     },
   },
   alliance: {
@@ -514,6 +589,7 @@ export function tickEvents(s: GameState, offline: boolean, live = false): void {
   for (const e of [...s.events]) {
     if (s.day < e.expires) continue;
     if (e.kind === 'raid' && s.battle) continue; // one battle at a time; they wait outside
+    if (e.kind === 'war' && offline) continue; // no war begins behind your back
     s.events = s.events.filter((x) => x !== e);
     EVENTS[e.kind].resolve(s, e, fallbackOf(s, e), offline, live);
   }

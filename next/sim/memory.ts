@@ -6,6 +6,7 @@ import { breakBottleneck } from './bottleneck';
 import { chance, pick } from './rng';
 import { isAvailable, realmIndex } from './rules';
 import { log } from './state';
+import { bury } from './graves';
 import type { Disciple, GameState } from './types';
 
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
@@ -67,6 +68,7 @@ export const studentsOf = (s: GameState, d: Disciple) => s.disciples.filter((x) 
 
 /** Call after someone died and left s.disciples. Those close to them carry it for good. */
 export function mourn(s: GameState, dead: Disciple, how: string): void {
+  bury(s, dead, how);
   for (const d of s.disciples) {
     const kind = bondKind(d, dead);
     if (kind === 'master') {

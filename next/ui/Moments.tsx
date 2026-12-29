@@ -9,7 +9,7 @@ import { type PanelProps } from './common';
 import { Portrait } from './art/Portrait';
 
 /** What can't wait comes first: people on the road, raids, the pill. */
-const FIRST = ['call', 'raid', 'theft', 'pillClaim'];
+const FIRST = ['war', 'call', 'bandits', 'raid', 'creditors', 'theft', 'pillClaim'];
 const urgency = (kind: string) => (FIRST.includes(kind) ? FIRST.indexOf(kind) : FIRST.length);
 
 export function Events({ state, run }: PanelProps) {
@@ -60,7 +60,7 @@ export function TribulationCard({ state, run }: PanelProps) {
   const carries = !!d.bag?.includes(pill);
   const odds = survivalOdds(state, t);
   const shield = tribulationShield(state, t);
-  const missing = breakthroughNeeds(d).filter((n) => !n.done);
+  const missing = breakthroughNeeds(state, d).filter((n) => !n.done);
   return (
     <div className="event trib">
       <div className="eventHead">

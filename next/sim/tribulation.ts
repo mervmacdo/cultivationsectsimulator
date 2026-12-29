@@ -4,6 +4,7 @@ import { ITEMS, NEXT_REALM, PERMADEATH, REALMS, TRIBULATION, TRIBULATION_PILL } 
 import { affinity, sig } from './persona';
 import { rand } from './rng';
 import { atPeak, isAvailable, nextRealmAllowed, onPost, qiFor, realmIndex } from './rules';
+import { insight } from './patriarch';
 import { injure, log, takeItem } from './state';
 import { isActive, readyFor } from './techniques';
 import { useOwn } from './spoils';
@@ -28,7 +29,7 @@ export function tribulationShield(s: GameState, t: Tribulation): number {
 }
 
 export function endurance(d: Disciple): number {
-  return 60 + d.constitution * 6 + (isActive(d, 'goldenBell') ? 25 : 0) + (d.traits.includes('brave') ? 5 : 0)
+  return 60 + TRIBULATION.body[d.realm] + d.constitution * 6 + (isActive(d, 'goldenBell') ? 25 : 0) + (d.traits.includes('brave') ? 5 : 0)
     + (d.traits.includes('calm') ? 15 : 0) + sig(d, 'guard');
 }
 
@@ -78,19 +79,19 @@ function strikeDamage(s: GameState, next: RealmId, shield: number): number {
 }
 
 /** What a disciple needs before the patriarch can send them to break through. Empty if no realm lies ahead. */
-export function breakthroughNeeds(d: Disciple): { text: string; done: boolean }[] {
+export function breakthroughNeeds(s: GameState, d: Disciple): { text: string; done: boolean }[] {
   const next = NEXT_REALM[d.realm];
   if (!next) return [];
   return [
     { text: d.layer < 9 ? `Reach layer 9 (now ${d.layer})` : `Fill their qi (${Math.floor((Math.min(d.qi, qiFor(d)) / qiFor(d)) * 100)}%)`, done: atPeak(d) },
     { text: d.bottleneck ? 'Break their bottleneck' : 'No bottleneck', done: !d.bottleneck },
-    { text: `A cultivation method that reaches ${REALMS[next].label}`, done: nextRealmAllowed(d) === next },
+    { text: realmIndex(next) >= 3 ? `The patriarch has reached ${REALMS[next].label} and can show the way` : `A cultivation method that reaches ${REALMS[next].label}`, done: nextRealmAllowed(s, d) === next },
     { text: 'At home and not injured', done: isAvailable(d) },
   ];
 }
 
-export function breakthroughReady(d: Disciple): boolean {
-  const needs = breakthroughNeeds(d);
+export function breakthroughReady(s: GameState, d: Disciple): boolean {
+  const needs = breakthroughNeeds(s, d);
   return needs.length > 0 && needs.every((n) => n.done);
 }
 
@@ -150,7 +151,8 @@ function finish(s: GameState, d: Disciple, next: RealmId, hp: number, t: Tribula
     d.loyalty = Math.min(100, d.loyalty + 10);
     s.renown += TRIBULATION.renown[next];
     progressAmbition(s, d, 'realm');
-    log(s, `${d.name} survives the tribulation and reaches ${next === 'foundation' ? 'Foundation Establishment' : 'Core Formation'}! The whole valley saw the lightning. +${TRIBULATION.renown[next]} renown.`, 'big');
+    insight(s, 'disciple');
+    log(s, `${d.name} survives the tribulation and reaches ${REALMS[next].label}! The whole valley saw the lightning. +${TRIBULATION.renown[next]} renown.`, 'big');
     return 'ascended';
   }
   d.qi = Math.floor(d.qi / 2);

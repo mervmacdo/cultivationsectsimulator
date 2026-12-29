@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  ITEMS, OUTCOMES, defence, tideStrength, POSTS, REALMS, SECRET_REALMS, dateLabel, isAvailable, partyPower, power, sendToJob,
+  ITEMS, OUTCOMES, defence, tideForce, POSTS, REALMS, SECRET_REALMS, dateLabel, isAvailable, partyPower, power, sendToJob,
   chosenFor, planRealm, realmBar, realmDelay, sendToRealm, setBid, type CalendarEntry, type Disciple, type GameState, type PartyOrder,
 } from '../../sim';
 import { type PanelProps } from '../common';
@@ -196,7 +196,7 @@ function TideCard({ state }: { state: PanelProps['state'] }) {
   if (!c) return null;
   const known = state.day >= c.announce;
   const def = defence(state);
-  const horde = tideStrength(state, c.opens);
+  const horde = tideForce(state, c);
   return (
     <>
       <h3>Demon beast tide</h3>

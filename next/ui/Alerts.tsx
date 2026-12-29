@@ -1,7 +1,7 @@
 // Pop-up alerts in the top-right corner, visible whatever panel is open. They fire once per thing:
 // a new event to decide, a disciple ready to break through, a realm/auction/tournament announced or about to open.
 import { useEffect, useRef, useState } from 'react';
-import { chosenFor, realmDelay, realmTaken, BUILDINGS, buildCost, canBuild, recoveryDays, ITEMS, NEXT_REALM, POSTS, REALMS, SECRET_REALMS, atPeak, breakthroughReady, allianceNeeds, SECT_RANKS, eventView, idleWorkshops, rankGoals, rankOf, stonesValue, upkeep, type GameState } from '../sim';
+import { chosenFor, realmDelay, realmTaken, BUILDINGS, buildCost, canBuild, recoveryDays, ITEMS, NEXT_REALM, POSTS, REALMS, SECRET_REALMS, atPeak, breakthroughReady, allianceNeeds, SECT_RANKS, eventView, idleWorkshops, rankGoals, stonesValue, monthlyCosts, type GameState } from '../sim';
 
 import { bestFor } from './panels/Explore';
 
@@ -37,8 +37,8 @@ function candidates(s: GameState): Omit<Alert, 'at'>[] {
     if (d) out.push({ key: `healer-${s.buildings.infirmary}`, icon: '🩺', text: `The infirmary has no physician. ${d.name} (now ${POSTS[d.post].label}) could treat the injured.`, target: 'post', ref: `healer:${d.id}`, urgent: false });
   }
   for (const e of s.events) {
-    const urgent = e.kind === 'raid' || e.kind === 'fallen' || e.kind === 'call' || e.kind === 'pillClaim' || e.kind === 'theft';
-    out.push({ key: `ev-${e.id}`, icon: e.kind === 'raid' ? '⚔️' : e.kind === 'fallen' ? '🔥' : e.kind === 'call' ? '📨' : e.kind === 'pillClaim' ? '🌕' : '❗', text: eventView(s, e).title.replace(/^(📨|🌕) /, ''), target: 'event', urgent });
+    const urgent = ['raid', 'bandits', 'war', 'creditors'].includes(e.kind) || e.kind === 'fallen' || e.kind === 'call' || e.kind === 'pillClaim' || e.kind === 'theft';
+    out.push({ key: `ev-${e.id}`, icon: ['raid', 'bandits', 'war'].includes(e.kind) ? '⚔️' : e.kind === 'creditors' ? '💸' : e.kind === 'fallen' ? '🔥' : e.kind === 'call' ? '📨' : e.kind === 'pillClaim' ? '🌕' : '❗', text: eventView(s, e).title.replace(/^(📨|🌕) /, ''), target: 'event', urgent });
   }
   for (const c of s.calendar) {
     if (s.day < c.announce) continue;
@@ -58,10 +58,10 @@ function candidates(s: GameState): Omit<Alert, 'at'>[] {
     }
   }
   // Money trouble: warn in the last days of the month if next month's costs can't be met.
-  const monthly = upkeep(s) + s.disciples.reduce((t, d) => t + s.policies.stipend[rankOf(d)], 0);
+  const monthly = monthlyCosts(s);
   if (s.day % 30 >= 25 && stonesValue(s) < monthly) out.push({ key: `broke-${Math.floor(s.day / 30)}`, icon: '💸', text: `The treasury can't cover next month's costs (${monthly}). Unpaid upkeep ruins buildings.`, target: 'calendar', urgent: true });
   for (const d of s.disciples) {
-    if (breakthroughReady(d) && s.tribulation?.discipleId !== d.id) out.push({ key: `ready-${d.id}-${d.realm}`, icon: '⚡', text: `${d.name} is ready to break through to ${REALMS[NEXT_REALM[d.realm]!].label}, whenever you decide.`, target: 'disciple', ref: d.id, urgent: false });
+    if (breakthroughReady(s, d) && s.tribulation?.discipleId !== d.id) out.push({ key: `ready-${d.id}-${d.realm}`, icon: '⚡', text: `${d.name} is ready to break through to ${REALMS[NEXT_REALM[d.realm]!].label}, whenever you decide.`, target: 'disciple', ref: d.id, urgent: false });
     if (d.bottleneck) out.push({ key: `bn-${d.id}-${d.bottleneck.since}`, icon: '🧱', text: `${d.name} hits a ${d.bottleneck.kind === 'major' ? 'great ' : ''}bottleneck. Their cultivation has stopped.`, target: 'disciple', ref: d.id, urgent: false });
     if (d.realm !== 'qi' && d.signature && d.signature.value === undefined) out.push({ key: `resig-${d.id}`, icon: '✴️', text: `${d.name} can choose their signature path again, from paths of their own.`, target: 'disciple', ref: d.id, urgent: false });
     if (d.realm !== 'qi' && !d.signature) out.push({ key: `sig-${d.id}`, icon: '✴️', text: `${d.name} can now form a signature skill.`, target: 'disciple', ref: d.id, urgent: false });
