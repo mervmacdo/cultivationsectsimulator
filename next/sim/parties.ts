@@ -1,5 +1,5 @@
 // Parties away from the sect: secret realms, jobs, steward errands. Resolved when they return.
-import { BOND, BOTTLENECK, EXPLORE_SITES, GRUDGE, ITEMS, OUTCOMES, PARTY_ORDERS, PERMADEATH, REALM_RIVALRY, RESCUE, SECRET_REALMS } from './data';
+import { BOND, BOTTLENECK, EXPLORE_SITES, GRUDGE, ITEMS, OUTCOMES, PARTY_ORDERS, PERMADEATH, REALM_RIVALRY, RESCUE, SECRET_REALMS, riftId } from './data';
 import { chance, pick, rand, randInt } from './rng';
 import { partyPower } from './rules';
 import { foundStones, shareTreasures } from './spoils';
@@ -11,6 +11,7 @@ import { sig } from './persona';
 import { progressAmbition } from './ai';
 import { bond, bondOf, mourn, remember } from './memory';
 import { bringFinds, maybeCall, where } from './calls';
+import { openHaul, strengthNow } from './haul';
 import type { Disciple, GameState, Party } from './types';
 
 export function partiesDay(s: GameState, offline: boolean, watching = false): void {
@@ -26,7 +27,7 @@ export function partiesDay(s: GameState, offline: boolean, watching = false): vo
     for (const d of members) d.partyId = null;
     if (!members.length) continue;
     if (p.kind === 'errand') errand(s, p, members[0]);
-    else fight(s, p, members, offline);
+    else fight(s, p, members, offline, watching);
   }
 }
 
@@ -50,7 +51,8 @@ function errand(s: GameState, p: Party, steward: Disciple): void {
   steward.contribution += 3;
 }
 
-function fight(s: GameState, p: Party, members: Disciple[], offline: boolean): void {
+function fight(s: GameState, p: Party, members: Disciple[], offline: boolean, watching = false): void {
+  const before = strengthNow(s);
   const site = p.kind === 'explore' ? EXPLORE_SITES[p.target] : null;
   const realm = p.kind === 'realm' ? SECRET_REALMS[p.target] : site;
   const firstVisit = !!site && !(s.explored ?? []).includes(p.target);
@@ -81,7 +83,7 @@ function fight(s: GameState, p: Party, members: Disciple[], offline: boolean): v
     let picks = Math.round(realm.loot.picks * o.loot) + (lucky && o.loot > 0 ? 1 : 0) + (firstVisit && o.loot > 0 ? 1 : 0);
     if (firstVisit && o.loot > 0) found.push('a first explorer\'s find');
     // Another sect's party is inside too: whoever is stronger takes the better treasure.
-    if (!site && o.loot > 0 && chance(s, REALM_RIVALRY)) {
+    if (!site && p.target !== riftId(1) && o.loot > 0 && chance(s, REALM_RIVALRY)) {
       const r = pick(s, s.rivals.filter((x) => !x.ally));
       if (r) {
         const mine = partyPower(s, members, realm.element) * (0.8 + rand(s) * 0.4);
@@ -120,6 +122,8 @@ function fight(s: GameState, p: Party, members: Disciple[], offline: boolean): v
     }
   }
   if (won) s.renown += site ? 5 : realm ? 10 : 2;
+  const layer = p.kind === 'realm' ? SECRET_REALMS[p.target].layer : undefined;
+  if (won && layer) s.riftLayer = Math.max(s.riftLayer ?? 1, layer + 1);
   log(s, `${o.label} at ${label}: ${members.map((d) => d.name).join(', ')}. ${found.length ? `Brought back ${found.join(', ')}.` : 'Nothing gained.'}`, won ? (realm ? 'big' : 'good') : p.turnedBack ? 'info' : 'bad');
   if (p.quiet || !p.order) pushNews(s, won ? '🎉' : '🩸', `${o.label} at ${label}: ${members.map((d) => d.name).join(', ')} come home. ${found.length ? `Brought back ${found.join(', ')}.` : 'Nothing gained.'}`);
 
@@ -171,6 +175,11 @@ function fight(s: GameState, p: Party, members: Disciple[], offline: boolean): v
     }
   }
   tell(s, p, label, base.label, won || !!p.turnedBack, members, story, found);
+  if (watching && !offline && p.order && !p.quiet) {
+    openHaul(s, before, { title: `the ${label.replace(/^the /i, '')}`, outcome: base.label, good: won, memberIds: members.map((d) => d.id), names: members.map((d) => d.name), lines: [...story, ...found.filter((f) => /^(kept as|a treasure won|\()/.test(f)).map((f) => (f.startsWith('kept') ? `They ${f}.` : `${f.replace(/^\(|\)$/g, '').replace(/^a /, 'A ')}.`))] });
+    if (s.tales?.length) s.tales[s.tales.length - 1].told = true;
+    if (layer && won && riftId(layer + 1) !== riftId(layer)) s.haul!.lines.push('Behind the last chamber the crack goes on, deeper. It will open again.');
+  }
 }
 
 /** Closes the trip: the survivors grow closer, remember it, and the tale goes into the sect's records. */

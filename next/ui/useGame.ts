@@ -73,7 +73,7 @@ export function useGame(initial: Boot) {
       const now = Date.now();
       const delta = now - lastTickRef.current;
       lastTickRef.current = now;
-      if (speedRef.current === 0 || stateRef.current.tribulation?.live || stateRef.current.battle || stateRef.current.skirmish || stateRef.current.reveals?.length) return;
+      if (speedRef.current === 0 || stateRef.current.tribulation?.live || stateRef.current.battle || stateRef.current.skirmish || stateRef.current.reveals?.length || stateRef.current.haul) return;
       if (delta > AWAY_GAP_MS) {
         const { state: next, report: r } = applyOffline(stateRef.current, delta);
         stateRef.current = next;
@@ -149,17 +149,54 @@ export function useGame(initial: Boot) {
     }
   }, [save]);
 
-  const restart = useCallback(() => {
-    const fresh = newGame();
-    stateRef.current = fresh;
-    setState(fresh);
+  /** Puts the present sect away. Nothing is replaced unless the copy was read back intact. */
+  const putAway = useCallback(async (): Promise<boolean> => {
+    const s = stateRef.current;
+    const paused = speedRef.current;
+    speedRef.current = 0; // the copy is of this very moment
+    try {
+      await store.backup(serialize(s, 0), `${s.sectName}, ${dateLabel(s.day)}`);
+      return true;
+    } catch (e) {
+      speedRef.current = paused;
+      setNotice(`Your sect could not be put away safely (${(e as Error).message}), so nothing was changed. Export your save first, then try again.`);
+      return false;
+    }
+  }, [store]);
+
+  const take = useCallback((next: GameState) => {
+    stateRef.current = next;
+    setState(next);
     accRef.current = 0;
-    setSpeed(1);
+    setSpeed(0);
+    setReport(null);
     save();
+    window.setTimeout(save, 3000); // again, in case another write was still under way
   }, [save]);
+
+  const startNew = useCallback(async (name: string): Promise<boolean> => {
+    if (!(await putAway())) return false;
+    const fresh = newGame();
+    fresh.sectName = name.slice(0, 40);
+    take(advanceDays(fresh, 1, { interactive: true })); // the first word of the rift is already out
+    return true;
+  }, [putAway, take]);
+
+  const goBack = useCallback(async (id: string) => {
+    try {
+      const old = parseSave(await store.loadBackup(id)).state; // readable before anything is touched
+      old.begun = true;
+      if (!(await putAway())) return;
+      take(old);
+      setNotice(`Back at ${old.sectName}, ${dateLabel(old.day)}. The game is paused.`);
+    } catch (e) {
+      setNotice(`That sect could not be opened: ${(e as Error).message}`);
+    }
+  }, [store, putAway, take]);
+  const earlier = useCallback(() => store.backups(), [store]);
 
   return {
     state, speed, setSpeed, run, report, dismissReport: () => setReport(null),
-    notice, dismissNotice: () => setNotice(null), result, dismissResult, dayProgress, exportSave, importSave, restart, storeLabel: store.label,
+    notice, dismissNotice: () => setNotice(null), result, dismissResult, dayProgress, exportSave, importSave, startNew, goBack, earlier, storeLabel: store.label,
   };
 }

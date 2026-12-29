@@ -1,5 +1,5 @@
 // The patriarch's decisions. Each returns a new state or a reason it can't happen.
-import { ALLIANCE, GIFT, EXPLORE_PARTY, EXPLORE_SITES, ELDER_SEATS, HALL_ELDER, HEIR, BUILDINGS, ERRAND_DAYS, HUNT_GROUNDS, ITEMS, LEARN_DAYS, NEXT_REALM, POSTS, RECRUIT_COST, SECRET_REALMS, SELL_RATE, TRIBULATION, TRIBULATION_PILL } from './data';
+import { ALLIANCE, GIFT, EXPLORE_PARTY, EXPLORE_SITES, ELDER_SEATS, HALL_ELDER, HEIR, BOOST_DAYS, BUILDINGS, DRILL, ERRAND_DAYS, HUNT_GROUNDS, ITEMS, LEARN_DAYS, NEXT_REALM, POSTS, RECRUIT_COST, SECRET_REALMS, SELL_RATE, TRIBULATION, TRIBULATION_PILL } from './data';
 import { battleAid, battleRound, escapeWith, finishBattle } from './battle';
 import { crafterPost, dropCraft } from './craft';
 import { allianceNeeds, giftWait } from './diplomacy';
@@ -8,12 +8,14 @@ import { chooseEventIn } from './events';
 import { canBuild, canHunt, rankGoals, trialFor, trialOdds, TRIAL } from './ranks';
 import { mainHallSeats } from './rules';
 import { buildCost, buildDays, capacity, isAvailable, realmIndex } from './rules';
-import { gain, pay } from './stones';
+import { gain, pay, stonesValue } from './stones';
 import { log, newId, note, takeItem } from './state';
-import { farewell } from './memory';
+import { bond, farewell } from './memory';
+import { sectStrength } from './bigevent';
+import { closeHaul, haulGiven, openHaul, wanters } from './haul';
 import { callDays } from './calls';
 import { makeSignature, signatureOptions } from './persona';
-import { arm, desire } from './spoils';
+import { arm, desire, takePill } from './spoils';
 import { cast, isActive, readScroll, scrollFor, techCost, techDays, techIds, techName } from './techniques';
 import { enterRealm, realmBar, realmTaken } from './realms';
 import type { BattleAid, BattleTactic, BuildingId, Disciple, GameState, PartyOrder, Policies, PostId, SignatureKind, Tribulation } from './types';
@@ -66,6 +68,103 @@ export function setPost(state: GameState, id: string, post: PostId): ActionResul
       log(s, `${d.name} takes up a new order: ${info.label}.`, 'info');
     }
     d.post = post;
+    d.wasPost = undefined;
+  });
+}
+
+/** Stand on the walls until the attack is over, then back to work. Asked again, they return at once. */
+export function callToWalls(state: GameState, id: string): ActionResult {
+  return act(state, (s) => {
+    const d = find(s, id);
+    if (!d) return 'No such disciple.';
+    if (d.wasPost) {
+      d.post = d.wasPost;
+      d.wasPost = undefined;
+      return;
+    }
+    if (!isAvailable(d)) return `${d.name} ${d.partyId ? 'is away' : 'is wounded'}.`;
+    if (POSTS[d.post].staysHome || d.hallElder) return `${d.name} already guards the sect.`;
+    dropCraft(s, d);
+    d.wasPost = d.post;
+    d.post = 'gate';
+    d.fx = ['🛡️ To the walls!'];
+  });
+}
+
+/** Hand a pill straight to a disciple, who takes it at once. */
+export function givePill(state: GameState, id: string, item: string): ActionResult {
+  return act(state, (s) => {
+    const d = find(s, id);
+    if (!d) return 'No such disciple.';
+    if (d.partyId) return `${d.name} is away.`;
+    if ((s.items[item] ?? 0) < 1) return `There is no ${ITEMS[item].label} in the stores.`;
+    if (item === 'healPill') {
+      if (d.injuryDays < 2) return `${d.name} does not need it.`;
+      d.injuryDays = Math.ceil(d.injuryDays / 2);
+    } else if (item === 'wolfBloodPill') d.boosts = { ...d.boosts, wolfBlood: BOOST_DAYS.wolfBlood };
+    else if (!['qiPill', 'mushroomPill', 'marrowPill', 'lotusPill', 'longevityPill'].includes(item) || !takePill(d, item)) return `${d.name} can't use that now.`;
+    takeItem(s, item);
+    d.mood = Math.min(100, d.mood + 3);
+    const text = `${d.name} takes the ${ITEMS[item].label} you gave them.`;
+    log(s, text, 'good');
+    note(s, item, text);
+  });
+}
+
+/** Hard drill for a coming event: costs stones, leaves lasting martial skill. Once per event. */
+export function drillParty(state: GameState, key: string, ids: string[]): ActionResult {
+  return act(state, (s) => {
+    if (s.drilled === key) return 'They have drilled for this already.';
+    const who = s.disciples.filter((d) => ids.includes(d.id) && !d.partyId);
+    if (!who.length) return 'Choose who goes first.';
+    const cost = DRILL.cost * who.length;
+    if (!pay(s, cost)) return `Drilling them costs ${cost} stones.`;
+    for (const d of who) {
+      d.mastery = Math.min(50, d.mastery + DRILL.mastery);
+      d.fx = ['🥋 Drilling'];
+    }
+    who.forEach((a, i) => who.slice(i + 1).forEach((b) => bond(s, a, b, 5)));
+    s.drilled = key;
+    log(s, `${who.map((d) => d.name).join(', ')} drill${who.length > 1 ? ' together' : 's'} from dawn to dark: +${DRILL.mastery}% martial skill for good.`, 'good');
+  });
+}
+
+/** Someone who is free walks to the market for one thing. No steward needed. */
+export function fetchFromMarket(state: GameState, item: string, qty = 1, spare: string[] = []): ActionResult {
+  return act(state, (s) => {
+    const offer = s.market.find((m) => m.item === item);
+    if (!offer) return 'The market does not have it this month.';
+    if (stonesValue(s) < offer.price * qty) return `That costs ${offer.price * qty} stones.`;
+    const free = s.disciples.filter((d) => isAvailable(d) && !POSTS[d.post].staysHome && !d.hallElder);
+    // A steward first, then someone who isn't needed for the event, then whoever is left.
+    const who = free.sort((a, b) => Number(b.post === 'steward') - Number(a.post === 'steward') || Number(spare.includes(a.id)) - Number(spare.includes(b.id)) || a.layer - b.layer)[0];
+    if (!who) return 'Nobody is free to go.';
+    const p = { id: newId(s, 'p'), target: 'market', kind: 'errand' as const, memberIds: [who.id], daysLeft: ERRAND_DAYS, totalDays: ERRAND_DAYS, shopping: [{ item, qty }] };
+    s.parties.push(p);
+    who.partyId = p.id;
+    log(s, `${who.name} sets off for the Jade Lake market to buy a ${ITEMS[item].label}.`, 'info');
+  });
+}
+
+/** Give something from the haul to someone. Those who helped win it and wanted it will remember. */
+export function giveFromHaul(state: GameState, id: string, item: string): ActionResult {
+  const others = wanters(state, item);
+  const r = giveItem(state, id, item);
+  if (r.ok) haulGiven(r.state, find(r.state, id)!, item, others.map((o) => find(r.state, o.id)!));
+  return r;
+}
+
+/** The player keeps the sect they have. */
+export function keepSect(state: GameState): ActionResult {
+  return act(state, (s) => { s.begun = true; });
+}
+
+/** Everything is shared out: back to work, and on to the next event. */
+export function finishHaul(state: GameState, share: boolean): ActionResult {
+  return act(state, (s) => {
+    const err = closeHaul(s, share);
+    if (err) return err;
+    s.mark = { day: s.day, strength: sectStrength(s), disciples: s.disciples.length };
   });
 }
 
@@ -173,6 +272,13 @@ function checkParty(s: GameState, ids: string[], max: number): string | null {
 /** Keeps the patriarch's choice for a realm. They leave by themselves on the opening day. */
 export function planRealm(state: GameState, entryId: string, ids: string[], order: PartyOrder = 'together'): ActionResult {
   return act(state, (s) => {
+    const t = s.calendar.find((x) => x.id === entryId && x.kind === 'tournament');
+    if (t) {
+      if (ids.length > 3) return 'Only three may fight.';
+      if (ids.length) t.plan = { ids, order };
+      else delete t.plan;
+      return;
+    }
     const c = s.calendar.find((x) => x.id === entryId && x.kind === 'realm');
     if (!c) return 'The entrance has already sealed.';
     if (s.day < c.announce) return 'Nobody knows of it yet.';
@@ -432,7 +538,13 @@ export function closeBattle(state: GameState): ActionResult {
   return act(state, (s) => {
     if (!s.battle?.done) return 'The battle is not over yet.';
     if (s.battle.done === 'fallen') return 'Choose who escapes first.';
+    const b = s.battle;
+    const home = s.disciples.filter((d) => !d.partyId);
     s.battle = undefined;
+    if (b.had) openHaul(s, b.had, {
+      title: b.kind === 'tide' ? 'the beast tide' : 'the battle at the gate', outcome: b.done === 'won' ? 'The sect stands' : 'The walls were broken', good: b.done === 'won',
+      memberIds: home.map((d) => d.id), names: home.map((d) => d.name), lines: b.report.slice(-1),
+    });
   });
 }
 

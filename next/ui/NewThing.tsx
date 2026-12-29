@@ -35,7 +35,7 @@ export function NewThing({ state, run, onSheet, onGo }: { state: GameState; run:
           <div className="row">
             {kind === 'ground' && <button className="primary" onClick={() => { if (run((s) => setHuntGround(s, id))) done(); }}>🗡️ Send hunters here</button>}
             {kind === 'site' && <button className="primary" onClick={() => { done(); onGo('explore'); }}>🧭 Choose a party</button>}
-            {kind === 'realm' && <button className="primary" onClick={() => { done(); onGo('calendar'); }}>📅 See when it opens</button>}
+            {kind === 'realm' && <button className="primary" onClick={() => { done(); onGo('calendar'); }}>🎯 Get ready for it</button>}
             <button onClick={done}>Later</button>
           </div>
         ) : kind === 'made' ? <FirstMade key={id} state={state} run={run} id={id} done={done} />

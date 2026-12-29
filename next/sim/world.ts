@@ -1,10 +1,10 @@
 // The calendar and the world: stipend day, recruits, the jobs board, the market, auctions,
 // secret realms, the tournament, rival sects and raids.
-import { apprenticePair, bondsMonth, farewell } from './memory';
+import { apprenticePair, bondsMonth, farewell, remember } from './memory';
 import { callDays } from './calls';
 import {
   ALLOTMENT, ALLIANCE, ANNOUNCE_DAYS, RAID_GRACE, AUCTION_EVERY, BANKRUPT_AFTER, DILEMMA_CHANCE, GRUDGE, COVET, DISASTER_CHANCE, RUIN_AFTER, TIDE, UPKEEP, AUCTION_FIRST, AUCTION_POOL, BUILDINGS, DAYS_PER_MONTH, DAYS_PER_YEAR, HOSTILE, ITEMS,
-  JOB_TEMPLATES, JOBS_ON_BOARD, MARKET_POOL, MARKET_SIZE, RAID_CHANCE, SECRET_REALMS, STIPEND_EXPECTED, TOURNAMENT_DAY,
+  JOB_TEMPLATES, JOBS_ON_BOARD, MARKET_POOL, MARKET_SIZE, RAID_CHANCE, SECRET_REALMS, RIFT_FIRST, RIFT_GAP, riftId, STIPEND_EXPECTED, TOURNAMENT_DAY, TOURNAMENT_FORCE,
   TOURNAMENT_PRIZES, REALM_WAIT_DAYS } from './data';
 import { pushEvent } from './events';
 import { chance, pick, rand, randInt } from './rng';
@@ -15,7 +15,9 @@ import { fallSect } from './fall';
 import { sig } from './persona';
 import { gain, pay } from './stones';
 import { addItem, log, makeDisciple, newId, pushNews, ruinBuilding } from './state';
-import type { GameState } from './types';
+import { bigEvents, tourneyTeam } from './bigevent';
+import { openHaul, strengthNow } from './haul';
+import type { CalendarEntry, GameState } from './types';
 
 export function worldDay(s: GameState, offline: boolean, live = false): void {
   // Construction
@@ -43,6 +45,7 @@ export function worldDay(s: GameState, offline: boolean, live = false): void {
   if (dom === 2 || s.jobs.length === 0) refreshJobs(s);
   if (dom === 3 || s.market.length === 0) restockMarket(s);
 
+  standDown(s);
   autoMissions(s);
   scheduleCalendar(s);
   runCalendar(s, offline, live);
@@ -217,9 +220,41 @@ function restockMarket(s: GameState): void {
   }
 }
 
+/** Never a quiet stretch: when nothing else is coming, the rift behind the sect opens, a layer deeper after each success. */
+function scheduleRift(s: GameState): void {
+  if (s.calendar.some((c) => SECRET_REALMS[c.ref]?.layer) || s.parties.some((p) => SECRET_REALMS[p.target]?.layer)) return;
+  let opens = RIFT_FIRST;
+  if (s.day >= RIFT_FIRST - 1) {
+    const soon = (day: number) => day >= s.day && day <= s.day + RIFT_GAP.quiet;
+    if (s.calendar.some((c) => c.kind !== 'auction' && soon(c.opens) && !(c.kind === 'realm' && realmTaken(s, c))) || bigEvents(s).some((e) => e.kind === 'attack' && soon(e.opens))) return;
+    opens = s.day + RIFT_GAP.notice;
+  }
+  // A sect from before the rift starts at the deepest layer it could manage today.
+  if (!s.riftLayer) {
+    const best = [...s.disciples].sort((a, b) => power(s, b) - power(s, a)).slice(0, 4);
+    let layer = 1;
+    while (s.day > RIFT_FIRST && SECRET_REALMS[riftId(layer + 1)] && riftId(layer + 1) !== riftId(layer) && partyPower(s, best) >= SECRET_REALMS[riftId(layer + 1)].danger[0]) layer++;
+    s.riftLayer = layer;
+  }
+  const ref = riftId(s.riftLayer);
+  s.calendar.push({ id: newId(s, 'c'), kind: 'realm', ref, announce: s.day, opens, closes: opens + 12, intel: 1 });
+}
+
+/** The attack is over: those called from their work go back to it. */
+function standDown(s: GameState): void {
+  if (!s.disciples.some((d) => d.wasPost) || s.battle || s.events.some((e) => e.kind === 'raid') || bigEvents(s).some((e) => e.kind === 'attack')) return;
+  for (const d of s.disciples) {
+    if (!d.wasPost) continue;
+    d.post = d.wasPost;
+    d.wasPost = undefined;
+  }
+}
+
 /** Keeps the next occurrence of each realm, auction and tournament on the calendar. */
 function scheduleCalendar(s: GameState): void {
+  scheduleRift(s);
   for (const [id, r] of Object.entries(SECRET_REALMS)) {
+    if (r.layer) continue; // the Bottomless Rift keeps its own time
     if (s.calendar.some((c) => c.ref === id)) continue;
     if (r.every === null && s.doneRealms.includes(id)) continue;
     let opens = r.firstDay;
@@ -248,17 +283,17 @@ function scheduleCalendar(s: GameState): void {
 function runCalendar(s: GameState, offline: boolean, live: boolean): void {
   for (const c of [...s.calendar]) {
     if (s.day === c.announce) {
-      if (c.kind === 'realm') log(s, `Rumours spread: the ${SECRET_REALMS[c.ref].label} will open in ${c.opens - s.day} days. Choose a party on the Calendar.`, 'big');
+      if (c.kind === 'realm') log(s, `Rumours spread: the ${SECRET_REALMS[c.ref].label} will open in ${c.opens - s.day} days. Choose who goes, and get them ready.`, 'big');
       if (c.kind === 'auction') {
         s.auction = pickLots(s);
         log(s, `The Jade Lake Auction House announces its sale in 30 days: ${s.auction.map((l) => ITEMS[l.item].label).join(', ')}.`, 'big');
       }
       if (c.kind === 'tide') log(s, `Scouts report a demon beast tide gathering in the wilds: about ${Math.round(tideStrength(s, c.opens))} strong, arriving in ${c.opens - s.day} days. Your defence: ${Math.round(defence(s))}. Call disciples home and man the walls.`, 'big');
-      if (c.kind === 'tournament') log(s, 'The Heavenly Sword Sect invites the valley to its tournament in 30 days. Your three strongest will compete.', 'info');
+      if (c.kind === 'tournament') log(s, 'The Heavenly Sword Sect invites the valley to its tournament in 30 days. Choose the three who fight, or your strongest will.', 'big');
     }
     if (s.day === c.opens) {
       if (c.kind === 'auction') runAuction(s);
-      if (c.kind === 'tournament') runTournament(s);
+      if (c.kind === 'tournament') runTournament(s, c, live);
       if (c.kind === 'tide') runTide(s, offline, live);
     }
     // Nobody loses a realm to time away: with no party sent, it stays open until the player is back.
@@ -331,19 +366,29 @@ function runAuction(s: GameState): void {
   s.auction = [];
 }
 
-function runTournament(s: GameState): void {
-  const team = s.disciples.filter(isAvailable).sort((a, b) => power(s, b) - power(s, a)).slice(0, 3);
+function runTournament(s: GameState, c: CalendarEntry, live: boolean): void {
+  const team = tourneyTeam(s, c);
   if (!team.length) return;
+  const before = strengthNow(s);
   const roll = () => 0.85 + rand(s) * 0.3;
   const entries = [
     { name: s.sectName, you: true, score: team.reduce((n, d) => n + power(s, d), 0) * roll() },
-    ...s.rivals.map((r) => ({ name: r.name, you: false, score: r.strength * roll() })),
+    ...s.rivals.map((r) => ({ name: r.name, you: false, score: r.strength * TOURNAMENT_FORCE * roll() })),
   ].sort((a, b) => b.score - a.score);
   const place = entries.findIndex((e) => e.you);
   const prize = TOURNAMENT_PRIZES[place];
   s.renown += prize.renown;
   gain(s, 'low', prize.low);
   log(s, `Tournament results: ${entries.map((e, i) => `${i + 1}. ${e.name}`).join(', ')}.${prize.low ? ` Prize: ${prize.low} stones, +${prize.renown} renown.` : ''}`, place === 0 ? 'big' : 'info');
+  for (const d of team) {
+    d.mastery = Math.min(50, d.mastery + 2);
+    d.mood = Math.max(0, Math.min(100, d.mood + (place === 0 ? 12 : place === 3 ? -10 : 0)));
+    remember(s, d, '🏆', `I fought for the sect at the valley tournament. We came ${['first', 'second', 'third', 'last'][place]}.`, place === 0 ? 4 : 0);
+  }
+  if (live) openHaul(s, before, {
+    title: 'the valley tournament', outcome: ['First place', 'Second place', 'Third place', 'Last place'][place], good: place < 2, memberIds: team.map((d) => d.id), names: team.map((d) => d.name),
+    lines: [entries.map((e, i) => `${i + 1}. ${e.name}`).join(' · '), 'Each of the three gains martial skill from the bouts.'],
+  });
 }
 
 /** Disciples on the "Run missions" order take the best job they can handle, by themselves. */

@@ -18,8 +18,8 @@ export interface SectRank {
 }
 
 export const SECT_RANKS: SectRank[] = [
-  { label: 'Fledgling Sect', aim: 'Survive: loyal disciples, a garden, stones in reserve, guards on the gate.', buildings: ['hall', 'dorms', 'garden', 'wall', 'array', 'infirmary'], hallMax: 2, hunts: ['demonWoods'] },
-  { label: 'Rising Sect', aim: 'Specialise: one great craftsman and a name for one thing.', buildings: ['alchemy', 'forge', 'talismanRoom'], hallMax: 3, hunts: ['wolfRidge'] },
+  { label: 'Fledgling Sect', aim: 'Survive: loyal disciples, a garden, stones in reserve, guards on the gate.', buildings: ['hall', 'dorms', 'garden', 'alchemy', 'forge', 'wall', 'array', 'infirmary'], hallMax: 2, hunts: ['demonWoods'] },
+  { label: 'Rising Sect', aim: 'Specialise: one great craftsman and a name for one thing.', buildings: ['talismanRoom'], hallMax: 3, hunts: ['wolfRidge'] },
   { label: 'Established Sect', aim: 'Raise a pillar: a Foundation talent who teaches the young.', buildings: ['library'], hallMax: 4, hunts: ['serpentMarsh'] },
   { label: 'Regional Power', aim: 'Win a place in the region: an ally, a claimed hunting ground, walls that hold.', buildings: [], hallMax: 5, hunts: ['boneCanyon'] },
   { label: 'Great Sect', aim: 'Build a legacy: elders run the halls, an heir is chosen, a branch sect opens on the continent.', buildings: [], hallMax: 6, hunts: [] },

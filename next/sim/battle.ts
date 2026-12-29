@@ -10,6 +10,7 @@ import { allyHelp, defence, isAvailable, power } from './rules';
 import { addItem, injure, log, ruinBuilding, takeItem } from './state';
 import { pay, stonesValue } from './stones';
 import { readyFor } from './techniques';
+import { strengthNow } from './haul';
 import type { Battle, BattleAid, BattleMove, BattleTactic, Disciple, GameState } from './types';
 
 const MOVES: BattleMove[] = ['rush', 'spread', 'champion'];
@@ -25,6 +26,7 @@ export function startBattle(s: GameState, kind: Battle['kind'], attack: number, 
   // Allies are not on the walls until you call them.
   const line = Math.max(1, defence(s) - s.rivals.reduce((n, r) => n + allyHelp(r), 0));
   s.battle = {
+    had: strengthNow(s),
     kind, rival, round: 0, foes: attack, foesMax: attack, line, lineMax: line,
     champion: attack * BATTLE.champion * (0.8 + rand(s) * 0.4),
     next: pick(s, MOVES), ward: 0, used: [], thunder: 0, heals: 0, allies: [], report: [], last: null, done: null,

@@ -3,7 +3,13 @@
 // (private to the signed-in viewer) with localStorage as a fallback.
 import { STORAGE_KEY } from '../sim';
 
+export interface BackupInfo { id: string; label: string; savedAt: number }
+
 export interface SaveStore {
+  /** Puts a copy away under its own name and reads it back. Throws unless the copy is really there. */
+  backup(text: string, label: string): Promise<void>;
+  backups(): Promise<BackupInfo[]>;
+  loadBackup(id: string): Promise<string>;
   /** Shown to the player so they know where their game is kept. */
   label: string;
   load(): Promise<string | null>;
@@ -37,6 +43,23 @@ const local = {
   },
 };
 
+const BACKUPS = `${STORAGE_KEY}-earlier`;
+const newest = (l: BackupInfo[]) => [...l].sort((a, b) => b.savedAt - a.savedAt);
+const localBackups = {
+  async backup(text: string, label: string) {
+    const info = { id: `earlier-${Date.now()}`, label, savedAt: Date.now() };
+    localStorage.setItem(`${STORAGE_KEY}-${info.id}`, text);
+    if (localStorage.getItem(`${STORAGE_KEY}-${info.id}`) !== text) throw new Error('The copy could not be read back.');
+    localStorage.setItem(BACKUPS, JSON.stringify([...(JSON.parse(localStorage.getItem(BACKUPS) ?? '[]') as BackupInfo[]), info]));
+  },
+  async backups() { return newest(JSON.parse(localStorage.getItem(BACKUPS) ?? '[]') as BackupInfo[]); },
+  async loadBackup(id: string) {
+    const text = localStorage.getItem(`${STORAGE_KEY}-${id}`);
+    if (!text) throw new Error('That sect could not be found.');
+    return text;
+  },
+};
+
 function downloadViaAnchor(filename: string, text: string): string {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
@@ -58,6 +81,7 @@ async function copyFallback(text: string): Promise<string> {
 function browserStore(): SaveStore {
   return {
     label: 'this browser',
+    ...localBackups,
     load: async () => local.get(),
     save: async (text) => {
       if (!local.set(text)) throw new Error('Browser storage is full or blocked.');
@@ -77,7 +101,30 @@ async function artifactStore(rt: ClaudeRuntime): Promise<SaveStore> {
   let lastWritten: string | null = null;
   let inFlight = false;
 
+  const at = (name: string) => db.doc(`data/users/${id}/${name}`);
+  const listed = async (): Promise<BackupInfo[]> => {
+    const snap = await at('earlier-sects').get();
+    return snap.exists ? ((snap.data().list as BackupInfo[]) ?? []) : [];
+  };
+  const kept = doc ? {
+    async backup(text: string, label: string) {
+      const info = { id: `earlier-${Date.now()}`, label, savedAt: Date.now() };
+      const list = await listed();
+      await at(info.id).set({ text, label, savedAt: info.savedAt });
+      const back = await at(info.id).get();
+      if (!back.exists || back.data().text !== text) throw new Error('The copy could not be read back.');
+      await at('earlier-sects').set({ list: [...list, info] });
+    },
+    async backups() { return newest(await listed()); },
+    async loadBackup(bid: string) {
+      const snap = await at(bid).get();
+      if (!snap.exists) throw new Error('That sect could not be found.');
+      return snap.data().text as string;
+    },
+  } : localBackups;
+
   return {
+    ...kept,
     label: doc ? 'your Claude account' : 'this browser',
     async load() {
       if (doc) {

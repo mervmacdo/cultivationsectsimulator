@@ -4,14 +4,14 @@ import { advanceDays, newGame, parseSave, planRealm, sendToRealm, serialize, typ
 
 const misty = (s: GameState) => s.calendar.find((c) => c.ref === 'mistyRemnant')!;
 function announced(seed = 11) {
-  const s = advanceDays(newGame(seed), 40);
+  const s = advanceDays(newGame(seed), 20);
   const free = s.disciples.filter((d) => d.realm === 'qi' && !d.hallElder && !['guardian', 'gate'].includes(d.post)).slice(0, 2);
   expect(free.length).toBe(2);
   for (const d of free) { d.post = 'none'; d.injuryDays = 0; d.loyalty = 90; }
   return { s, ids: free.map((d) => d.id) };
 }
 const ok = (r: ReturnType<typeof planRealm>) => { if (!r.ok) throw new Error(r.error); return r.state; };
-const inside = (s: GameState) => s.parties.find((p) => p.kind === 'realm');
+const inside = (s: GameState) => s.parties.find((p) => p.target === 'mistyRemnant');
 
 describe('realm party', () => {
   it('a chosen party survives saving and leaves on the opening day, for the realm\'s full stay', () => {
@@ -22,7 +22,7 @@ describe('realm party', () => {
     const p = inside(advanceDays(before, 1))!;
     expect(p.memberIds).toEqual(ids);
     expect(p.order).toBe('safe');
-    expect(p.daysLeft).toBe(10);
+    expect(p.daysLeft).toBe(8);
   });
   it('leaves while the player is away too', () => {
     const { s, ids } = announced();

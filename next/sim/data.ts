@@ -247,6 +247,9 @@ export const HUNT = { chance: 0.3, stones: [4, 12] as [number, number], core: 0.
 // ---- Secret realms ----
 export interface RealmDef {
   label: string;
+  icon?: string;
+  /** A layer of the Bottomless Rift: opens when nothing else is coming, one layer deeper after each success. */
+  layer?: number;
   /** Cycle in days, or null for a one-off. */
   every: number | null;
   firstDay: number;
@@ -260,12 +263,12 @@ export interface RealmDef {
 }
 export const SECRET_REALMS: Record<string, RealmDef> = {
   mistyRemnant: {
-    label: 'Misty Valley Remnant', every: 360, firstDay: 60, maxRealm: 'qi', party: 5, days: 10, danger: [40, 90], element: 'water',
+    label: 'Misty Valley Remnant', every: 360, firstDay: 34, maxRealm: 'qi', party: 4, days: 8, danger: [120, 215], element: 'water',
     text: 'A small pocket world that surfaces in the valley mist each spring. Only Qi Condensation cultivators can pass its barrier.',
     loot: { stones: [80, 200], grade: 'low', items: ['qiPill', 'healPill', 'rareHerb', 'ironSword', 'ore', 'flyingSword', 'spiritVein', 'spiritMushroom', 'mushroomRecipe', 'clarityRecipe', 'daoFruit'], picks: 3 },
   },
   swordTomb: {
-    label: 'Fallen Sword Tomb', every: null, firstDay: 300, maxRealm: 'qi', party: 4, days: 14, danger: [120, 220], element: 'metal',
+    label: 'Fallen Sword Tomb', every: null, firstDay: 120, maxRealm: 'qi', party: 4, days: 12, danger: [230, 390], element: 'metal',
     text: 'The tomb of a sword immortal, opened once by an earthquake. It will seal itself forever after.',
     loot: { stones: [200, 500], grade: 'low', items: ['jadeSword', 'flyingSword', 'azureCloud', 'jadeSwordPlan', 'foundationRecipe', 'formationDisk', 'starIron', 'starIron', 'starSwordPlan', 'thunderWardRecipe', 'daoFruit'], picks: 2 },
   },
@@ -280,7 +283,34 @@ export const SECRET_REALMS: Record<string, RealmDef> = {
     loot: { stones: [300, 800], grade: 'low', items: ['rareHerb', 'rareHerb', 'foundationPill', 'foundationRecipe', 'goldenBell', 'spiritVein', 'serpentBile', 'serpentRecipe', 'escapePattern', 'meridianRecipe', 'daoFruit'], picks: 3 },
   },
 };
-export const ANNOUNCE_DAYS = 25; // notice before a realm opens
+// The Bottomless Rift: a ladder of ever deeper layers, so there is always a next, bigger challenge.
+const RIFT: [string, number, [number, number], [number, number], Grade, number, string[]][] = [
+  // [place, days inside, danger, stones, grade, treasures brought back, what may lie there]
+  ['a cave of cold light', 3, [80, 135], [50, 90], 'low', 2, ['ironSword', 'ironSword', 'qiPill', 'spiritMushroom', 'mushroomRecipe']],
+  ['the hanging stairs', 5, [150, 250], [90, 170], 'low', 2, ['mushroomRecipe', 'spiritMushroom', 'fangSwordPlan', 'wolfFang', 'flyingSword', 'rareHerb']],
+  ['the drowned gate', 6, [210, 340], [150, 280], 'low', 3, ['clarityRecipe', 'wolfBloodRecipe', 'goldenBell', 'serpentBile', 'jadeSword', 'rareHerb', 'thunderPattern']],
+  ['the hall of broken swords', 7, [360, 580], [260, 480], 'low', 3, ['jadeSword', 'starIron', 'foundationRecipe', 'azureCloud', 'cloudStep', 'marrowRecipe', 'formationDisk']],
+  ['the bone garden', 8, [600, 950], [5, 10], 'mid', 3, ['boneMarrow', 'starSwordPlan', 'foundationPill', 'meridianRecipe', 'daoFruit', 'insightText', 'spiritVein']],
+  ['the sunless sea', 9, [1000, 1600], [10, 20], 'mid', 3, ['daoFruit', 'meridianRecipe', 'boneSaberPlan', 'fireLotus', 'lotusRecipe', 'formationDisk', 'spiritVein']],
+  ['the sleeping dragon', 10, [1800, 3000], [20, 45], 'mid', 3, ['nineSuns', 'demonBlade', 'coreRecipe', 'longevityRecipe', 'fireLotus', 'beastEgg', 'daoFruit']],
+  ['the root of the world', 12, [3500, 6000], [50, 100], 'mid', 4, ['corePill', 'boneSaber', 'beastEgg', 'daoFruit', 'longevityPill', 'spiritVein']],
+];
+export const riftId = (layer: number) => `rift${Math.max(1, Math.min(RIFT.length, layer))}`;
+RIFT.forEach(([place, days, danger, stones, grade, picks, items], i) => {
+  SECRET_REALMS[riftId(i + 1)] = {
+    label: `Bottomless Rift, layer ${i + 1}`, icon: '🕳️', layer: i + 1, every: null, firstDay: 0, maxRealm: 'core', party: 4, days, danger, element: (['earth', 'wood', 'water', 'metal', 'earth', 'water', 'fire', 'wood'] as Element[])[i],
+    text: `The crack in the mountain behind the sect opens as far as ${place}. ${i ? 'Each layer is deadlier than the last, and richer.' : 'Nobody knows how deep it goes. Win here, and next time it opens deeper.'}`,
+    loot: { stones, grade, items, picks },
+  };
+});
+/** The first rift opens on this day; after that one opens whenever the sect would have nothing to get ready for. */
+export const RIFT_FIRST = 8;
+export const RIFT_GAP = { quiet: 30, notice: 14 };
+/** Drilling the party for an event: stones each, and the martial skill each gains. */
+export const DRILL = { cost: 10, mastery: 6 };
+/** Sharing the stones of a haul with those who won them. */
+export const SHARE = { part: 0.25, mood: 12, loyalty: 6 };
+export const ANNOUNCE_DAYS = 22; // notice before a realm opens
 export const REALM_WAIT_DAYS = 10; // days a missed realm is still open when the player returns
 
 // ---- Jobs board ----
@@ -316,7 +346,9 @@ export const RAID_CHANCE = 1 / 140;
 export const RAID_FORCE = 0.75;
 /** Rivals much stronger than your defence start to covet your sect: relations fall each month. */
 export const COVET = { ratio: 1.5, drop: 4 };
-export const TOURNAMENT_DAY = 240; // of each year
+export const TOURNAMENT_DAY = 96; // of each year
+/** A rival's three fighters together, against its strength as a sect. */
+export const TOURNAMENT_FORCE = 1.6;
 export const TOURNAMENT_PRIZES = [{ renown: 60, low: 300 }, { renown: 30, low: 120 }, { renown: 10, low: 40 }, { renown: 0, low: 0 }];
 
 // ---- Recruiting ----
