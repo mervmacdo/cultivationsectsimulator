@@ -7,6 +7,9 @@ import { Figure, REALM_LOOK, type Actor } from './figure';
 import { play } from './sound';
 
 export type Mode = 'duel' | 'party' | 'war';
+export type Place = keyof typeof PLACES;
+/** Backgrounds. `focus` is kept in view sideways; the ground starts at `ground`, both as a share of the picture. */
+const PLACES = { gate: { file: 'gate.jpg', focus: 0.575, ground: 0 }, pass: { file: 'pass.jpg', focus: 0.5, ground: 0.72 } };
 export type Side = 'left' | 'right';
 export type Point = [number, number];
 type Ease = 'out' | 'in' | 'io' | 'back' | 'line';
@@ -25,6 +28,7 @@ export class Stage {
   /** Above 1 when the player taps to hurry the scene along. */
   hurry = 1;
   mode: Mode = 'party';
+  private place: Place = 'gate';
   dot!: Texture;
   actors = new Container();
   fx = new Container();
@@ -41,6 +45,7 @@ export class Stage {
   private light = new Graphics();
   private front = new Container();
   private scene!: Sprite;
+  private scenes = new Map<Place, Texture>();
   private mist: Sprite[] = [];
   private petal = 0;
   private dead = false;
@@ -64,7 +69,7 @@ export class Stage {
   private async build(): Promise<void> {
     this.dot = soft(64, [[0, '#fff'], [0.25, 'rgba(255,255,255,.75)'], [1, 'rgba(255,255,255,0)']]);
     const fog = soft(256, [[0, 'rgba(255,255,255,.55)'], [0.5, 'rgba(255,255,255,.2)'], [1, 'rgba(255,255,255,0)']]);
-    this.scene = new Sprite(texture(await image('gate.jpg')));
+    this.scene = new Sprite();
     this.back.addChild(this.scene, this.dark);
     this.world.addChild(this.back, this.actors, this.front, this.fx);
     this.app.stage.addChild(this.world, this.light);
@@ -87,10 +92,14 @@ export class Stage {
   }
 
   // ---- who stands where -------------------------------------------------------------------------
-  async cast(mode: Mode, left: Actor[], right: Actor[]): Promise<void> {
+  async cast(mode: Mode, left: Actor[], right: Actor[], place: Place = 'gate'): Promise<void> {
     const make = (side: Side) => async (a: Actor) => ({ a, side, idle: await skin(a.art, 'idle', a.robe), act: await skin(a.art, 'act', a.robe) });
     const all = [await Promise.all(left.map(make('left'))), await Promise.all(right.map(make('right')))];
+    const ground = this.scenes.get(place) ?? texture(await image(PLACES[place].file));
     if (this.dead) return;
+    this.scenes.set(place, ground);
+    this.place = place;
+    this.scene.texture = ground;
     for (const f of [...this.left, ...this.right]) f.destroy();
     this.mode = mode;
     const row = (list: (typeof all)[number]) => list.map(({ a, side, idle, act }) => new Figure(this, a, side, { idle, act }, this.actors, true));
@@ -102,9 +111,11 @@ export class Stage {
   layout(): void {
     if (this.dead) return;
     const W = (this.W = this.app.screen.width), H = (this.H = this.app.screen.height), tall = H > W, f = (this.floor = H - 14);
-    const s = Math.max((W * 1.15) / this.scene.texture.width, (f * (tall ? 1.42 : 1.35)) / this.scene.texture.height);
+    const s = Math.max((W * (PLACES[this.place].ground ? 1.06 : 1.15)) / this.scene.texture.width, (f * (PLACES[this.place].ground ? 1.2 : tall ? 1.42 : 1.35)) / this.scene.texture.height);
     this.scene.scale.set(s);
-    this.scene.y = f + (tall ? 46 : 20) - this.scene.texture.height * s;
+    // On a wide stage a tall picture would show only its paving, so its horizon is brought down into view.
+    const high = this.scene.texture.height * s, { ground } = PLACES[this.place];
+    this.scene.y = Math.max(f + (tall ? 46 : 20) - high, ground ? f * 0.69 - ground * high : -Infinity);
     this.dark.clear().rect(-60, -60, W + 120, H + 120).fill(0xffffff);
     if (!this.dark.tint || this.dark.tint === 0xffffff) this.dark.alpha = 0;
     this.light.clear().rect(0, 0, W, H).fill(0xffffff);
@@ -160,7 +171,7 @@ export class Stage {
     this.stepSparks(dt);
     for (const f of [...this.left, ...this.right]) { f.update(this.t); f.aura(); }
     const spare = Math.max(0, this.scene.width - this.W);
-    this.scene.x = Math.min(0, Math.max(-spare, this.W * 0.56 - this.scene.width * 0.575 + Math.sin(this.t * 0.25) * 7));
+    this.scene.x = Math.min(0, Math.max(-spare, this.W * (this.place === 'gate' ? 0.56 : 0.5) - this.scene.width * PLACES[this.place].focus + Math.sin(this.t * 0.25) * 7));
     this.mist.forEach((m, i) => { m.x = this.W * (0.5 + 0.35 * Math.sin(this.t * (0.07 + i * 0.03) + i * 2)); m.alpha = [0.3, 0.4][i]; });
     this.ward?.spin(this.t);
     this.petal += dt;

@@ -154,7 +154,7 @@ export class Director {
     party.forEach((d) => this.learn(d));
     const r = s.rivals.find((x) => x.id === k.rival), best = party[0]?.realm ?? 'qi';
     const foes = k.foe === 'beast' ? [wolf(0, true)] : k.foe === 'pack' ? [0, 1, 2, 3].map((i) => wolf(i)) : [0, 1, 2].map((i) => ({ ...raider(i, r?.color ?? '#6b3a3a', best), name: r?.name ?? 'Rival' }));
-    await st.cast('party', party.map(actorOf), foes);
+    await st.cast('party', party.map(actorOf), foes, 'pass');
     if (!party.length) return;
     play('drum'); await st.wait(0.6);
     const total = Math.max(2, party.length);

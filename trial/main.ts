@@ -42,7 +42,7 @@ async function lock(fn: () => Promise<void>): Promise<void> {
 }
 const setUp = () => lock(async () => {
   st.clearBanner(); st.drop();
-  await st.cast(...cast(scene, realm));
+  await st.cast(...cast(scene, realm), scene === 'one' || scene === 'party' ? 'pass' : 'gate');
   health = 1; turn = 0;
   $('say').textContent = REALM_TEXT[realm];
   if (scene === 'duel') await st.versus(st.left[0], st.right[0], [REALM[realm], REALM[realm]]);
