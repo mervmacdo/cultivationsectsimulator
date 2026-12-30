@@ -32,4 +32,7 @@ export { bondKind, bondOf, masterOf, partyBond, regard, studentsOf } from './mem
 export type { BondKind } from './memory';
 export { partyLabel } from './calls';
 export { chosenFor, isPromised, realmBar, realmDelay, realmTaken } from './realms';
+export { battleOdds, bigEvents, daysTo, eventOdds, nextBig, partiesOut, partyFor, preps, sectIn, sectStrength, tourneyTeam } from './bigevent';
+export type { BigEvent, Odds, Prep } from './bigevent';
+export { shareOf, wanters } from './haul';
 export { claimOf, likelyReaction } from './pillclaim';

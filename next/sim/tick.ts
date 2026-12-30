@@ -26,7 +26,7 @@ export interface TickOptions {
 export function advanceDays(state: GameState, days: number, opts: TickOptions = {}): GameState {
   const s = structuredClone(state);
   for (let i = 0; i < days; i++) {
-    if (opts.interactive && (s.reveals?.length || s.reckonings?.length)) break; // something waits to be faced
+    if (opts.interactive && (s.reveals?.length || s.reckonings?.length || s.haul)) break; // something waits to be faced
     if (s.tribulation?.live || s.patriarch.trib || s.battle) break; // the world waits while the heavens strike or the walls are stormed
     step(s, !!opts.offline, !!opts.interactive);
   }

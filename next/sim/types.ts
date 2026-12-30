@@ -66,6 +66,8 @@ export interface Ambition {
 export interface Disciple {
   id: string;
   name: string;
+  /** Waiting at the gate: the day they give up and go elsewhere. */
+  leaves?: number;
   ageDays: number;
   root: Root;
   comprehension: number; // 1-10: learning and breakthrough
@@ -82,6 +84,8 @@ export interface Disciple {
   layer: number; // 1-9
   qi: number;
   post: PostId;
+  /** The order they left to stand on the walls, and return to when the attack is over. */
+  wasPost?: PostId;
   activity: Activity;
   /** What they are thinking about today, shown in the sect view. */
   thought: string;
@@ -196,6 +200,8 @@ export interface Tale {
   good: boolean;
   members: string[];
   lines: string[];
+  /** Already told on the spoils screen. */
+  told?: boolean;
 }
 
 export interface Job {
@@ -305,6 +311,8 @@ export interface Battle {
   /** Allies who have joined the line. */
   allies: string[];
   report: string[];
+  /** The stores before the battle, to show what it won. */
+  had?: { stones: number; renown: number; items: Record<string, number> };
   last: { tactic: BattleTactic; move: BattleMove; hit: number; hurt: number; duel?: 'won' | 'lost'; duelist?: string } | null;
   /** 'fallen': the sect is lost and waits for you to choose who escapes. */
   done: 'won' | 'lost' | 'fallen' | null;
@@ -357,6 +365,23 @@ export interface Skirmish {
   /** The one who was cut down. */
   hurt?: string;
   text: string;
+}
+
+/** What an event brought home, laid out for the patriarch to share. The clock waits for it. */
+export interface Haul {
+  title: string;
+  outcome: string;
+  good: boolean;
+  lines: string[];
+  /** Those who went, and their names in case some did not return. */
+  memberIds: string[];
+  names: string[];
+  items: Record<string, number>;
+  stones: number;
+  renown: number;
+  given: string[];
+  /** New things among them (reveal keys), shown here instead of one by one. */
+  fresh?: string[];
 }
 
 /** What the patriarch gives their days to. */
@@ -462,6 +487,15 @@ export interface GameState {
   tribulation: Tribulation | null;
   /** An attack on the sect being fought right now. The clock waits for it. */
   battle?: Battle;
+  haul?: Haul;
+  /** The player has seen the offer to begin again (new sects never need it). */
+  begun?: boolean;
+  /** The big event the sect has already drilled for. */
+  drilled?: string;
+  /** How the sect stood after the last big event, to show what has grown since. */
+  mark?: { day: number; strength: number; disciples: number };
+  /** The layer of the Bottomless Rift that opens next, from 1. */
+  riftLayer?: number;
   /** A fight a travelling party just had, waiting to be shown. Already decided. */
   skirmish?: Skirmish;
   events: PendingEvent[];

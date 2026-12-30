@@ -45,6 +45,7 @@ describe('disciples run their own day', () => {
   it('gardeners grow herbs and hunters bring stones', () => {
     let s = newGame(6);
     s.events = [];
+    for (const d of s.disciples) if (d.post === 'alchemist') d.post = 'none'; // or the herbs go straight into pills
     const herbs = s.items.herb;
     s = advanceDays(s, 20);
     expect(s.items.herb).toBeGreaterThan(herbs);

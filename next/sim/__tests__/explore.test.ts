@@ -28,6 +28,8 @@ describe('exploring', () => {
     for (const seed of [91, 92, 93, 94, 95]) {
       let s = newGame(seed);
       s.renown = 500;
+      s.buildings.alchemy = 0; // no healing pills waiting at home
+      s.items.healPill = 0;
       const ids = s.disciples.slice(0, 2).map((d) => d.id);
       s = ok(sendExplore(s, 'emberPeak', ids, 'treasure'));
       s = advanceDays(s, 20);

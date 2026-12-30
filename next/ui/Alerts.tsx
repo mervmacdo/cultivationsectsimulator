@@ -1,11 +1,11 @@
 // Pop-up alerts in the top-right corner, visible whatever panel is open. They fire once per thing:
 // a new event to decide, a disciple ready to break through, a realm/auction/tournament announced or about to open.
 import { useEffect, useRef, useState } from 'react';
-import { chosenFor, realmDelay, realmTaken, BUILDINGS, buildCost, canBuild, recoveryDays, ITEMS, NEXT_REALM, POSTS, REALMS, SECRET_REALMS, atPeak, breakthroughReady, allianceNeeds, SECT_RANKS, eventView, idleWorkshops, rankGoals, stonesValue, monthlyCosts, type GameState } from '../sim';
+import { GATE, chosenFor, realmDelay, realmTaken, BUILDINGS, buildCost, canBuild, recoveryDays, ITEMS, NEXT_REALM, POSTS, REALMS, SECRET_REALMS, atPeak, breakthroughReady, allianceNeeds, SECT_RANKS, eventView, idleWorkshops, rankGoals, stonesValue, monthlyCosts, type GameState } from '../sim';
 
 import { bestFor } from './panels/Explore';
 
-export type AlertTarget = 'tale' | 'event' | 'calendar' | 'disciple' | 'news' | 'rank' | 'world' | 'post' | 'build';
+export type AlertTarget = 'tale' | 'event' | 'calendar' | 'disciple' | 'news' | 'rank' | 'world' | 'post' | 'build' | 'gate';
 export interface Alert { key: string; icon: string; text: string; target: AlertTarget; ref?: string; urgent: boolean; at: number }
 
 const SOON = 6;
@@ -36,6 +36,9 @@ function candidates(s: GameState): Omit<Alert, 'at'>[] {
     const d = bestFor(s, 'healer');
     if (d) out.push({ key: `healer-${s.buildings.infirmary}`, icon: '🩺', text: `The infirmary has no physician. ${d.name} (now ${POSTS[d.post].label}) could treat the injured.`, target: 'post', ref: `healer:${d.id}`, urgent: false });
   }
+  // Newcomers at the gate, once per group.
+  const came = s.candidates.filter((c) => c.leaves !== undefined && c.leaves - GATE.stays > s.day - 3);
+  if (came.length) out.push({ key: `gate-${came[came.length - 1].leaves}`, icon: '🚪', text: `${came.map((c) => c.name).join(', ')} ${came.length > 1 ? 'wait' : 'waits'} at the gate, hoping to join.`, target: 'gate', urgent: false });
   for (const e of s.events) {
     const urgent = ['raid', 'bandits', 'war', 'creditors'].includes(e.kind) || e.kind === 'fallen' || e.kind === 'call' || e.kind === 'pillClaim' || e.kind === 'theft';
     out.push({ key: `ev-${e.id}`, icon: ['raid', 'bandits', 'war'].includes(e.kind) ? '⚔️' : e.kind === 'creditors' ? '💸' : e.kind === 'fallen' ? '🔥' : e.kind === 'call' ? '📨' : e.kind === 'pillClaim' ? '🌕' : '❗', text: eventView(s, e).title.replace(/^(📨|🌕) /, ''), target: 'event', urgent });
@@ -48,13 +51,13 @@ function candidates(s: GameState): Omit<Alert, 'at'>[] {
     if (c.kind === 'realm' && s.day >= c.opens && s.day < c.closes && !sent) {
       const left = c.closes - s.day;
       const last = left <= 3;
-      out.push({ key: `cal-o-${c.id}${last ? '-last' : ''}`, icon: '🌀', text: `${name} is open and none of yours are inside. It seals in ${left} day${left === 1 ? '' : 's'}.`, target: 'calendar', urgent: true });
+      out.push({ key: `cal-o-${c.id}${last ? '-last' : ''}`, icon: '🌀', text: `${name} is open and none of yours are inside. It seals in ${left} day${left === 1 ? '' : 's'}.`, target: 'calendar', ref: c.id, urgent: true });
     }
     if (s.day >= c.opens) continue;
-    out.push({ key: `cal-a-${c.id}`, icon: '📅', text: `${name} opens in ${c.opens - s.day} days.`, target: 'calendar', urgent: false });
+    out.push({ key: `cal-a-${c.id}`, icon: '📅', text: `${name} opens in ${c.opens - s.day} days.`, target: 'calendar', ref: c.id, urgent: false });
     if (c.opens - s.day <= SOON && !sent) {
       const tail = c.kind === 'realm' ? (chosen.length ? ` ${chosen.map((d) => `${d.name}${realmDelay(d) ? ` (${realmDelay(d)})` : ''}`).join(', ')} will go.` : ' No party chosen yet.') : c.kind === 'auction' ? ' Set your bids.' : '';
-      out.push({ key: `cal-s-${c.id}`, icon: '⏳', text: `${name} opens in ${c.opens - s.day} days.${tail}`, target: 'calendar', urgent: c.kind === 'realm' && (!chosen.length || chosen.some((d) => !!realmDelay(d))) });
+      out.push({ key: `cal-s-${c.id}`, icon: '⏳', text: `${name} opens in ${c.opens - s.day} days.${tail}`, target: 'calendar', ref: c.id, urgent: c.kind === 'realm' && (!chosen.length || chosen.some((d) => !!realmDelay(d))) });
     }
   }
   // Money trouble: warn in the last days of the month if next month's costs can't be met.
@@ -71,7 +74,7 @@ function candidates(s: GameState): Omit<Alert, 'at'>[] {
   const goals = rankGoals(s);
   const rank = s.sectRank ?? 0;
   if (goals.length && goals.every((g) => g.done) && !s.trial && (s.trialAfter ?? 0) <= s.day) out.push({ key: `rank-${rank}-${s.trialAfter ?? 0}`, icon: '🎌', text: `Every goal is met. The sect can take its trial to become a ${SECT_RANKS[rank + 1].label}.`, target: 'rank', urgent: false });
-  for (const t of s.tales ?? []) if (t.day >= s.day - 6) out.push({ key: `tale-${t.id}`, icon: t.good ? '🎉' : '🩸', text: `${t.members.join(', ')} ${t.members.length > 1 ? 'are' : 'is'} back from ${t.title}: ${t.outcome.toLowerCase()}.`, target: 'tale', ref: t.id, urgent: false });
+  for (const t of s.tales ?? []) if (!t.told && t.day >= s.day - 6) out.push({ key: `tale-${t.id}`, icon: t.good ? '🎉' : '🩸', text: `${t.members.join(', ')} ${t.members.length > 1 ? 'are' : 'is'} back from ${t.title}: ${t.outcome.toLowerCase()}.`, target: 'tale', ref: t.id, urgent: false });
   // Results: a building finished, a party home.
   for (const n of s.news ?? []) if (n.day >= s.day - 3) out.push({ key: `news-${n.id}`, icon: n.icon, text: n.text, target: 'news', urgent: false });
   // A week after an order is given, report what it has produced, so the choice visibly pays off (or doesn't).
@@ -123,7 +126,7 @@ export function Toasts({ alerts, onOpen, onDismiss }: { alerts: Alert[]; onOpen:
         <div key={a.key} className={`toast ${a.urgent ? 'urgent' : ''}`}>
           <span className="ticon">{a.icon}</span>
           <span className="ttext">{a.text}</span>
-          {a.target !== 'news' && <button className="primary small" onClick={() => { onOpen(a); onDismiss(a.key); }}>{a.target === 'calendar' ? 'Open calendar' : a.target === 'disciple' ? 'See them' : a.target === 'rank' ? 'See trial' : a.target === 'build' ? 'See it' : a.target === 'post' ? 'Give the order' : a.target === 'tale' ? 'Hear the story' : 'Decide'}</button>}
+          {a.target !== 'news' && <button className="primary small" onClick={() => { onOpen(a); onDismiss(a.key); }}>{a.target === 'calendar' ? (a.ref ? 'Get ready' : 'Open calendar') : a.target === 'disciple' ? 'See them' : a.target === 'rank' ? 'See trial' : a.target === 'build' ? 'See it' : a.target === 'post' ? 'Give the order' : a.target === 'tale' ? 'Hear the story' : a.target === 'gate' ? 'Meet them' : 'Decide'}</button>}
           <button className="link" aria-label="Dismiss" onClick={() => onDismiss(a.key)}>✕</button>
         </div>
       ))}

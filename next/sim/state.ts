@@ -6,7 +6,7 @@ import { chance, pick, randInt, weighted } from './rng';
 import { rollPersona } from './persona';
 import { seedBonds } from './memory';
 import { knowAll } from './newthings';
-import type { BuildingId, Disciple, GameState, LogTone, Talent, Trait } from './types';
+import type { BuildingId, Disciple, GameState, LogTone, PostId, Talent, Trait } from './types';
 
 export function log(s: GameState, text: string, tone: LogTone = 'info'): void {
   s.log.push({ day: s.day, text, tone });
@@ -87,7 +87,7 @@ export function newGame(seed = Date.now() >>> 0): GameState {
     stones: { low: 300, mid: 0, high: 0 },
     items: { ...STARTING_ITEMS },
     renown: 0,
-    buildings: { hall: 1, dorms: 0, array: 0, garden: 1, alchemy: 0, forge: 0, library: 0, talismanRoom: 0, infirmary: 0, wall: 0 },
+    buildings: { hall: 1, dorms: 0, array: 0, garden: 1, alchemy: 1, forge: 0, library: 0, talismanRoom: 0, infirmary: 0, wall: 0 },
     construction: null,
     disciples: [],
     candidates: [],
@@ -109,15 +109,23 @@ export function newGame(seed = Date.now() >>> 0): GameState {
     doneRealms: [],
     log: [],
     sectRank: 0,
+    begun: true,
     patriarch: { realm: 'qi', layer: 7, qi: 0, stance: 'govern', dao: null, hurt: 0 },
   };
-  for (let i = 0; i < 4; i++) s.disciples.push(makeDisciple(s));
-  // A balanced start: one of each core job is easy to fill.
-  s.disciples[0].post = 'gardener';
-  s.disciples[1].post = 'hunter';
+  // A balanced start: a gardener, a hunter, an alchemist and one free to train, so every start has a party
+  // worth sending and something for each to do. Who they are is still up to fate.
+  for (const [post, talents, layer] of [['gardener', ['alchemy', 'beast', 'talisman'], 2], ['hunter', ['sword', 'beast', 'body'], 3], ['alchemist', ['alchemy', 'formation', 'talisman'], 1], ['none', ['sword', 'body'], 3]] as [PostId, Talent[], number][]) {
+    let d = makeDisciple(s);
+    for (let k = 0; k < 40 && !(talents.includes(d.talent) && d.root !== 'mortal'); k++) d = makeDisciple(s);
+    d.layer = layer;
+    d.spirit = Math.round(SPIRIT.max.qi * (1 + SPIRIT.perLayer * (layer - 1)));
+    d.post = post;
+    s.disciples.push(d);
+  }
   for (let i = 0; i < 3; i++) s.candidates.push(makeDisciple(s));
   seedBonds(s);
   knowAll(s);
+  s.seen = [...(s.seen ?? []), 'realm:rift1']; // the opening screen is already about it
   log(s, `${s.sectName} is founded in a quiet mountain valley. Four disciples kneel before you.`, 'big');
   return s;
 }

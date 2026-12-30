@@ -6,6 +6,7 @@ const ok = (r: ActionResult): GameState => { if (!r.ok) throw new Error(r.error)
 /** A master alchemist, plenty of everything, and disciples who buy every Qi Pill as it is brewed. */
 function workshop(seed: number, targets: Record<string, number>): GameState {
   const s = newGame(seed);
+  for (const d of s.disciples) d.post = 'none';
   s.truceUntil = 9999;
   s.buildings.alchemy = 2;
   Object.assign(s.items, { herb: 5000, rareHerb: 500, demonCore: 500, foundationRecipe: 1, coreRecipe: 1 });

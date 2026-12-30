@@ -11,7 +11,8 @@ describe('sect ranks', () => {
   it('a new sect must earn its workshops and farther hunting grounds', () => {
     const s = newGame(50);
     s.stones.low = 5000;
-    expect(build(s, 'forge').ok).toBe(false);
+    expect(build(s, 'talismanRoom').ok).toBe(false);
+    expect(build(s, 'forge').ok).toBe(true); // brewing and forging are how a new sect prepares for its first events
     expect(setHuntGround({ ...s, renown: 500 }, 'wolfRidge').ok).toBe(false);
     expect(build(s, 'wall').ok).toBe(true);
   });

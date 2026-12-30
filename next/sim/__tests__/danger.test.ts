@@ -20,7 +20,7 @@ describe('a new sect is in danger', () => {
   it('bandits are seen within the first two weeks, warned about, and strike if nothing is done', () => {
     let s = newGame(5);
     expect(comingAttacks(s)[0].kind).toBe('bandits');
-    s = watchDays(s, 8);
+    s = watchDays(s, 12);
     const e = s.events.find((x) => x.kind === 'bandits')!;
     expect(threats(s)[0]).toMatchObject({ level: 2, to: 'event' });
     expect(comingAttacks(s)[0]).toMatchObject({ eventId: e.id, opens: e.expires });
@@ -36,7 +36,7 @@ describe('a new sect is in danger', () => {
       return Number(advanceDays(s, 1).events.find((x) => x.kind === 'bandits')!.ref);
     };
     expect(force(1)).toBeGreaterThan(force(0));
-    let s = watchDays(newGame(6), 8);
+    let s = watchDays(newGame(6), 12);
     s = ok(chooseEvent(s, s.events.find((x) => x.kind === 'bandits')!.id, 1));
     expect(s.banditsPaid).toBe(1);
     expect(s.events.some((x) => x.kind === 'bandits')).toBe(false);

@@ -82,6 +82,7 @@ it('even a heavenly root needs over four months to reach the peak of Qi Condensa
   let s = newGame(7);
   const d = s.disciples[0];
   Object.assign(d, { root: 'heavenly', elements: ['fire'], traits: [], layer: 1, qi: 0, post: 'none' });
+  s.truceUntil = 999; // no bandits: this is about how fast they grow, not whether they live
   s = advanceDays(s, 120);
   expect(s.disciples.find((x) => x.id === d.id)!.layer).toBeLessThan(9);
 });
