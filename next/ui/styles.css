@@ -737,3 +737,4 @@ button.big { display: block; width: 100%; min-height: 48px; font-size: 1rem; mar
 .warCard .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .warCard .chips button { min-height: 38px; }
 .warCard .chips button.on { background: #8f1d1d; color: #fff; }
+#gate { scroll-margin-top: 120px; }

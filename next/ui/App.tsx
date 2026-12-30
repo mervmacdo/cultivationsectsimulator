@@ -85,12 +85,13 @@ function Game({ initial }: { initial: Boot }) {
   const onUrgent = useCallback(() => { if (autoRef.current) setSpeed(0); }, [setSpeed]);
   const { alerts, dismiss } = useAlerts(state, onUrgent);
   const giveOrder = (ref: string) => { const [post, id] = ref.split(':'); run((s) => setPost(s, id, post as PostId)); };
-  const openAlert = (a: Alert) => (a.target === 'post' ? giveOrder(a.ref!) : a.target === 'build' ? openBuild(a.ref!) : a.target === 'tale' ? setTale(a.ref ?? null) : a.target === 'rank' ? setTab('build') : a.target === 'world' ? setTab('world') : a.target === 'calendar' ? (a.ref ? openNext(a.ref) : openCalendar()) : a.target === 'disciple' ? select(a.ref ?? null) : setFlash((n) => n + 1));
+  const openAlert = (a: Alert) => (a.target === 'post' ? giveOrder(a.ref!) : a.target === 'build' ? openBuild(a.ref!) : a.target === 'tale' ? setTale(a.ref ?? null) : a.target === 'gate' ? openGate() : a.target === 'rank' ? setTab('build') : a.target === 'world' ? setTab('world') : a.target === 'calendar' ? (a.ref ? openNext(a.ref) : openCalendar()) : a.target === 'disciple' ? select(a.ref ?? null) : setFlash((n) => n + 1));
   /** On a phone the calendar sits below the view: bring it up, or tapping an alert seems to do nothing. */
   const openCalendar = () => {
     setTab('calendar');
     if (window.matchMedia('(max-width: 820px)').matches) setTimeout(() => document.querySelector('.side')?.scrollIntoView({ behavior: 'smooth' }), 50);
   };
+  const openGate = () => { setTab('disciples'); setTimeout(() => document.getElementById('gate')?.scrollIntoView({ behavior: 'smooth' }), 60); };
   const openBuild = (b: string) => {
     setTab('build');
     setTimeout(() => {

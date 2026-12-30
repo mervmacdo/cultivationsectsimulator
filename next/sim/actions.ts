@@ -37,6 +37,7 @@ export function recruit(state: GameState, id: string): ActionResult {
     if (s.disciples.length >= capacity(s)) return 'No room. Build more dormitories.';
     if (!pay(s, RECRUIT_COST)) return `Recruiting costs ${RECRUIT_COST} stones.`;
     s.candidates = s.candidates.filter((x) => x !== c);
+    delete c.leaves;
     s.disciples.push(c);
     log(s, `${c.name} joins the sect as an outer disciple.`, 'good');
   });

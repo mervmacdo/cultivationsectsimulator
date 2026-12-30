@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  BACKGROUNDS, POSTS, RANK_LABEL, RECRUIT_COST, STIPEND_EXPECTED, STIPEND_OPTIONS, TALENTS, TRAITS, capacity, dismiss,
+  BACKGROUNDS, GATE, POSTS, RANK_LABEL, RECRUIT_COST, STIPEND_EXPECTED, STIPEND_OPTIONS, TALENTS, TRAITS, capacity, dismiss,
   power, rankOf, recruit, realmIndex, setPolicies, setPost, type PostId, type Rank,
 } from '../../sim';
 import { IdleWorkshops } from '../Workshops';
@@ -64,17 +64,19 @@ export function DisciplesPanel({ state, run, onSelect }: PanelProps & { onSelect
         ))}
       </div>
 
-      <h3>At the gate</h3>
+      <h3 id="gate">At the gate <span className="muted small">{state.disciples.length} of {capacity(state)} places filled</span></h3>
+      {state.disciples.length >= capacity(state) && state.candidates.length > 0 && <p className="small bad">The dormitories are full. Raise them under Build & rank, or nobody new can join.</p>}
       {state.candidates.length === 0 ? (
-        <p className="empty">No one is waiting. New hopefuls arrive mid-month.</p>
+        <p className="empty">No one is waiting. New hopefuls come every {GATE.every} days.</p>
       ) : (
         <div className="cards">
-          {state.candidates.map((c) => (
+          {[...state.candidates].reverse().map((c) => (
             <div key={c.id} className="card">
               <DiscipleHead d={c} size={56} />
               <div className="small muted">
                 {BACKGROUNDS[c.background].perk}. {TALENTS[c.talent].label} talent · {c.traits.map((t) => `${t}: ${TRAITS[t]}`).join('; ')}
               </div>
+              {c.leaves !== undefined && <div className="small muted">⏳ Leaves in {Math.max(1, c.leaves - state.day)} days</div>}
               <button className="primary" onClick={() => run((s) => recruit(s, c.id))} disabled={state.disciples.length >= capacity(state)}>
                 Recruit · {RECRUIT_COST} 💠
               </button>

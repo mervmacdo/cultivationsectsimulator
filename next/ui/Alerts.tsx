@@ -1,11 +1,11 @@
 // Pop-up alerts in the top-right corner, visible whatever panel is open. They fire once per thing:
 // a new event to decide, a disciple ready to break through, a realm/auction/tournament announced or about to open.
 import { useEffect, useRef, useState } from 'react';
-import { chosenFor, realmDelay, realmTaken, BUILDINGS, buildCost, canBuild, recoveryDays, ITEMS, NEXT_REALM, POSTS, REALMS, SECRET_REALMS, atPeak, breakthroughReady, allianceNeeds, SECT_RANKS, eventView, idleWorkshops, rankGoals, stonesValue, monthlyCosts, type GameState } from '../sim';
+import { GATE, chosenFor, realmDelay, realmTaken, BUILDINGS, buildCost, canBuild, recoveryDays, ITEMS, NEXT_REALM, POSTS, REALMS, SECRET_REALMS, atPeak, breakthroughReady, allianceNeeds, SECT_RANKS, eventView, idleWorkshops, rankGoals, stonesValue, monthlyCosts, type GameState } from '../sim';
 
 import { bestFor } from './panels/Explore';
 
-export type AlertTarget = 'tale' | 'event' | 'calendar' | 'disciple' | 'news' | 'rank' | 'world' | 'post' | 'build';
+export type AlertTarget = 'tale' | 'event' | 'calendar' | 'disciple' | 'news' | 'rank' | 'world' | 'post' | 'build' | 'gate';
 export interface Alert { key: string; icon: string; text: string; target: AlertTarget; ref?: string; urgent: boolean; at: number }
 
 const SOON = 6;
@@ -36,6 +36,9 @@ function candidates(s: GameState): Omit<Alert, 'at'>[] {
     const d = bestFor(s, 'healer');
     if (d) out.push({ key: `healer-${s.buildings.infirmary}`, icon: '🩺', text: `The infirmary has no physician. ${d.name} (now ${POSTS[d.post].label}) could treat the injured.`, target: 'post', ref: `healer:${d.id}`, urgent: false });
   }
+  // Newcomers at the gate, once per group.
+  const came = s.candidates.filter((c) => c.leaves !== undefined && c.leaves - GATE.stays > s.day - 3);
+  if (came.length) out.push({ key: `gate-${came[came.length - 1].leaves}`, icon: '🚪', text: `${came.map((c) => c.name).join(', ')} ${came.length > 1 ? 'wait' : 'waits'} at the gate, hoping to join.`, target: 'gate', urgent: false });
   for (const e of s.events) {
     const urgent = ['raid', 'bandits', 'war', 'creditors'].includes(e.kind) || e.kind === 'fallen' || e.kind === 'call' || e.kind === 'pillClaim' || e.kind === 'theft';
     out.push({ key: `ev-${e.id}`, icon: ['raid', 'bandits', 'war'].includes(e.kind) ? '⚔️' : e.kind === 'creditors' ? '💸' : e.kind === 'fallen' ? '🔥' : e.kind === 'call' ? '📨' : e.kind === 'pillClaim' ? '🌕' : '❗', text: eventView(s, e).title.replace(/^(📨|🌕) /, ''), target: 'event', urgent });
@@ -123,7 +126,7 @@ export function Toasts({ alerts, onOpen, onDismiss }: { alerts: Alert[]; onOpen:
         <div key={a.key} className={`toast ${a.urgent ? 'urgent' : ''}`}>
           <span className="ticon">{a.icon}</span>
           <span className="ttext">{a.text}</span>
-          {a.target !== 'news' && <button className="primary small" onClick={() => { onOpen(a); onDismiss(a.key); }}>{a.target === 'calendar' ? (a.ref ? 'Get ready' : 'Open calendar') : a.target === 'disciple' ? 'See them' : a.target === 'rank' ? 'See trial' : a.target === 'build' ? 'See it' : a.target === 'post' ? 'Give the order' : a.target === 'tale' ? 'Hear the story' : 'Decide'}</button>}
+          {a.target !== 'news' && <button className="primary small" onClick={() => { onOpen(a); onDismiss(a.key); }}>{a.target === 'calendar' ? (a.ref ? 'Get ready' : 'Open calendar') : a.target === 'disciple' ? 'See them' : a.target === 'rank' ? 'See trial' : a.target === 'build' ? 'See it' : a.target === 'post' ? 'Give the order' : a.target === 'tale' ? 'Hear the story' : a.target === 'gate' ? 'Meet them' : 'Decide'}</button>}
           <button className="link" aria-label="Dismiss" onClick={() => onDismiss(a.key)}>✕</button>
         </div>
       ))}

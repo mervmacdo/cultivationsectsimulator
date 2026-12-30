@@ -66,6 +66,8 @@ export interface Ambition {
 export interface Disciple {
   id: string;
   name: string;
+  /** Waiting at the gate: the day they give up and go elsewhere. */
+  leaves?: number;
   ageDays: number;
   root: Root;
   comprehension: number; // 1-10: learning and breakthrough

@@ -101,7 +101,7 @@ export interface PostInfo {
 }
 export const POSTS: Record<PostId, PostInfo> = {
   none: { label: 'Secluded cultivation', icon: '🧘', suits: [], text: 'No post. Cultivates 25% faster.' },
-  gate: { label: 'Gate guard', icon: '🛡️', suits: ['body', 'sword'], staysHome: true, text: 'Screens candidates (one more each month), halves poaching, fights raids.' },
+  gate: { label: 'Gate guard', icon: '🛡️', suits: ['body', 'sword'], staysHome: true, text: 'Brings one more hopeful to the gate each month, halves poaching, fights raids.' },
   guardian: { label: 'Sect guardian', icon: '🏯', suits: ['sword', 'body'], staysHome: true, text: 'Defends the sect at 1.5x power and can protect a tribulation. Never sent away.' },
   gardener: { label: 'Herb gardener', icon: '🌿', suits: ['alchemy', 'beast'], needs: 'garden', text: 'Grows herbs, and now and then a rare spirit herb.' },
   alchemist: { label: 'Alchemist', icon: '⚗️', suits: ['alchemy'], needs: 'alchemy', text: 'Brews pills from known recipes toward your stock targets.' },
@@ -363,6 +363,8 @@ export const TOURNAMENT_PRIZES = [{ renown: 60, low: 300 }, { renown: 30, low: 1
 
 // ---- Recruiting ----
 export const RECRUIT_COST = 30;
+/** Hopefuls at the gate: a group arrives every so many days, and each waits this long before trying another sect. */
+export const GATE = { every: 10, stays: 20, extra: 1 / 3 };
 export const ROOT_WEIGHTS: Record<Root, number> = { mortal: 30, common: 50, good: 17, heavenly: 3 };
 
 // ---- Events ----

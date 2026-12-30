@@ -3,7 +3,7 @@
 import { apprenticePair, bondsMonth, farewell, remember } from './memory';
 import { callDays } from './calls';
 import {
-  BANDITS, PATRIARCH, RIVALRY, TIDE_DRAWN, ALLOTMENT, ALLIANCE, ANNOUNCE_DAYS, RAID_GRACE, AUCTION_EVERY, BANKRUPT_AFTER, DILEMMA_CHANCE, GRUDGE, COVET, DISASTER_CHANCE, RUIN_AFTER, TIDE, UPKEEP, AUCTION_FIRST, AUCTION_POOL, BUILDINGS, DAYS_PER_MONTH, DAYS_PER_YEAR, HOSTILE, ITEMS,
+  GATE, BANDITS, PATRIARCH, RIVALRY, TIDE_DRAWN, ALLOTMENT, ALLIANCE, ANNOUNCE_DAYS, RAID_GRACE, AUCTION_EVERY, BANKRUPT_AFTER, DILEMMA_CHANCE, GRUDGE, COVET, DISASTER_CHANCE, RUIN_AFTER, TIDE, UPKEEP, AUCTION_FIRST, AUCTION_POOL, BUILDINGS, DAYS_PER_MONTH, DAYS_PER_YEAR, HOSTILE, ITEMS,
   JOB_TEMPLATES, JOBS_ON_BOARD, MARKET_POOL, MARKET_SIZE, RAID_CHANCE, SECRET_REALMS, RIFT_FIRST, RIFT_GAP, riftId, STIPEND_EXPECTED, TOURNAMENT_DAY, TOURNAMENT_FORCE,
   TOURNAMENT_PRIZES, REALM_WAIT_DAYS } from './data';
 import { pushEvent } from './events';
@@ -37,7 +37,7 @@ export function worldDay(s: GameState, offline: boolean, live = false): void {
 
   const dom = s.day % DAYS_PER_MONTH;
   if (dom === 1) payStipends(s, offline);
-  if (dom === 15) newCandidates(s);
+  gateDay(s);
   if (dom === 25) bondsMonth(s);
   if (dom === 22 && s.events.length < 3 && chance(s, 0.5)) {
     const pair = apprenticePair(s);
@@ -227,10 +227,22 @@ function payStipends(s: GameState, offline: boolean): void {
   if (short) log(s, `The treasury could not pay ${short} stipend${short > 1 ? 's' : ''}. Mood falls.`, 'bad');
 }
 
-function newCandidates(s: GameState): void {
-  const n = randInt(s, 1, 3) + (onPost(s, 'gate').length ? 1 : 0) + (s.renown >= 100 ? 1 : 0) + (s.renown >= 400 ? 1 : 0);
-  s.candidates = Array.from({ length: n }, () => makeDisciple(s));
-  log(s, `${n} young hopeful${n > 1 ? 's climb' : ' climbs'} the mountain path to the gate.`, 'info');
+/** Hopefuls come in small groups all month and leave on their own, so the gate is never the same faces for long. */
+function gateDay(s: GameState): void {
+  const gone = s.candidates.filter((c) => c.leaves !== undefined && s.day >= c.leaves);
+  if (gone.length) {
+    s.candidates = s.candidates.filter((c) => !gone.includes(c));
+    log(s, `${gone.map((c) => c.name).join(', ')} waited long enough and left to try another sect.`, 'info');
+  }
+  if (s.day % GATE.every === 5) {
+    const draws = [onPost(s, 'gate').length > 0, s.renown >= 100, s.renown >= 400];
+    const n = 1 + draws.filter((d) => d && chance(s, GATE.extra)).length;
+    const fresh = Array.from({ length: n }, () => makeDisciple(s));
+    s.candidates.push(...fresh);
+    log(s, `${fresh.map((c) => c.name).join(', ')} climb${n > 1 ? '' : 's'} the mountain path and wait${n > 1 ? '' : 's'} at the gate.`, 'info');
+  }
+  // Also those who came another way, or were already waiting in an older save.
+  for (const c of s.candidates) c.leaves ??= s.day + GATE.stays;
 }
 
 function refreshJobs(s: GameState): void {
