@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import {
   ITEMS, OUTCOMES, defence, tideForce, POSTS, REALMS, SECRET_REALMS, dateLabel, isAvailable, partyPower, power, sendToJob,
-  chosenFor, planRealm, realmBar, realmDelay, sendToRealm, setBid, type CalendarEntry, type Disciple, type GameState, type PartyOrder,
+  chosenFor, eventBar, workBar, planRealm, realmBar, realmDelay, sendToRealm, setBid, type CalendarEntry, type Disciple, type GameState, type PartyOrder,
 } from '../../sim';
 import { type PanelProps } from '../common';
-import { OnTheRoad, OrderPicker } from '../Tales';
+import { ArmsButton, OnTheRoad, OrderPicker } from '../Tales';
 import { BondNote } from './Explore';
 
 function likely(ratio: number) {
@@ -63,8 +63,9 @@ function RealmParty({ state, run, c }: { state: GameState; run: PanelProps['run'
           {late.length > 0 && <div className="bad">{late.map((d) => `${d.name}: ${realmBar(d, c.ref) ?? realmDelay(d)}`).join('. ')}. Anyone not able to leave {isOpen ? 'today' : 'that day'} stays behind.</div>}
         </div>
       )}
+      {open && <ArmsButton state={state} run={run} />}
       {open && (
-        <PartyPicker state={state} max={r.party} bar={(d) => realmBar(d, c.ref)} pick={pick}
+        <PartyPicker state={state} max={r.party} bar={(d) => realmBar(d, c.ref) ?? (chosen.includes(d) ? null : eventBar(state, d))} pick={pick}
           onChange={(p) => { setOrder(p.order); run((s) => planRealm(s, c.id, p.ids, p.order), true); }} />
       )}
       <div className="row">
@@ -82,7 +83,7 @@ function RealmParty({ state, run, c }: { state: GameState; run: PanelProps['run'
 function JobParty({ state, run, id, onSent }: { state: GameState; run: PanelProps['run']; id: string; onSent: () => void }) {
   const [pick, setPick] = useState<Pick>({ ids: [], order: 'together' });
   const party = state.disciples.filter((d) => pick.ids.includes(d.id));
-  const bar = (d: Disciple) => realmDelay(d) ?? (POSTS[d.post].staysHome ? `stays home as ${POSTS[d.post].label.toLowerCase()}` : d.hallElder ? 'stays home as an elder' : null);
+  const bar = (d: Disciple) => realmDelay(d) ?? (POSTS[d.post].staysHome ? `stays home as ${POSTS[d.post].label.toLowerCase()}` : d.hallElder ? 'stays home as an elder' : workBar(state, d));
   return (
     <>
       <PartyPicker state={state} max={4} bar={bar} pick={pick} onChange={setPick} />

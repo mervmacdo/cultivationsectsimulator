@@ -1,7 +1,7 @@
 // Going out: where the hunters hunt, how the herb garden grows, and sending a chosen party to explore.
 import { useState } from 'react';
 import {
-  EXPLORE_PARTY, EXPLORE_SITES, HUNT_GROUNDS, ITEMS, OUTCOMES, POSTS, aptitude, canHunt, isAvailable, partyPower, postForecast,
+  EXPLORE_PARTY, EXPLORE_SITES, HUNT_GROUNDS, ITEMS, OUTCOMES, POSTS, aptitude, canHunt, isAvailable, workBar, partyPower, postForecast,
   sendExplore, setHuntGround, setPost, type Disciple, type GameState, type PartyOrder, type PostId,
   partyBond,
 } from '../../sim';
@@ -14,7 +14,7 @@ export function bestFor(s: GameState, post: PostId): Disciple | undefined {
   // Not the only one on their order, if anyone else will do.
   const only = (d: Disciple) => Number(s.disciples.filter((o) => o.post === d.post).length === 1);
   return s.disciples
-    .filter((d) => isAvailable(d) && !d.hallElder && d.post !== post && !POSTS[d.post].staysHome && (!POSTS[post].minRealm || d.realm !== 'qi'))
+    .filter((d) => isAvailable(d) && !d.hallElder && d.post !== post && !POSTS[d.post].staysHome && (!POSTS[post].minRealm || d.realm !== 'qi') && !(['hunter', 'mission'].includes(post) && workBar(s, d)))
     .sort((a, b) => Number(b.post === 'none') - Number(a.post === 'none') || only(a) - only(b) || aptitude(b, post) - aptitude(a, post))[0];
 }
 
@@ -30,7 +30,7 @@ export function ExplorePanel({ state, run }: PanelProps) {
     const d = bestFor(state, post);
     if (d) run((s) => setPost(s, d.id, post));
   };
-  const free = state.disciples.filter((d) => isAvailable(d) && !d.hallElder && !POSTS[d.post].staysHome);
+  const free = state.disciples.filter((d) => isAvailable(d) && !d.hallElder && !POSTS[d.post].staysHome).sort((a, b) => Number(!!workBar(state, a)) - Number(!!workBar(state, b)));
   const chosen = party.map((id) => state.disciples.find((d) => d.id === id)).filter((d): d is Disciple => !!d && isAvailable(d));
 
   return (
@@ -86,9 +86,9 @@ export function ExplorePanel({ state, run }: PanelProps) {
               {site === id && !away && !lock && (
                 <div className="partyPick">
                   {free.map((d) => (
-                    <label key={d.id} className="small">
-                      <input type="checkbox" checked={party.includes(d.id)} disabled={!party.includes(d.id) && party.length >= EXPLORE_PARTY}
-                        onChange={(e) => setParty(e.target.checked ? [...party, d.id] : party.filter((p) => p !== d.id))} /> {d.name} ⚔️{Math.round(partyPower(state, [d], x.element))}
+                    <label key={d.id} className={`small ${workBar(state, d) ? 'off' : ''}`}>
+                      <input type="checkbox" checked={party.includes(d.id)} disabled={!!workBar(state, d) || (!party.includes(d.id) && party.length >= EXPLORE_PARTY)}
+                        onChange={(e) => setParty(e.target.checked ? [...party, d.id] : party.filter((p) => p !== d.id))} /> {d.name} ⚔️{Math.round(partyPower(state, [d], x.element))}{workBar(state, d) && <span className="muted"> · {workBar(state, d)}</span>}
                     </label>
                   ))}
                   {chosen.length > 0 && <Odds power={partyPower(state, chosen, x.element)} danger={x.danger} />}

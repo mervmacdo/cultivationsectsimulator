@@ -53,7 +53,7 @@ export function upgradeBar(s: GameState, b: BuildingId): string | null {
   const locked = canBuild(s, b);
   if (locked) return `🔒 ${locked}`;
   if (b !== 'hall' && lvl >= s.buildings.hall + 1) return 'Raise the Main Hall first';
-  if (s.construction) return `The builders are busy for ${s.construction.daysLeft} days`;
+  if (s.construction) return `The builders are busy on the ${BUILDINGS[s.construction.building].label} for ${s.construction.daysLeft} days`;
   const short = buildCost(s, b) - stonesValue(s);
   return short > 0 ? `Needs ${Math.ceil(short)} more 💠` : null;
 }

@@ -7,6 +7,7 @@ import {
 } from '../../sim';
 import { robeColor } from '../art/robe';
 import { People } from '../People';
+import { Treat } from '../ItemSheet';
 import { OpenPlace } from '../Sheet';
 import { Bar, DiscipleHead, Kit, Mood, QiBar, Thought, activityText, type PanelProps } from '../common';
 
@@ -114,6 +115,7 @@ function Detail({ d, state, run, onSelect }: PanelProps & { d: Disciple; onSelec
     <div>
       <DiscipleHead d={d} size={72} />
       <QiBar d={d} />
+      <Treat d={d} state={state} run={run} />
       <Breakthrough d={d} state={state} run={run} />
       <div className="qi" title="Spiritual qi in their dantian, spent to cast techniques. Refills a quarter each day, faster in seclusion.">
         <Bar value={d.spirit ?? 0} max={maxSpirit(d)} className="spiritbar" />

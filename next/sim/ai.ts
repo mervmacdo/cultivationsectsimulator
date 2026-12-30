@@ -37,9 +37,14 @@ export function discipleDay(s: GameState, d: Disciple, offline: boolean): void {
     d.healing = d.injuryDays > 0 ? d.healing % 1 : 0;
     d.activity = 'resting';
     d.thought = d.injuryDays > 0 ? `${s.buildings.infirmary > 0 ? 'In the infirmary' : 'Recovering'}: ${recoveryDays(s, d)} more days.` : 'Back on my feet.';
+    const wounded = d.injuryDays;
     if (d.injuryDays >= 8 && (useOwn(d, 'serpentElixir') || buyFromHall(s, d, 'serpentElixir', () => true, () => {}))) d.injuryDays = 0;
     if (d.injuryDays >= 4 && useOwn(d, 'healPill')) d.injuryDays = Math.ceil(d.injuryDays / 2);
     buyFromHall(s, d, 'healPill', () => d.injuryDays >= 4, () => (d.injuryDays = Math.ceil(d.injuryDays / 2)));
+    if (d.injuryDays < wounded) {
+      d.fx.push('🩹 Takes a pill');
+      d.thought = d.injuryDays > 0 ? `That pill helped: ${recoveryDays(s, d)} more days.` : 'The pill closed the wound. Back on my feet.';
+    }
     d.mood = Math.max(0, d.mood - 0.2);
     return;
   }

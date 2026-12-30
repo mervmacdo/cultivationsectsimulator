@@ -17,7 +17,7 @@ import { callDays } from './calls';
 import { makeSignature, signatureOptions } from './persona';
 import { arm, desire, takePill } from './spoils';
 import { cast, isActive, readScroll, scrollFor, techCost, techDays, techIds, techName } from './techniques';
-import { enterRealm, realmBar, realmTaken } from './realms';
+import { enterRealm, eventBar, workBar, realmBar, realmTaken } from './realms';
 import type { BattleAid, BattleTactic, BuildingId, Disciple, GameState, PartyOrder, Policies, PostId, SignatureKind, Tribulation } from './types';
 
 export type ActionResult = { ok: true; state: GameState } | { ok: false; error: string };
@@ -85,6 +85,8 @@ export function callToWalls(state: GameState, id: string): ActionResult {
     }
     if (!isAvailable(d)) return `${d.name} ${d.partyId ? 'is away' : 'is wounded'}.`;
     if (POSTS[d.post].staysHome || d.hallElder) return `${d.name} already guards the sect.`;
+    const busy = eventBar(s, d);
+    if (busy) return `${d.name} is ${busy}. Call to arms first.`;
     dropCraft(s, d);
     d.wasPost = d.post;
     d.post = 'gate';
@@ -92,23 +94,46 @@ export function callToWalls(state: GameState, id: string): ActionResult {
   });
 }
 
+/** Pills the patriarch can hand over, to be taken on the spot. */
+export const GIVE_PILLS = ['healPill', 'serpentElixir', 'qiPill', 'mushroomPill', 'wolfBloodPill', 'marrowPill', 'lotusPill', 'longevityPill'];
+
+/** Why this pill would be wasted on them today, or null if they can take it. */
+export function pillBar(d: Disciple, item: string): string | null {
+  if (d.partyId) return `${d.name} is away.`;
+  if (!GIVE_PILLS.includes(item)) return `${d.name} can't use that now.`;
+  if (item === 'healPill' && d.injuryDays < 2) return `${d.name} does not need it.`;
+  if (item === 'serpentElixir' && d.injuryDays < 1) return `${d.name} is not wounded.`;
+  if (item === 'marrowPill' && d.constitution >= 10) return `${d.name}'s body can't be made stronger.`;
+  if (item === 'lotusPill' && d.comprehension >= 10) return `${d.name}'s mind can't be made sharper.`;
+  return null;
+}
+
 /** Hand a pill straight to a disciple, who takes it at once. */
 export function givePill(state: GameState, id: string, item: string): ActionResult {
   return act(state, (s) => {
     const d = find(s, id);
     if (!d) return 'No such disciple.';
-    if (d.partyId) return `${d.name} is away.`;
+    const bar = pillBar(d, item);
+    if (bar) return bar;
     if ((s.items[item] ?? 0) < 1) return `There is no ${ITEMS[item].label} in the stores.`;
-    if (item === 'healPill') {
-      if (d.injuryDays < 2) return `${d.name} does not need it.`;
-      d.injuryDays = Math.ceil(d.injuryDays / 2);
-    } else if (item === 'wolfBloodPill') d.boosts = { ...d.boosts, wolfBlood: BOOST_DAYS.wolfBlood };
-    else if (!['qiPill', 'mushroomPill', 'marrowPill', 'lotusPill', 'longevityPill'].includes(item) || !takePill(d, item)) return `${d.name} can't use that now.`;
+    if (item === 'healPill') d.injuryDays = Math.ceil(d.injuryDays / 2);
+    else if (item === 'serpentElixir') d.injuryDays = 0;
+    else if (item === 'wolfBloodPill') d.boosts = { ...d.boosts, wolfBlood: BOOST_DAYS.wolfBlood };
+    else takePill(d, item);
+    d.fx = [`${ITEMS[item].icon} ${ITEMS[item].label}`];
     takeItem(s, item);
     d.mood = Math.min(100, d.mood + 3);
     const text = `${d.name} takes the ${ITEMS[item].label} you gave them.`;
     log(s, text, 'good');
     note(s, item, text);
+  });
+}
+
+/** Everyone may be chosen, whatever their work, until the next event is over. Called again, it is taken back. */
+export function callToArms(state: GameState): ActionResult {
+  return act(state, (s) => {
+    s.arms = !s.arms;
+    log(s, s.arms ? 'You call the sect to arms. Even the alchemists and gardeners may be chosen now.' : 'The call to arms is over. Craftsmen and gardeners stay at their work.', 'info');
   });
 }
 
@@ -136,7 +161,7 @@ export function fetchFromMarket(state: GameState, item: string, qty = 1, spare: 
     const offer = s.market.find((m) => m.item === item);
     if (!offer) return 'The market does not have it this month.';
     if (stonesValue(s) < offer.price * qty) return `That costs ${offer.price * qty} stones.`;
-    const free = s.disciples.filter((d) => isAvailable(d) && !POSTS[d.post].staysHome && !d.hallElder);
+    const free = s.disciples.filter((d) => isAvailable(d) && !POSTS[d.post].staysHome && !workBar(s, d) && !d.hallElder);
     // A steward first, then someone who isn't needed for the event, then whoever is left.
     const who = free.sort((a, b) => Number(b.post === 'steward') - Number(a.post === 'steward') || Number(spare.includes(a.id)) - Number(spare.includes(b.id)) || a.layer - b.layer)[0];
     if (!who) return 'Nobody is free to go.';
@@ -165,6 +190,7 @@ export function finishHaul(state: GameState, share: boolean): ActionResult {
   return act(state, (s) => {
     const err = closeHaul(s, share);
     if (err) return err;
+    if (!s.war) s.arms = false;
     s.mark = { day: s.day, strength: sectStrength(s), disciples: s.disciples.length };
   });
 }
@@ -181,6 +207,23 @@ export function build(state: GameState, b: BuildingId): ActionResult {
     const days = buildDays(s, b);
     s.construction = { building: b, daysLeft: days, total: days };
     log(s, `Construction begins: ${BUILDINGS[b].label} level ${s.buildings[b] + 1}.`, 'info');
+  });
+}
+
+/** Stones that come back if the builders stop today: the share of the price not yet built. */
+export function buildRefund(s: GameState): number {
+  const c = s.construction;
+  return c ? Math.floor((buildCost(s, c.building) * c.daysLeft) / c.total) : 0;
+}
+
+/** Send the builders home. The building stays as it was before they started. */
+export function cancelBuild(state: GameState): ActionResult {
+  return act(state, (s) => {
+    if (!s.construction) return 'Nothing is being built.';
+    const back = buildRefund(s);
+    gain(s, 'low', back);
+    log(s, `Work on the ${BUILDINGS[s.construction.building].label} stops. ${back} stones come back.`, 'info');
+    s.construction = null;
   });
 }
 
@@ -258,7 +301,8 @@ export function setPolicies(state: GameState, patch: Partial<Policies>): ActionR
   });
 }
 
-function checkParty(s: GameState, ids: string[], max: number): string | null {
+/** `busy` says who is kept by their work: for jobs always, for events until a call to arms. */
+function checkParty(s: GameState, ids: string[], max: number, busy: (d: Disciple) => string | null = (d) => workBar(s, d)): string | null {
   if (!ids.length || ids.length > max) return `A party needs 1 to ${max} disciples.`;
   for (const id of ids) {
     const d = find(s, id);
@@ -266,6 +310,8 @@ function checkParty(s: GameState, ids: string[], max: number): string | null {
     if (!isAvailable(d)) return `${d.name} isn't available.`;
     if (POSTS[d.post].staysHome) return `${d.name} is a ${POSTS[d.post].label.toLowerCase()} and stays home. Change their post first.`;
     if (d.hallElder) return `${d.name} runs the ${BUILDINGS[d.hallElder].label} as its elder and stays home.`;
+    const work = busy(d);
+    if (work) return `${d.name} is ${work}.`;
   }
   return null;
 }
@@ -276,6 +322,8 @@ export function planRealm(state: GameState, entryId: string, ids: string[], orde
     const t = s.calendar.find((x) => x.id === entryId && x.kind === 'tournament');
     if (t) {
       if (ids.length > 3) return 'Only three may fight.';
+      const busy = s.disciples.find((d) => ids.includes(d.id) && !t.plan?.ids.includes(d.id) && eventBar(s, d));
+      if (busy) return `${busy.name} is ${eventBar(s, busy)}. Call to arms first.`;
       if (ids.length) t.plan = { ids, order };
       else delete t.plan;
       return;
@@ -291,6 +339,8 @@ export function planRealm(state: GameState, entryId: string, ids: string[], orde
       if (!d) return 'No such disciple.';
       const bar = realmBar(d, c.ref);
       if (bar) return `${d.name} can't go: ${bar}.`;
+      const busy = c.plan?.ids.includes(id) ? null : eventBar(s, d);
+      if (busy) return `${d.name} is ${busy}. Call to arms first.`;
     }
     if (ids.length) c.plan = { ids, order, ...(s.day >= c.opens ? { hold: true } : {}) };
     else delete c.plan;
@@ -304,7 +354,7 @@ export function sendToRealm(state: GameState, entryId: string, ids: string[], or
     if (!c || s.day >= c.closes) return 'The entrance has already sealed.';
     if (s.day < c.opens) return 'That realm is not open yet.';
     if (realmTaken(s, c)) return 'A party has already gone in.';
-    const err = checkParty(s, ids, SECRET_REALMS[c.ref].party);
+    const err = checkParty(s, ids, SECRET_REALMS[c.ref].party, (d) => (c.plan?.ids.includes(d.id) ? null : eventBar(s, d)));
     if (err) return err;
     const members = ids.map((id) => find(s, id)!);
     const barred = members.find((d) => realmBar(d, c.ref));

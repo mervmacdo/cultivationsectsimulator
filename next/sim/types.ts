@@ -475,6 +475,8 @@ export interface GameState {
   buildings: Record<BuildingId, number>;
   /** Buildings that stood and were destroyed, until they are rebuilt. */
   lost?: BuildingId[];
+  /** A call to arms: workers may be chosen for events until the next one is over. */
+  arms?: boolean;
   construction: { building: BuildingId; daysLeft: number; total: number } | null;
   disciples: Disciple[];
   candidates: Disciple[];

@@ -1,6 +1,6 @@
 // Moments that need the patriarch: each has options, and a cautious fallback taken if you
 // don't answer in time or are away.
-import { isPromised } from './realms';
+import { eventBar, isPromised } from './realms';
 import { beginWar, buyPeace, peacePrice, warArmy } from './war';
 import { monthlyCosts } from './world';
 import { ALLIANCE, AUCTION_POOL, BANKRUPT_AFTER, LOAN, RUIN_AFTER, WAR, BOON, DROUGHT, GRUDGE, EVENT_DAYS, RAID_FORCE, HOME_EVENT_CHANCE, HOSTILE, ITEMS } from './data';
@@ -40,7 +40,7 @@ const rival = (s: GameState, id?: string) => s.rivals.find((r) => r.id === id);
 const demand = (s: GameState, e: PendingEvent) => Math.max(30, Math.round((rival(s, e.ref)?.strength ?? 0) * 0.15 + stonesValue(s) * 0.05));
 const ransom = (s: GameState, e: PendingEvent) => Math.round(80 + power(s, who(s, e.a) ?? s.disciples[0]) * 1.5);
 function rescuers(s: GameState, e: PendingEvent) {
-  const members = s.disciples.filter((d) => isAvailable(d) && d.id !== e.a).sort((a, b) => power(s, b) - power(s, a)).slice(0, 4);
+  const members = s.disciples.filter((d) => isAvailable(d) && d.id !== e.a && !eventBar(s, d)).sort((a, b) => power(s, b) - power(s, a)).slice(0, 4);
   return { members, power: partyPower(s, members) };
 }
 const banditPrice = (s: GameState) => Math.max(50, Math.round(stonesValue(s) * 0.3));
@@ -283,7 +283,7 @@ export const EVENTS: Record<string, EventDef> = {
     },
     options: (s, e) => [
       { label: `Pay the ransom (${ransom(s, e)})`, disabled: canAfford(s, ransom(s, e)) ? undefined : 'Not enough stones' },
-      { label: 'Storm the outpost' },
+      { label: 'Storm the outpost', disabled: rescuers(s, e).members.length ? undefined : 'Everyone at home is needed at their work' },
       { label: 'Abandon them' },
     ],
     fallback: 0,
@@ -372,14 +372,14 @@ export const EVENTS: Record<string, EventDef> = {
       return r ? `A demon horde besieges the ${r.name}. ${r.patriarch ?? 'Their patriarch'} asks for your two strongest for 12 days. Refusing will break their trust.` : '';
     },
     options: (s) => [
-      { label: 'Send two disciples', disabled: s.disciples.filter(isAvailable).length >= 2 ? undefined : 'Nobody to send' },
+      { label: 'Send two disciples', disabled: s.disciples.filter((d) => isAvailable(d) && !eventBar(s, d)).length >= 2 ? undefined : 'Nobody to send' },
       { label: 'Refuse' },
     ],
     fallback: 0,
     resolve(s, e, c) {
       const r = rival(s, e.ref);
       if (!r) return;
-      const two = s.disciples.filter(isAvailable).sort((a, b) => Number(isPromised(s, a)) - Number(isPromised(s, b)) || power(s, b) - power(s, a)).slice(0, 2);
+      const two = s.disciples.filter((d) => isAvailable(d) && !eventBar(s, d)).sort((a, b) => Number(isPromised(s, a)) - Number(isPromised(s, b)) || power(s, b) - power(s, a)).slice(0, 2);
       if (c === 0 && two.length) {
         const p = { id: newId(s, 'p'), target: 'ally', kind: 'job' as const, memberIds: two.map((d) => d.id), daysLeft: 12, totalDays: 12, title: `the defence of the ${r.name}`, danger: Math.round(r.strength * 0.3), reward: 80 };
         s.parties.push(p);

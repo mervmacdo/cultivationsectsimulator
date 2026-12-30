@@ -1,9 +1,11 @@
 // Building and raising: the button every building carries.
-import { BUILDINGS, build, buildCost, buildDays, type BuildingId } from '../../sim';
+import { useState } from 'react';
+import { BUILDINGS, build, buildCost, buildDays, buildRefund, cancelBuild, type BuildingId } from '../../sim';
 import { upgradeBar } from '../places';
 import { type PanelProps } from '../common';
 
 export function Raise({ state, run, b }: PanelProps & { b: BuildingId }) {
+  const [sure, setSure] = useState(false);
   const lvl = state.buildings[b];
   const c = state.construction;
   if (c?.building === b) {
@@ -11,6 +13,9 @@ export function Raise({ state, run, b }: PanelProps & { b: BuildingId }) {
       <div className="raising small">
         🏗️ {lvl ? `Rising to level ${lvl + 1}` : 'Being built'}: {c.daysLeft} days left
         <div className="bar"><div style={{ width: `${(1 - c.daysLeft / c.total) * 100}%` }} /></div>
+        <button className="danger" onClick={() => (sure ? (run((s) => cancelBuild(s)), setSure(false)) : setSure(true))} onBlur={() => setSure(false)}>
+          {sure ? 'Tap again to stop' : '✕ Stop building'} · {buildRefund(state)} 💠 back
+        </button>
       </div>
     );
   }

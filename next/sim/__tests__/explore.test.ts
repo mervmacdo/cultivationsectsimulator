@@ -10,6 +10,7 @@ function ok(r: { ok: boolean; state?: GameState; error?: string }): GameState {
 describe('exploring', () => {
   it('a strong party comes back from an easy place with treasure and marks it explored', () => {
     let s = newGame(90);
+    s.disciples[0].post = 'none'; // craftsmen don't go exploring
     s.disciples[0].realm = 'foundation';
     s.disciples[0].layer = 3;
     const before = stonesValue(s);
@@ -30,6 +31,7 @@ describe('exploring', () => {
       s.renown = 500;
       s.buildings.alchemy = 0; // no healing pills waiting at home
       s.items.healPill = 0;
+      for (const d of s.disciples) d.post = 'none';
       const ids = s.disciples.slice(0, 2).map((d) => d.id);
       s = ok(sendExplore(s, 'emberPeak', ids, 'treasure'));
       s = advanceDays(s, 20);

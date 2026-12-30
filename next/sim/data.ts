@@ -96,6 +96,8 @@ export interface PostInfo {
   needs?: BuildingId;
   /** Never sent away from the sect. */
   staysHome?: boolean;
+  /** Makes or tends something every day: not sent out, and joins events only on a call to arms. */
+  works?: boolean;
   minRealm?: RealmId;
   text: string;
 }
@@ -103,17 +105,17 @@ export const POSTS: Record<PostId, PostInfo> = {
   none: { label: 'Secluded cultivation', icon: '🧘', suits: [], text: 'No post. Cultivates 25% faster.' },
   gate: { label: 'Gate guard', icon: '🛡️', suits: ['body', 'sword'], staysHome: true, text: 'Brings one more hopeful to the gate each month, halves poaching, fights raids.' },
   guardian: { label: 'Sect guardian', icon: '🏯', suits: ['sword', 'body'], staysHome: true, text: 'Defends the sect at 1.5x power and can protect a tribulation. Never sent away.' },
-  gardener: { label: 'Herb gardener', icon: '🌿', suits: ['alchemy', 'beast'], needs: 'garden', text: 'Grows herbs, and now and then a rare spirit herb.' },
-  alchemist: { label: 'Alchemist', icon: '⚗️', suits: ['alchemy'], needs: 'alchemy', text: 'Brews pills from known recipes toward your stock targets.' },
-  smith: { label: 'Blacksmith', icon: '🔨', suits: ['sword', 'body'], needs: 'forge', text: 'Forges artifacts from known plans and ore toward your targets.' },
+  gardener: { label: 'Herb gardener', icon: '🌿', suits: ['alchemy', 'beast'], works: true, needs: 'garden', text: 'Grows herbs, and now and then a rare spirit herb.' },
+  alchemist: { label: 'Alchemist', icon: '⚗️', suits: ['alchemy'], works: true, needs: 'alchemy', text: 'Brews pills from known recipes toward your stock targets.' },
+  smith: { label: 'Blacksmith', icon: '🔨', suits: ['sword', 'body'], works: true, needs: 'forge', text: 'Forges artifacts from known plans and ore toward your targets.' },
   formation: { label: 'Formation master', icon: '🌀', suits: ['formation'], text: '+5% cultivation for the whole sect, stronger defence, and tribulation support.' },
-  talisman: { label: 'Talisman master', icon: '📜', suits: ['talisman'], needs: 'talismanRoom', text: 'Writes talismans from known patterns and ingredients: warding, thunder and escape talismans.' },
-  scripture: { label: 'Scripture keeper', icon: '📚', suits: ['formation', 'talisman'], needs: 'library', text: 'Disciples learn manuals twice as fast. Writes Scrolls of Insight from known texts, or copies scrolls to sell.' },
+  talisman: { label: 'Talisman master', icon: '📜', suits: ['talisman'], works: true, needs: 'talismanRoom', text: 'Writes talismans from known patterns and ingredients: warding, thunder and escape talismans.' },
+  scripture: { label: 'Scripture keeper', icon: '📚', suits: ['formation', 'talisman'], works: true, needs: 'library', text: 'Disciples learn manuals twice as fast. Writes Scrolls of Insight from known texts, or copies scrolls to sell.' },
   hunter: { label: 'Demon hunter', icon: '🗡️', suits: ['sword', 'beast'], text: 'Hunts demons nearby for demon cores and spirit stones. Some risk.' },
   scout: { label: 'Scout', icon: '🦅', suits: ['beast'], text: 'Learns more about secret realms before they open, and warns of raids.' },
   steward: { label: 'Steward', icon: '💰', suits: [], text: 'Runs your shopping errands to the market town and bids at auctions.' },
   mission: { label: 'Run missions', icon: '🗺️', suits: ['sword', 'beast', 'body'], text: 'Keeps taking jobs from the board with the others on this order, when the party is strong enough.' },
-  healer: { label: 'Physician', icon: '🩺', suits: ['alchemy'], needs: 'infirmary', text: 'Treats the injured so they recover much faster. When nobody is hurt, gathers medicinal herbs.' },
+  healer: { label: 'Physician', icon: '🩺', suits: ['alchemy'], works: true, needs: 'infirmary', text: 'Treats the injured so they recover much faster. When nobody is hurt, gathers medicinal herbs.' },
   instructor: { label: 'Instructor', icon: '🎓', suits: [], minRealm: 'foundation', staysHome: true, text: 'Outer and inner disciples cultivate 25% faster.' },
 };
 export const SUITED_SPEED = 1.5;

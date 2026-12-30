@@ -1,7 +1,7 @@
 // What opens when a place is touched: who works there, what it does, and how to raise it.
 import { createContext, useContext, useState } from 'react';
 import {
-  BUILDINGS, INFIRMARY, ITEMS, POSTS, aptitude, breakthroughReady, capacity, healRate, homeDefence, isAvailable, postForecast, realmIndex, realmLabel, recoveryDays, setPost,
+  BUILDINGS, INFIRMARY, ITEMS, POSTS, aptitude, breakthroughReady, capacity, healRate, homeDefence, isAvailable, postForecast, realmIndex, realmLabel, recoveryDays, setPost, workBar,
   type BuildingId, type Disciple, type GameState, type PostId,
 } from '../sim';
 import { Portrait } from './art/Portrait';
@@ -122,9 +122,11 @@ function Crew({ state, run, post, onSelect }: PanelProps & { post: PostId; onSel
   const [adding, setAdding] = useState(false);
   const info = POSTS[post];
   const crew = state.disciples.filter((d) => d.post === post);
+  // Craftsmen and gardeners are not pulled off their work to hunt or take jobs.
+  const busy = (d: Disciple) => (post === 'hunter' || post === 'mission' ? workBar(state, d) : null);
   const free = state.disciples
     .filter((d) => d.post !== post && isAvailable(d) && !d.hallElder && (!info.minRealm || realmIndex(d.realm) >= realmIndex(info.minRealm)))
-    .sort((a, b) => aptitude(b, post) - aptitude(a, post));
+    .sort((a, b) => Number(!!busy(a)) - Number(!!busy(b)) || aptitude(b, post) - aptitude(a, post));
   return (
     <div className="crew">
       <h3>{info.icon} {info.label} <span className="muted small">{crew.length || 'nobody'}</span></h3>
@@ -140,9 +142,9 @@ function Crew({ state, run, post, onSelect }: PanelProps & { post: PostId; onSel
       {adding && (
         <div className="preps">
           {free.map((d, i) => (
-            <button key={d.id} className={`prep ${i ? '' : 'first'}`} onClick={() => { if (run((s) => setPost(s, d.id, post))) setAdding(false); }}>
+            <button key={d.id} className={`prep ${i || busy(d) ? '' : 'first'}`} disabled={!!busy(d)} onClick={() => { if (run((s) => setPost(s, d.id, post))) setAdding(false); }}>
               <Portrait d={d} size={32} />
-              <span className="pText"><b>{d.name}{info.suits.includes(d.talent) ? ' ★' : ''}</b><span className="small muted">now {POSTS[d.post].label.toLowerCase()} · {realmLabel(d)}</span></span>
+              <span className="pText"><b>{d.name}{info.suits.includes(d.talent) ? ' ★' : ''}</b><span className="small muted">{busy(d) ?? `now ${POSTS[d.post].label.toLowerCase()}`} · {realmLabel(d)}</span></span>
               <span className="pGain">{postForecast(state, d, post).short}</span>
             </button>
           ))}

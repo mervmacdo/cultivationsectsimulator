@@ -155,7 +155,7 @@ button.link { background: none; border: none; padding: 0 0 0 2px; color: var(--s
 .card.realm { border-left: 5px solid #6f62a8; }
 .intel { margin: 6px 0; padding-left: 18px; }
 .picker { display: grid; gap: 6px; margin-top: 6px; }
-.pick.off { opacity: 0.5; }
+.pick.off, .partyPick .off { opacity: 0.5; }
 .storeRow { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
 .storeActions { display: flex; gap: 8px; align-items: center; }
 .targets { display: grid; gap: 4px; }
@@ -570,3 +570,7 @@ button.big { display: block; width: 100%; min-height: 48px; font-size: 1rem; mar
 .warCard .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .warCard .chips button { min-height: 38px; }
 .warCard .chips button.on { background: #8f1d1d; color: #fff; }
+
+.arms { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
+.arms button { flex: none; }
+.arms button.on { border-color: var(--seal); color: var(--seal); }

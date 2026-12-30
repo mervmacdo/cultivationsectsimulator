@@ -2,13 +2,13 @@
 // every way left to improve it, with what each is worth. Then one button to let the days run.
 import { useMemo, useState } from 'react';
 import {
-  ITEMS, chooseEvent, eventView, SECRET_REALMS, SECT_RANKS, TOURNAMENT_PRIZES, bigEvents, callToWalls, chosenFor, dateLabel, daysTo, eventOdds, partiesOut, partyFor, partyPower, planRealm, power,
+  ITEMS, chooseEvent, eventView, SECRET_REALMS, SECT_RANKS, TOURNAMENT_PRIZES, bigEvents, callToWalls, chosenFor, dateLabel, daysTo, eventBar, eventOdds, partiesOut, partyFor, partyPower, planRealm, power,
   preps, rankGoals, realmBar, realmDelay, sendToRealm, stonesValue, tourneyTeam, type BigEvent, type Disciple, type GameState, type Odds, type PartyOrder,
 } from '../../sim';
 import type { PanelProps } from '../common';
 import { Portrait } from '../art/Portrait';
 import { ItemLink } from '../ItemSheet';
-import { OrderPicker, PartyStatus } from '../Tales';
+import { ArmsButton, OrderPicker, PartyStatus } from '../Tales';
 import { BondNote } from './Explore';
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
@@ -177,7 +177,7 @@ function Prize({ state, e }: { state: GameState; e: BigEvent }) {
 function People({ state, run, e, party, order }: PanelProps & { e: BigEvent; party: Disciple[]; order: PartyOrder }) {
   const attack = e.kind === 'attack';
   const team = e.kind === 'tournament' && !party.length ? tourneyTeam(state, e.entry) : [];
-  const bar = (d: Disciple) => (attack ? null : e.kind === 'realm' ? realmBar(d, e.entry!.ref) : null);
+  const bar = (d: Disciple) => (attack ? null : e.kind === 'realm' ? realmBar(d, e.entry!.ref) : null) ?? (party.includes(d) ? null : eventBar(state, d));
   const strength = (d: Disciple) => (attack ? power(state, d) : partyPower(state, [d], e.element));
   const all = [...state.disciples].sort((a, b) => Number(!!bar(a)) - Number(!!bar(b)) || strength(b) - strength(a));
   const toggle = (d: Disciple) => {
@@ -187,7 +187,8 @@ function People({ state, run, e, party, order }: PanelProps & { e: BigEvent; par
   };
   return (
     <>
-      {team.length > 0 && <p className="small muted">Nobody chosen: your strongest three would fight ({team.map((d) => d.name).join(', ')}).</p>}
+      {team.length > 0 && <p className="small muted">Nobody chosen: the strongest who are free would fight ({team.map((d) => d.name).join(', ')}).</p>}
+      <ArmsButton state={state} run={run} />
       <div className="people">
         {all.map((d) => {
           const on = party.includes(d);

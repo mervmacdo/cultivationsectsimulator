@@ -3,12 +3,12 @@
 // event, on the sect as it will be on the day, so a button's "48% → 63%" is what it really does.
 import { BATTLE, DRILL, EXPLORE_SITES, ITEMS, OUTCOMES, PARTY_ORDERS, SECRET_REALMS, TOURNAMENT_FORCE, TOURNAMENT_PRIZES } from './data';
 import { buildCost, buildDays, homeDefence, isAvailable, partyPower, power, qiFor, dailyQi, recoveryDays, healRate } from './rules';
-import { chosenFor, isPromised, realmBar, realmTaken } from './realms';
+import { chosenFor, eventBar, isPromised, realmBar, realmTaken } from './realms';
 import { canBuild } from './ranks';
 import { stonesValue } from './stones';
 import { comingAttacks, type Attack } from './war';
 import type { ActionResult } from './actions';
-import { build, callToWalls, canUse, drillParty, fetchFromMarket, giveItem, givePill, planRealm } from './actions';
+import { build, callToArms, callToWalls, canUse, drillParty, fetchFromMarket, giveItem, givePill, planRealm } from './actions';
 import type { CalendarEntry, Disciple, Element, GameState, PartyOrder } from './types';
 
 export interface BigEvent {
@@ -170,7 +170,7 @@ export function battleOdds(line: number, foes: number, best: number): number {
 export function tourneyTeam(s: GameState, c: CalendarEntry | undefined): Disciple[] {
   const can = s.disciples.filter(isAvailable);
   const chosen = can.filter((d) => c?.plan?.ids.includes(d.id));
-  return [...chosen, ...can.filter((d) => !chosen.includes(d)).sort((a, b) => power(s, b) - power(s, a))].slice(0, 3);
+  return [...chosen, ...can.filter((d) => !chosen.includes(d) && !eventBar(s, d)).sort((a, b) => power(s, b) - power(s, a))].slice(0, 3);
 }
 
 /** Chance of taking first place, and of a place that pays. */
@@ -261,8 +261,9 @@ export function preps(s: GameState, e: BigEvent, now = eventOdds(s, e)): Prep[] 
       const p = s.parties.find((x) => x.id === d.partyId);
       return (p ? p.daysLeft : 0) + recoveryDays(s, d) <= days;
     };
-    const best = can.filter((d) => backInTime(d) || !days).sort((a, b) => partyPower(s, [b], e.element) - partyPower(s, [a], e.element)).slice(0, e.max);
     const chosen = chosenFor(s, e.entry!);
+    const strongest = (free: (d: Disciple) => boolean) => can.filter((d) => (backInTime(d) || !days) && (free(d) || chosen.includes(d))).sort((a, b) => partyPower(s, [b], e.element) - partyPower(s, [a], e.element)).slice(0, e.max);
+    const best = strongest((d) => !eventBar(s, d));
     if (best.length > chosen.length || !chosen.length) {
       offer({
         id: 'party', icon: '👥', first: true, label: chosen.length ? 'Fill the party' : `Choose the strongest ${best.length}`,
@@ -270,9 +271,21 @@ export function preps(s: GameState, e: BigEvent, now = eventOdds(s, e)): Prep[] 
         act: (x) => planRealm(x, e.entry!.id, [...new Set([...chosen, ...best].map((d) => d.id))].slice(0, e.max), e.entry!.plan?.order),
       });
     }
+    // Too few without the craftsmen: say who could join, and what it would change.
+    const all = strongest(() => true);
+    const extra = all.filter((d) => eventBar(s, d) && !chosen.includes(d));
+    if (extra.length && best.length < (e.max ?? 0) && chosen.length >= best.length) {
+      offer({
+        id: 'arms', icon: '🔔', label: 'Call to arms', why: `${extra.map((d) => d.name).join(', ')} would leave their work and join. They go back to it afterwards.`,
+        act: (x) => {
+          const r = callToArms(x);
+          return r.ok ? planRealm(r.state, e.entry!.id, [...new Set([...chosen, ...all].map((d) => d.id))].slice(0, e.max), e.entry!.plan?.order) : r;
+        },
+      });
+    }
   }
   if (e.kind === 'attack') {
-    const free = s.disciples.filter((d) => isAvailable(d) && !d.hallElder && !['gate', 'guardian', 'formation'].includes(d.post) && !isPromised(s, d)).sort((a, b) => power(s, b) - power(s, a));
+    const free = s.disciples.filter((d) => isAvailable(d) && !d.hallElder && !['gate', 'guardian', 'formation'].includes(d.post) && !isPromised(s, d) && !eventBar(s, d)).sort((a, b) => power(s, b) - power(s, a));
     for (const d of free.slice(0, 2)) offer({ id: `wall-${d.id}`, icon: '🛡️', label: `Call ${d.name} to the walls`, why: `Leaves their work until the attack is over, then goes back to it.`, act: (x) => callToWalls(x, d.id) });
     for (const b of ['wall', 'array'] as const) {
       if (!canBuild(s, b) && buildDays(s, b) <= days) offer({ id: `build-${b}`, icon: b === 'wall' ? '🧱' : '🔆', label: b === 'wall' ? 'Raise the walls' : 'Build the Spirit Gathering Array', why: `${buildCost(s, b)} stones, ready in ${buildDays(s, b)} days.`, act: (x) => build(x, b) });

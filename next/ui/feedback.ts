@@ -1,6 +1,6 @@
 // Turns "state before" and "state after" a player action into a plain result: what changed, in numbers,
 // and who it is about. Shown in a card at the bottom of the screen wherever the player has scrolled.
-import { DAOS, STANCES, daoBonus, qiFor, realmLabel, BUILDINGS, HALL_ELDER, dailyQi, ITEMS, POSTS, RANK_LABEL, REALMS, craftStatus, defence, power, rankOf, stonesValue, trialFor, trialOdds, type GameState } from '../sim';
+import { DAOS, STANCES, daoBonus, qiFor, realmLabel, BUILDINGS, HALL_ELDER, dailyQi, ITEMS, POSTS, RANK_LABEL, REALMS, craftStatus, defence, power, rankOf, recoveryDays, stonesValue, trialFor, trialOdds, type GameState } from '../sim';
 
 export interface Result {
   id: number;
@@ -54,6 +54,11 @@ export function describe(a: GameState, b: GameState): Omit<Result, 'id' | 'ok'> 
       title ||= `${d.name}: ${p.icon} ${p.label}`;
       who ??= d.id;
       lines.push(`${POSTS[was.post].icon} ${POSTS[was.post].label} → ${p.icon} ${p.label}. Starts tomorrow and walks there in the sect view.`);
+    }
+    if (was.injuryDays > d.injuryDays && a.day === b.day) {
+      title ||= `🩹 ${d.name} takes the pill`;
+      who ??= d.id;
+      lines.push(d.injuryDays ? `Wounded for ${recoveryDays(a, was)} → ${recoveryDays(b, d)} more days.` : `${d.name} is back on their feet.`);
     }
     if (was.spirit > d.spirit + 0.5) {
       title ||= `${d.name} casts a technique`;
@@ -133,6 +138,11 @@ export function describe(a: GameState, b: GameState): Omit<Result, 'id' | 'ok'> 
     title ||= `${bd.icon} Building ${bd.label}`;
     lines.push(`${bd.label} ${a.buildings[b.construction.building]} → ${a.buildings[b.construction.building] + 1} in ${b.construction.daysLeft} days. ${bd.text}`);
   }
+  if (a.construction && !b.construction && a.day === b.day) {
+    const k = a.construction.building;
+    title ||= `🏗️ Work on the ${BUILDINGS[k].label} stops`;
+    lines.push(a.buildings[k] ? `It stays at level ${a.buildings[k]}. The builders are free.` : 'The ground is empty again. The builders are free.');
+  }
   // Treasury and stores.
   const sv = Math.round(stonesValue(b) - stonesValue(a));
   if (sv) lines.push(`Treasury ${Math.round(stonesValue(a))} → ${Math.round(stonesValue(b))} stones (${sign(sv)}).`);
@@ -147,6 +157,10 @@ export function describe(a: GameState, b: GameState): Omit<Result, 'id' | 'ok'> 
   if (dr) lines.push(`Renown ${Math.round(a.renown)} → ${Math.round(b.renown)}.`);
   const df = Math.round(defence(b) - defence(a));
   if (df) lines.push(`Defence ${Math.round(defence(a))} → ${Math.round(defence(b))}.`);
+  if (!!a.arms !== !!b.arms) {
+    title ||= b.arms ? '🔔 Call to arms' : '🔕 Back to work';
+    lines.push(b.arms ? 'Alchemists, gardeners and other craftsmen can be chosen for wars and special events until the next one is over.' : 'Craftsmen and gardeners stay at their work again. Anyone already chosen still goes.');
+  }
   // Policies.
   for (const id of new Set([...Object.keys(a.craftMode ?? {}), ...Object.keys(b.craftMode ?? {})])) {
     const now = b.craftMode?.[id];

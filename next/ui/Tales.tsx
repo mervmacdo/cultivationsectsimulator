@@ -1,5 +1,18 @@
 // Expeditions as stories: the standing order they leave with, how a trip is going, and the tale when they return.
-import { PARTY_ORDERS, dateLabel, partyLabel, type GameState, type Party, type PartyOrder, type Tale } from '../sim';
+import { PARTY_ORDERS, callToArms, dateLabel, partyLabel, workBar, type GameState, type Party, type PartyOrder, type Tale } from '../sim';
+import type { PanelProps } from './common';
+
+/** Craftsmen stay at their work unless the patriarch calls everyone to arms for a war or special event. */
+export function ArmsButton({ state, run }: PanelProps) {
+  const busy = state.disciples.filter((d) => workBar(state, d) && !d.partyId).length;
+  if (!busy && !state.arms) return null;
+  return (
+    <div className="arms small">
+      <button className={state.arms ? 'on' : ''} aria-pressed={!!state.arms} onClick={() => run(callToArms)}>{state.arms ? '🔕 Back to work' : '🔔 Call to arms'}</button>
+      <span className="muted">{state.arms ? 'Everyone may be chosen until the next event is over.' : `${busy} at their work and greyed out. Call to arms to choose them too.`}</span>
+    </div>
+  );
+}
 
 export function OrderPicker({ value, onChange }: { value: PartyOrder; onChange: (o: PartyOrder) => void }) {
   return (

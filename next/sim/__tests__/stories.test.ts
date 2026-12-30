@@ -11,7 +11,8 @@ function ok(r: { ok: boolean; state?: GameState; error?: string }): GameState {
   if (!r.ok) throw new Error(r.error);
   return r.state!;
 }
-const calm = (d: Disciple) => { d.traits = ['calm']; d.loyalty = 80; };
+// Free of any workshop: craftsmen don't go out.
+const calm = (d: Disciple) => { d.traits = ['calm']; d.loyalty = 80; d.post = 'none'; };
 
 // Why: Merv wants to be asked while a party is out, not only told the result at the end.
 describe('expeditions that call home', () => {
@@ -73,6 +74,7 @@ describe('expeditions that call home', () => {
       let s = newGame(seed);
       s.renown = 100;
       s.items.talismanCharge = 5;
+      for (const d of s.disciples) d.post = 'none';
       s = ok(sendExplore(s, 'drownedShrine', s.disciples.slice(0, 3).map((d) => d.id)));
       for (let i = 0; i < 25 && s.parties.length; i++) {
         s = watchDays(s, 1);
@@ -224,6 +226,7 @@ describe('disciples who remember', () => {
 // Why: Merv is mid-playthrough; an update must never cost them their sect.
 it('a version 8 save with a party already out loads and plays on', () => {
   let s = newGame(11);
+  s.disciples[0].post = 'none';
   s = ok(sendExplore(s, 'bambooValley', [s.disciples[0].id]));
   for (const d of s.disciples) { delete d.bonds; delete d.memories; }
   delete s.parties[0].order;
