@@ -1,34 +1,26 @@
-import { BUILDINGS, build, buildCost, buildDays, healRate, canBuild, stonesValue, type BuildingId } from '../../sim';
-import { RankCard } from './Rank';
+// Building and raising: the button every building carries.
+import { BUILDINGS, build, buildCost, buildDays, type BuildingId } from '../../sim';
+import { upgradeBar } from '../places';
 import { type PanelProps } from '../common';
 
-export function BuildPanel({ state, run }: PanelProps) {
+export function Raise({ state, run, b }: PanelProps & { b: BuildingId }) {
+  const lvl = state.buildings[b];
   const c = state.construction;
-  return (
-    <div>
-      <RankCard state={state} run={run} />
-      {c && <p className="small">🏗️ Building {BUILDINGS[c.building].label}: {c.daysLeft} days left.</p>}
-      <div className="cards">
-        {(Object.keys(BUILDINGS) as BuildingId[]).map((b) => {
-          const info = BUILDINGS[b];
-          const lvl = state.buildings[b];
-          const cost = buildCost(state, b);
-          const maxed = lvl >= info.max;
-          const locked = !maxed ? canBuild(state, b) : null;
-          const gated = b !== 'hall' && lvl >= state.buildings.hall + 1;
-          return (
-            <div key={b} id={`bld-${b}`} className="card">
-              <h4>{info.icon} {info.label} <span className="muted">Lv {lvl}</span></h4>
-              <div className="small">{info.text}</div>
-              {state.lost?.includes(b) && <div className="small bad">🏚️ Destroyed. Rebuild it to use it again.</div>}
-              {b === 'infirmary' && lvl > 0 && <div className="small good">The injured heal {Math.round(healRate(state) * 100) / 100}× as fast. Patients: {state.disciples.filter((d) => d.injuryDays > 0 && !d.partyId).length}. Physicians: {state.disciples.filter((d) => d.post === 'healer').length}.</div>}
-              <button disabled={!!c || maxed || !!locked || gated || stonesValue(state) < cost} onClick={() => run((s) => build(s, b))}>
-                {maxed ? 'Highest level' : locked ? `🔒 ${locked}` : gated ? 'Upgrade the Main Hall first' : `${lvl ? 'Upgrade' : state.lost?.includes(b) ? 'Rebuild' : 'Build'} · ${cost} 💠 · ${buildDays(state, b)} days`}
-              </button>
-            </div>
-          );
-        })}
+  if (c?.building === b) {
+    return (
+      <div className="raising small">
+        🏗️ {lvl ? `Rising to level ${lvl + 1}` : 'Being built'}: {c.daysLeft} days left
+        <div className="bar"><div style={{ width: `${(1 - c.daysLeft / c.total) * 100}%` }} /></div>
       </div>
-    </div>
+    );
+  }
+  const why = upgradeBar(state, b);
+  const maxed = lvl >= BUILDINGS[b].max;
+  return (
+    <button className="raise" disabled={!!why} onClick={() => run((s) => build(s, b))}>
+      <b>{maxed ? '✓ Highest level' : `${lvl ? `⬆️ Raise to level ${lvl + 1}` : state.lost?.includes(b) ? '🔨 Rebuild' : '🔨 Build'}`}</b>
+      {!maxed && <span>{buildCost(state, b)} 💠 · {buildDays(state, b)} days</span>}
+      {why && !maxed && <span className="why">{why}</span>}
+    </button>
   );
 }

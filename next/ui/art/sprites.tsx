@@ -1,7 +1,7 @@
 // Merv's painted buildings and garden objects, placed by the middle of their foot.
 import { T } from './World';
 
-const url = (name: string) => new URL(`sect/${name}`, document.baseURI).href;
+const url = (name: string) => new URL(`sect/${name}`, globalThis.document?.baseURI ?? 'http://localhost/').href;
 /** Width over height of each picture in next/public/sect. */
 const RATIO = {
   'hall-1': 560 / 390, 'hall-2': 640 / 556, 'hall-3': 700 / 820, wing1: 400 / 279, wing2: 400 / 348,

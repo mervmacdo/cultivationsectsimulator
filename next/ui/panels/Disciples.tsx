@@ -16,7 +16,7 @@ export function DisciplesPanel({ state, run, onSelect }: PanelProps & { onSelect
       <IdleWorkshops state={state} run={run} />
       <Stipends state={state} run={run} />
       <p className="muted small">
-        {state.disciples.length} / {capacity(state)} disciples. Give each a standing order; they repeat it every day. ★ marks orders that suit their talent. Click a portrait to watch them.
+        {state.disciples.length} / {capacity(state)} disciples. Give each a standing order; they repeat it every day. ★ marks orders that suit their talent. Tap a portrait to open their page.
       </p>
       <div className="cards">
         {state.disciples.map((d) => (
@@ -64,8 +64,16 @@ export function DisciplesPanel({ state, run, onSelect }: PanelProps & { onSelect
         ))}
       </div>
 
-      <h3 id="gate">At the gate <span className="muted small">{state.disciples.length} of {capacity(state)} places filled</span></h3>
-      {state.disciples.length >= capacity(state) && state.candidates.length > 0 && <p className="small bad">The dormitories are full. Raise them under Build & rank, or nobody new can join.</p>}
+    </div>
+  );
+}
+
+/** Who is waiting outside, and room for them. */
+export function Hopefuls({ state, run }: PanelProps) {
+  return (
+    <div>
+      <h3>At the gate <span className="muted small">{state.disciples.length} of {capacity(state)} places filled</span></h3>
+      {state.disciples.length >= capacity(state) && state.candidates.length > 0 && <p className="small bad">The dormitories are full. Raise the Dormitories, or nobody new can join.</p>}
       {state.candidates.length === 0 ? (
         <p className="empty">No one is waiting. New hopefuls come every {GATE.every} days.</p>
       ) : (

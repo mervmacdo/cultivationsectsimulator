@@ -300,7 +300,7 @@ function finishCraft(s: GameState, d: Disciple, recipe: string): void {
   // Made on the patriarch's order: no more until they say so, and the first is shown to them.
   if (once) {
     s.craftMode = { ...s.craftMode, [recipe]: 'hold' };
-    if (s.seen?.includes(`made:${r.makes}`)) pushNews(s, it.icon, `${text} It waits in the Stores, as you ordered.`);
+    if (s.seen?.includes(`made:${r.makes}`)) pushNews(s, it.icon, `${text} It waits in the Storehouse, as you ordered.`);
     meet(s, `made:${r.makes}`);
   }
 }

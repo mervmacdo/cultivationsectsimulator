@@ -38,7 +38,7 @@ export function ExplorePanel({ state, run }: PanelProps) {
       <OnTheRoad state={state} />
       <h3>🌿 Herb garden</h3>
       {state.buildings.garden < 1 ? (
-        <p className="small bad">The Herb Garden is gone (ruined or never built). Rebuild it in Build & rank, or nobody can grow herbs.</p>
+        <p className="small bad">The Herb Garden is gone (ruined or never built). Tap its ruins to rebuild it, or nobody can grow herbs.</p>
       ) : (
         <p className="small">
           Level {state.buildings.garden}. {gardeners.length ? `${gardeners.map((d) => d.name).join(', ')} grow about ${Math.round(herbs)} spirit herbs a month.` : 'Nobody is growing herbs: give someone the Herb gardener order.'}

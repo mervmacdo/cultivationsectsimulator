@@ -36,7 +36,7 @@ export function PatriarchInSect({ state, x, y, onOpen }: { state: GameState; x: 
           <circle cy="3" r="5" fill={p.hurt > 0 ? '#c0594a' : '#8fe6d6'} className="glow" />
         </g>
       ) : (
-        <g>
+        <g transform="scale(0.8)">
           {p.stance === 'lecture' && <circle r="24" fill="none" stroke="#e8c35a" strokeWidth="2" className="qiRing" />}
           <g transform="scale(1.35)"><PatriarchFigure p={p} /></g>
         </g>
@@ -47,7 +47,7 @@ export function PatriarchInSect({ state, x, y, onOpen }: { state: GameState; x: 
 }
 
 /** Where the hill lies: outside the walls, above the river. */
-export const HILL = { x: 51.5, y: 26.2, w: 11, h: 5.6 };
+export const HILL = { x: 88, y: 39.5, w: 14, h: 7 };
 
 export function AncestralHill({ state, onOpen }: { state: GameState; onOpen: () => void }) {
   const graves = (state.graves ?? []).slice(-21);

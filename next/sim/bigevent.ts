@@ -33,7 +33,7 @@ const ATTACK: Record<Attack['kind'], { icon: string; text: string }> = {
   tide: { icon: '👹', text: 'A horde of demon beasts comes down on the sect.' },
   bandits: { icon: '🗡️', text: 'They want your stores, and they have counted your swords.' },
   raid: { icon: '🗡️', text: 'Disciples of a hostile sect are on the road to your gate.' },
-  war: { icon: '⚔️', text: 'The war goes to whoever wins two assaults. Under World you can strike their camp by night, or buy peace.' },
+  war: { icon: '⚔️', text: 'The war goes to whoever wins two assaults. From the Map, under Rivals, you can strike their camp by night, or buy peace.' },
 };
 
 /** Every attack anyone has seen coming, soonest first. */

@@ -61,7 +61,7 @@ export function NextEventPanel({ state, run, focus, onFocus, onRun }: PanelProps
           <h3>Also coming</h3>
           {later.map((x) => (
             <button key={x.key} className="neLater" disabled={x.kind === 'auction'} onClick={() => { onFocus(x.key); document.querySelector('.nextEvent')?.scrollIntoView({ block: 'start' }); }}>
-              <span>{x.icon} {x.label}</span><span className="muted small">{when(state, x)}{x.kind === 'auction' ? ' · bid in Calendar' : ' ›'}</span>
+              <span>{x.icon} {x.label}</span><span className="muted small">{when(state, x)}{x.kind === 'auction' ? ' · bid in the Village' : ' ›'}</span>
             </button>
           ))}
         </div>
@@ -70,7 +70,7 @@ export function NextEventPanel({ state, run, focus, onFocus, onRun }: PanelProps
         <div className="neCard small">
           <h3>🎌 The longer climb: {rank.label}</h3>
           {goals.filter((g) => !g.done).slice(0, 3).map((g) => <div key={g.text} className="neGoal"><span>{g.text}</span><b>{Math.min(g.have, g.need)}/{g.need}</b></div>)}
-          {goals.every((g) => g.done) && <p className="good">Every goal is met. Call the trial in Build & rank.</p>}
+          {goals.every((g) => g.done) && <p className="good">Every goal is met. Call the trial at the Main Hall.</p>}
         </div>
       )}
     </div>

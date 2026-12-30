@@ -32,7 +32,7 @@ export function describe(a: GameState, b: GameState): Omit<Result, 'id' | 'ok'> 
   if (p.realm !== q.realm || p.layer !== q.layer) lines.push(`You: ${realmLabel(p)} → ${realmLabel(q)}.`);
   else if (q.qi > p.qi) lines.push(`Your qi ${Math.round((p.qi / qiFor(p)) * 100)}% → ${Math.round((q.qi / qiFor(q)) * 100)}% of the layer.`);
   if (q.refineAfter !== p.refineAfter) title ||= '🔥 Stones refined into qi';
-  if (b.war && !a.war) { title ||= '⚔️ War'; lines.push(`The first assault comes in ${b.war.next - b.day} days. Man the walls, or raid their camp first (🗺️ World).`); }
+  if (b.war && !a.war) { title ||= '⚔️ War'; lines.push(`The first assault comes in ${b.war.next - b.day} days. Man the walls, or raid their camp first (🗺️ Map, then Rivals).`); }
   if (a.war && !b.war && !a.battle) title ||= '🏳️ Peace';
   if (a.war && b.war && a.war.army !== b.war.army) { title ||= '🔥 Their camp burns'; lines.push(`Their army ${a.war.army} → ${b.war.army}.`); }
   else if (a.war && b.war && a.war.raided !== b.war.raided) title ||= '🩸 The night raid fails';

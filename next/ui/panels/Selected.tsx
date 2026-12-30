@@ -1,12 +1,13 @@
 // The selected disciple: who they are, what they're doing right now, and the order buttons.
 // An order is a standing order: they repeat it every day until you change it.
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import {
   BACKGROUNDS, ELEMENTS, ITEMS, POSTS, TALENTS, TECH_LEVEL, TITHE, TRAITS, castTechnique, breakthroughNeeds, breakthroughReady, prepareBreakthrough, NEXT_REALM, REALMS, isActive, maxSpirit, realmLabel, techCost, techDays, techIds, techInfo, techLevel, techName, signatureText, affinityText, aptitude, dismiss, formSignature, power, realmIndex, setPost, signatureOptions, postForecast, appointElder, chooseHeir, mainHallElders, mainHallSeats, BUILDINGS, ELDER_SEATS, HALL_ELDER, HEIR,
   type Disciple, type PostId, type SignatureKind,
 } from '../../sim';
 import { robeColor } from '../art/robe';
 import { People } from '../People';
+import { OpenPlace } from '../Sheet';
 import { Bar, DiscipleHead, Kit, Mood, QiBar, Thought, activityText, type PanelProps } from '../common';
 
 const ORDERS = Object.keys(POSTS) as PostId[];
@@ -16,7 +17,7 @@ export function SelectedPanel({ state, run, id, onSelect }: PanelProps & { id: s
   if (!d) {
     return (
       <div>
-        <p className="muted">Click a disciple in the sect to see them and give orders.</p>
+        <p className="muted">Choose someone to see them and give orders. You can also tap them in the sect.</p>
         <p className="small legend">
           <strong>Reading the sect:</strong> robe colour shows cultivation: white for Qi Condensation, blue for Foundation, gold for Core, a deeper shade with every level. Hall elders wear purple and the Main Hall council dark purple.
           The belt colour and carried item show the specialty (sword on the back, gourd for alchemy, disc for formations, fox for beast taming, red headband for body refining, yellow talisman). The badge shows realm and level; Foundation disciples glow gold and Core disciples orange. ✦ marks a heavenly root.
@@ -35,7 +36,6 @@ export function SelectedPanel({ state, run, id, onSelect }: PanelProps & { id: s
   }
   return (
     <div>
-      <button className="backBtn" onClick={() => onSelect(null)}>← All disciples</button>
       <Detail d={d} state={state} run={run} onSelect={onSelect} />
     </div>
   );
@@ -166,7 +166,7 @@ function Detail({ d, state, run, onSelect }: PanelProps & { d: Disciple; onSelec
       </div>
       <p className="small orderText">{POSTS[d.post].icon} {POSTS[d.post].text} <b>Expect:</b> {postForecast(state, d, d.post).long}</p>
       <button className="danger small" onClick={() => (confirm ? run((s) => dismiss(s, d.id)) : setConfirm(true))} onBlur={() => setConfirm(false)}>
-        {confirm ? 'Click again to dismiss' : 'Dismiss from the sect'}
+        {confirm ? 'Tap again to dismiss' : 'Dismiss from the sect'}
       </button>
     </div>
   );
@@ -179,7 +179,8 @@ function Breakthrough({ d, state, run }: PanelProps & { d: Disciple }) {
   const needs = breakthroughNeeds(state, d);
   const ready = needs.every((n) => n.done);
   const preparing = state.tribulation?.discipleId === d.id;
-  const show = () => setTimeout(() => document.querySelector('.event.trib')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  const open = useContext(OpenPlace);
+  const show = () => open('events');
   return (
     <div className={`breakBox ${ready ? 'ready' : ''}`}>
       <button className="primary" disabled={!ready} onClick={() => { if (preparing || run((s) => prepareBreakthrough(s, d.id))) show(); }}>
