@@ -1,7 +1,7 @@
 // The living sect. Each disciple follows a day cycle: morning cultivation on their mat, a walk
 // to their post, work you can see, a walk home, evening cultivation. Hunters go out to the
 // Demon Woods and fight; what they gain floats up over their heads.
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import type { BuildingId, Disciple, GameState } from '../../sim';
 import { PLACES, signals, type PlaceId } from '../places';
 import { Camera, type CameraHandle } from './Camera';
@@ -10,6 +10,7 @@ import { BLADE, WOODEN } from './weapon';
 import { robeColor } from './robe';
 import { Grounds } from './Grounds';
 import { AncestralHill, HILL, Omens, PatriarchInSect } from './Patriarch';
+import { Name, NameLayer } from './Name';
 import { Hall, Prop, Wing } from './sprites';
 import { BUILDINGS, canBuild, SECRET_REALMS, SECT_RANKS, TALENTS, realmIndex, stonesValue } from '../../sim';
 
@@ -389,7 +390,7 @@ function RankBanners({ s, gx, gy }: { s: GameState; gx: number; gy: number }) {
   return (
     <g className="rankBanners">
       {flags}
-      <text x={gx * T} y={(gy + 1.25) * T} textAnchor="middle" className="lbl big">{trial ? '⚔️ Promotion trial' : SECT_RANKS[r - 1].label}</text>
+      <Name x={gx * T} y={(gy + 1.25) * T} className="big">{trial ? '⚔️ Promotion trial' : SECT_RANKS[r - 1].label}</Name>
       {fresh && [0, 1, 2, 3, 4].map((i) => <circle key={i} cx={(gx + (i - 2) * 1.6) * T} cy={(gy - 2.5 - (i % 2)) * T} r="10" fill="none" stroke={['#e8c35a', '#b3362a', '#2f6f62', '#e8c35a', '#b3362a'][i]} strokeWidth="2.5" className="orderPing burst" style={{ animationDelay: `${i * 0.25}s` }} />)}
     </g>
   );
@@ -449,7 +450,7 @@ const Land = memo(function Land({ state, onOpen }: LandProps) {
         return { i, x: (L.woods.x + (h % 1000) / 1000 * L.woods.w) * T, y: (L.woods.y + 1 + ((h >>> 10) % 1000) / 1000 * (L.woods.h - 1)) * T, r: 9 + (h % 6) };
       }).sort((a, b) => a.y - b.y).map((t) => <Prop key={t.i} kind="darktree" x={t.x / T} y={t.y / T + 0.6} w={t.r * 0.23} flip={t.i % 2 === 1} />)}
       <ellipse className="mist" cx={(L.woods.x + L.woods.w / 2) * T} cy={(L.woods.y + L.woods.h / 2) * T} rx={L.woods.w * T * 0.55} ry={L.woods.h * T * 0.45} fill="url(#miasma)" />
-      <text x={(L.woods.x + L.woods.w / 2) * T} y={(L.woods.y + L.woods.h + 1.4) * T} textAnchor="middle" className="lbl big">Demon Woods · hunting grounds</text>
+      <Name x={(L.woods.x + L.woods.w / 2) * T} y={(L.woods.y + L.woods.h + 1.4) * T} className="big">Demon Woods · hunting grounds</Name>
       </g>
       {/* Scattered trees */}
       {Array.from({ length: 74 }, (_, i) => {
@@ -514,10 +515,12 @@ const Land = memo(function Land({ state, onOpen }: LandProps) {
       <rect x={(L.gate.x - 0.9) * T} y={(L.gate.y - 1.05) * T} width={1.8 * T} height="7" fill="#e8c35a" stroke="#1f2522" strokeWidth="0.6" />
       <RankBanners s={state} gx={L.gate.x} gy={L.gate.y} />
       </g>
-      <g className="plot" onClick={open('yard')}><rect x={L.yard.x * T} y={L.yard.y * T} width={L.yard.w * T} height={L.yard.h * T} fill="transparent" /></g>
+      <g className="plot" onClick={open('yard')}><rect x={L.yard.x * T} y={L.yard.y * T} width={L.yard.w * T} height={L.yard.h * T} fill="transparent" />
+        {/* Above the yard: below it, the infirmary's bubble would cover it. */}
+        <Name x={(L.yard.x + L.yard.w / 2) * T} y={L.yard.y * T - 5}>Training yard</Name></g>
       <g className="plot" onClick={open('store')}>
         <Wing kind="hall" x={L.store.x + L.store.w / 2} y={L.store.y + L.store.h} level={1} />
-        <text x={(L.store.x + L.store.w / 2) * T} y={(L.store.y + L.store.h) * T + 9} textAnchor="middle" className="lbl">📦 Storehouse</text>
+        <Name x={(L.store.x + L.store.w / 2 + 0.9) * T} y={(L.store.y + L.store.h) * T + 9}>📦 Storehouse</Name>
       </g>
       <Prosperity s={state} L={L} />
       {state.disciples.map((_, i) => {
@@ -534,7 +537,7 @@ const Land = memo(function Land({ state, onOpen }: LandProps) {
             <g key={k} className="plot" onClick={open(k)}>
               <rect x={r.x * T} y={r.y * T} width={r.w * T} height={r.h * T} fill="#d9c79a" stroke="#8a6a44" strokeDasharray="3 2" />
               <rect x={r.x * T} y={(r.y + r.h) * T + 3} width={r.w * T * pct} height="4" fill="#b8892d" />
-              <text x={(r.x + r.w / 2) * T} y={(r.y + r.h / 2) * T + 4} textAnchor="middle" className="lbl">🏗️ {BUILDINGS[k].label}</text>
+              <Name x={(r.x + r.w / 2) * T} y={(r.y + r.h / 2) * T + 4}>🏗️ {BUILDINGS[k].label}</Name>
             </g>
           );
         }
@@ -546,8 +549,8 @@ const Land = memo(function Land({ state, onOpen }: LandProps) {
             <g key={k} opacity={locked ? 0.7 : 1} className="plot" onClick={open(k)}>
               <rect x={r.x * T} y={r.y * T} width={r.w * T} height={r.h * T} fill={lost ? '#6b5a44' : '#e9dcb8'} fillOpacity={lost ? 0.55 : locked ? 0 : 0.45} stroke={lost ? '#3b2a1c' : '#9c8f6e'} strokeDasharray="4 4" rx="3" />
               {lost && [[-28, 4, 20], [-8, -6, -35], [14, 6, 60], [28, -4, 10], [2, 14, -10]].map(([x, y, a], n) => <rect key={n} x={cx + x - 11} y={cy + y - 14} width="22" height="4" fill={n % 2 ? '#4a3323' : '#8a5a3a'} stroke="#2b1a12" strokeWidth="0.6" transform={`rotate(${a} ${cx + x} ${cy + y - 12})`} />)}
-              <text x={cx} y={cy + (lost ? 20 : 0)} textAnchor="middle" className={`lbl ${locked ? 'dim' : ''}`}>{lost ? '🏚️' : locked ? '🔒' : '🔨'} {BUILDINGS[k].label}</text>
-              {!locked && <text x={cx} y={cy + (lost ? 32 : 13)} textAnchor="middle" className="lbl">{lost ? 'Tap to rebuild' : 'Tap to build'}</text>}
+              <Name x={cx} y={cy + (lost ? 20 : 0)} className={locked ? 'dim' : ''}>{lost ? '🏚️' : locked ? '🔒' : '🔨'} {BUILDINGS[k].label}</Name>
+              {!locked && <Name x={cx} y={cy + (lost ? 32 : 13)} className="more">{lost ? 'Tap to rebuild' : 'Tap to build'}</Name>}
             </g>
           );
         }
@@ -558,7 +561,7 @@ const Land = memo(function Land({ state, onOpen }: LandProps) {
               <circle cx={cx} cy={cy} r={3.6 * T} fill="transparent" />
               {Array.from({ length: lvl }, (_, i) => <circle key={i} cx={cx} cy={cy} r={(1.6 + i * 0.55) * T} fill="none" stroke="#2f6f62" strokeWidth="2" opacity={0.85 - i * 0.1} />)}
               <circle cx={cx} cy={cy} r="7" fill="#6fd0b8" className="glow" />
-              <text x={cx} y={(r.y + r.h) * T + 12} textAnchor="middle" className="lbl">Spirit Array · {lvl}</text>
+              <Name x={cx} y={(r.y + r.h) * T + 12}>Spirit Array · {lvl}</Name>
             </g>
           );
         }
@@ -570,11 +573,11 @@ const Land = memo(function Land({ state, onOpen }: LandProps) {
               {Array.from({ length: cols * rows }, (_, i) => (
                 <circle key={i} cx={(r.x + 0.5 + (i % cols)) * T} cy={(r.y + 0.5 + Math.floor(i / cols)) * T} r={2.5 + lvl * 0.6} fill="#7fb35a" />
               ))}
-              <text x={(r.x + r.w / 2) * T} y={(r.y + r.h) * T + 12} textAnchor="middle" className="lbl">Herb Garden · {lvl}</text>
+              <Name x={(r.x + r.w / 2) * T} y={(r.y + r.h) * T + 12}>Herb Garden · {lvl}</Name>
             </g>
           );
         }
-        const label = (foot: number) => <text x={(r.x + r.w / 2 + (k === 'hall' ? 4.4 : 0)) * T} y={foot * T + 9} textAnchor="middle" className="lbl">{k === 'hall' ? '' : `${BUILDINGS[k].icon} `}{BUILDINGS[k].label}{lvl > 1 ? ` · ${lvl}` : ''}</text>;
+        const label = (foot: number) => <Name x={(r.x + r.w / 2 + (k === 'hall' ? 3.4 : 0)) * T} y={foot * T + 9}>{k === 'hall' ? '' : `${BUILDINGS[k].icon} `}{BUILDINGS[k].label}{lvl > 1 ? ` · ${lvl}` : ''}</Name>;
         if (k === 'dorms') {
           return <g key={k} className="plot" onClick={open(k)}>{Array.from({ length: Math.max(1, lvl) }, (_, i) => <Wing key={i} kind="hall" x={r.x + r.w / 2} y={r.y + i * 3 + 2.8} level={1} />)}{label(r.y + (Math.max(1, lvl) - 1) * 3 + 2.8)}</g>;
         }
@@ -587,7 +590,7 @@ const Land = memo(function Land({ state, onOpen }: LandProps) {
         );
       })}
       {cons && b[cons.building] > 0 && (
-        <text x={(P[cons.building].x + P[cons.building].w / 2) * T} y={P[cons.building].y * T - 4} textAnchor="middle" className="lbl">🏗️ {Math.round((1 - cons.daysLeft / cons.total) * 100)}%</text>
+        <Name x={(P[cons.building].x + P[cons.building].w / 2) * T} y={P[cons.building].y * T - 4}>🏗️ {Math.round((1 - cons.daysLeft / cons.total) * 100)}%</Name>
       )}
 
     </>
@@ -600,6 +603,7 @@ export function WorldView({ state, progress, selected, onSelect, onOpen, cam, in
   inset: Pt;
   follow: string | null; onTouch: () => void;
 }) {
+  const [names, setNames] = useState<SVGGElement | null>(null);
   const L = layout(state);
   const P = L.plots;
   const trib = state.tribulation;
@@ -609,6 +613,7 @@ export function WorldView({ state, progress, selected, onSelect, onOpen, cam, in
   const tint = night ? { color: '#0d1330', opacity: 0.28 } : f < 0.2 ? { color: '#ffb36b', opacity: 0.12 } : f > 0.8 ? { color: '#ff8247', opacity: 0.14 } : { color: '#fff4d0', opacity: 0.04 };
   const seen = follow ? placed.find((p) => p.d.id === follow)?.p : undefined;
   return (
+    <NameLayer.Provider value={names}>
     <Camera ref={cam} world={{ x: 0, y: -SKY * T, w: W * T, h: (H + SKY) * T }} start={{ x: L.mid * T, y: (P.hall.y + 7.5) * T }} inset={inset}
       label={`${state.sectName} and its surroundings`} className="world" target={seen ? { x: seen.x * T, y: seen.y * T } : null} onTouch={onTouch} onTap={() => onSelect(null)}>
       <Land state={state} onOpen={onOpen} />
@@ -636,10 +641,12 @@ export function WorldView({ state, progress, selected, onSelect, onOpen, cam, in
         </g>
       ))}
       <PatriarchInSect state={state} x={P.hall.x - 0.4} y={P.hall.y + P.hall.h + 0.4} onOpen={() => onOpen('patriarch')} />
+      <g ref={setNames} />
       <Omens state={state} gate={L.gate} hall={{ x: L.mid, y: P.hall.y + P.hall.h - 1 }} />
       <rect y={-SKY * T} width={W * T} height={(H + SKY) * T} fill={tint.color} opacity={tint.opacity} pointerEvents="none" style={{ transition: 'opacity 1.2s, fill 1.2s' }} />
       <Bubbles state={state} onOpen={onOpen} />
     </Camera>
+    </NameLayer.Provider>
   );
 }
 

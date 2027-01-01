@@ -154,6 +154,7 @@ function Game({ initial, frame }: { initial: Boot; frame: ReturnType<typeof useF
   const fileRef = useRef<HTMLInputElement>(null);
   // A tribulation or battle fills the screen: only refusals may show over it.
   const inScene = !!state.tribulation?.live || !!state.battle || !!state.skirmish || !!state.patriarch.trib || (!!state.haul && !state.reckonings?.length);
+  const tip = !moved && !inScene && state.begun && !asking;
   /** What the Next event screen already shows needs no message on top of it. */
   const onScreen = new Set(bigEvents(state).flatMap((e) => [e.key, e.eventId]));
   const facing = !inScene && !!state.reckonings?.length;
@@ -229,10 +230,10 @@ function Game({ initial, frame }: { initial: Boot; frame: ReturnType<typeof useF
         <button className="round" onClick={() => cam.current?.whole()}><span>🔍</span>Zoom</button>
         <button className="round" onClick={() => open('tower')}><span>🗺️</span>Map</button>
       </div>
-      {last && <button className={`ticker log-${last.tone}`} onClick={() => open('world')} key={state.log.length + last.text}>{last.text}</button>}
+      {last && !tip && <button className={`ticker log-${last.tone}`} onClick={() => open('world')} key={state.log.length + last.text}>{last.text}</button>}
       {follow && <button className="followTag" onClick={() => setFollow(null)}>👁 {state.disciples.find((d) => d.id === follow)?.name} · ✕</button>}
       {speed === 0 && !panel && !inScene && <button className="pausedTag" onClick={() => setSpeed(1)}>⏸ Paused · tap to go on</button>}
-      {!moved && !inScene && state.begun && !asking && <div className="moveHint">👆 Drag to look around · pinch to zoom · tap any building or person</div>}
+      {tip && <div className="moveHint">👆 Drag to look around · pinch to zoom · tap any building or person</div>}
       {game.notice && <div className="notice" onClick={game.dismissNotice}>{game.notice} <span className="x">✕</span></div>}
 
       {panel && (

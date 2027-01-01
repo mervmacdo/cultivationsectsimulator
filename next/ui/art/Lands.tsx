@@ -1,6 +1,7 @@
 // Places outside the walls, each one a door into the game: the village (jobs), the market, the
 // watchtower (the region map) and the rift in the mountain.
 import { hash, T } from './World';
+import { Name } from './Name';
 import { Prop } from './sprites';
 
 type XY = { x: number; y: number };
@@ -35,7 +36,7 @@ export function Village({ at: p, houses, jobs }: { at: XY; houses: number; jobs:
         <path d="M-28 -23 L0 -34 L28 -23 Z" fill="#6f4a2c" stroke="#2b1a12" />
         {Array.from({ length: Math.min(4, jobs) }, (_, i) => <rect key={i} x={-20 + i * 10.5} y={-20 + (i % 2) * 2} width="8" height="13" fill="#f7efd9" stroke="#b23a2e" strokeWidth="0.8" />)}
       </g>
-      <text y="46" textAnchor="middle" className="lbl big">Village · jobs board</text>
+      <Name x={p.x * T} y={p.y * T + 46} className="big">Village · jobs board</Name>
     </g>
   );
 }
@@ -54,7 +55,7 @@ export function Market({ at: p, auction }: { at: XY; auction: boolean }) {
         </g>
       ))}
       {[-28, 28].map((x) => <g key={x} transform={`translate(${x} -46)`} className="lantern"><path d="M0 -10 V0" stroke="#2b1a12" /><ellipse cy="6" rx="6" ry="7" fill={auction ? '#ffcf6b' : '#c9362a'} stroke="#5c0f0f" /></g>)}
-      <text y="46" textAnchor="middle" className="lbl big">Jade Lake market{auction ? ' · auction soon' : ''}</text>
+      <Name x={p.x * T} y={p.y * T + 46} className="big">Jade Lake market{auction ? ' · auction soon' : ''}</Name>
     </g>
   );
 }
@@ -68,7 +69,7 @@ export function Watchtower({ at: p }: { at: XY }) {
       <path d="M-18 -8 L15 -28 M18 -8 L-15 -28 M-16 -20 H16" stroke="#4a3323" strokeWidth="2" />
       <rect x="-20" y="-56" width="40" height="14" fill="#a8322a" stroke="#2b1a12" /><path d="M-14 -56 V-68 M14 -56 V-68" stroke="#4a3323" strokeWidth="3" />
       <path d="M-28 -66 Q-14 -72 0 -88 Q14 -72 28 -66 Q0 -71 -28 -66 Z" fill="#2c3e3a" stroke="#1f2522" strokeWidth="1.5" />
-      <text y="24" textAnchor="middle" className="lbl big">Watchtower · region map</text>
+      <Name x={p.x * T} y={p.y * T + 24} className="big">Watchtower · region map</Name>
     </g>
   );
 }
@@ -84,7 +85,7 @@ export function Rift({ at: p, deep }: { at: XY; deep: boolean }) {
       <path d="M-22 48 L-26 14 L-10 -18 L-14 -44 L4 -24 L16 8 L10 26 L22 48 Z" fill="#0f1b24" stroke="#2b3a40" strokeWidth="2" />
       <path d="M-8 44 L-12 14 L0 -14 L6 12 L4 44 Z" fill={deep ? '#bff6ff' : '#3f7f92'} className="glow" />
       <Prop kind="pine" x={-6.4} y={3.4} w={2.8} /><Prop kind="pine" x={6} y={3.6} w={3} flip /><Prop kind="rock" x={3.4} y={3.5} w={1.4} />
-      <text y="72" textAnchor="middle" className="lbl big">Bottomless Rift{deep ? ' · open' : ''}</text>
+      <Name x={p.x * T} y={p.y * T + 72} className="big">Bottomless Rift{deep ? ' · open' : ''}</Name>
     </g>
   );
 }

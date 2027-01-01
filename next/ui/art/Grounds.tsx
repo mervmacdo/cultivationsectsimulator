@@ -158,7 +158,6 @@ export const Grounds = memo(function Grounds({ hall, rank, fame, grove }: { hall
         <path d="M-14 0 V-12 M14 0 V-12 M-15 -9 H15 M-15 -2 H15" stroke="#6b3a24" strokeWidth="2.2" />
         <path d="M-9 1 L-7 -20 M-3 1 V-22 M3 1 L4 -20 M9 1 L10 -21" stroke="#c4ced3" strokeWidth="1.8" />
       </g>
-      <text x={(yard.x + yard.w / 2) * T} y={(yard.y + yard.h) * T + 13} textAnchor="middle" className="lbl">Training yard</text>
       {/* Bamboo grove for quiet meditation */}
       {grove && (
         <g>

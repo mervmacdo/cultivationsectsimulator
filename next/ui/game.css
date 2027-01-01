@@ -17,8 +17,10 @@
 .world .plot, .regionMap .mk, .bubble { cursor: pointer; }
 .world .tag { transition: opacity 0.2s; }
 .world.far .tag { opacity: 0; }
-.world.far .lbl { font-size: 15px; stroke-width: 4px; }
-.world.far .lbl.big { font-size: 21px; }
+/* Never smaller than can be read on a phone, however far out. The hammer already says what an empty plot is for. */
+.world.far .lbl { font-size: max(15px, calc(8.2px * var(--iz))); stroke-width: 4px; }
+.world.far .lbl.big { font-size: max(21px, calc(10px * var(--iz))); }
+.world.far .lbl.more { display: none; }
 .bubble .keep { transform: scale(calc(var(--iz) * 0.92)); }
 .world.far .bubble .keep { transform: scale(calc(var(--iz) * 0.78)); }
 .bubble path { fill: var(--card); stroke: var(--ink); stroke-width: 1.8; }
@@ -42,9 +44,10 @@
 .plateText .small { font-size: 0.74rem; color: var(--ink-soft); }
 .dayBar { height: 3px; background: var(--paper-2); margin-top: 3px; border-radius: 2px; }
 .dayBar i { display: block; height: 100%; background: var(--jade); }
-.hud .nextStrip { font-size: 0.8rem; padding: 4px 10px; min-height: 40px; border-left-width: 6px; gap: 0 8px; }
+.hud .nextStrip { font-size: 0.8rem; padding: 4px 10px; min-height: 40px; border-left-width: 6px; gap: 0 8px; flex-wrap: wrap; justify-content: space-between; }
 .hud .nextStrip.mid { border-left-color: var(--gold); } .hud .nextStrip.bad { border-left-color: var(--seal); } .hud .nextStrip.good { border-left-color: var(--jade); }
-.nextStrip .nsName { flex: 1 1 auto; max-width: 100%; }
+/* The name has a line to itself: beside the other two it was cut short, and they ran into each other. */
+.hud .nextStrip .nsName { flex: 1 0 100%; max-width: 100%; }
 .hud .decide { background: var(--seal); color: #fff; border-color: #5c0f0f; font-weight: 700; font-size: 0.82rem; }
 .hud .dangers { padding: 0; gap: 4px; }
 .hud .dangers > * { font-size: 0.72rem; padding: 4px 9px; min-height: 0; border-radius: 9px; }
@@ -71,12 +74,14 @@
 .bottomRight { bottom: calc(var(--sb) + 8px); right: calc(var(--sr) + 8px); }
 .hud .round { display: grid; place-items: center; gap: 0; width: 62px; min-height: 56px; padding: 4px 2px; font-size: 0.7rem; line-height: 1.15; border-radius: 14px; }
 .round > span { font-size: 1.4rem; line-height: 1.2; }
-.ticker { position: absolute; z-index: 8; bottom: calc(var(--sb) + 8px); left: calc(var(--sl) + 150px); right: calc(var(--sr) + 150px); margin: 0 auto; width: fit-content; max-width: calc(100cqw - 300px); min-height: 32px; padding: 4px 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.76rem; background: #fbf8f1dd; border-color: transparent; border-radius: 16px; animation: feedIn 0.6s ease-out; }
+.ticker { position: absolute; z-index: 8; bottom: calc(var(--sb) + 8px); left: calc(var(--sl) + 150px); right: calc(var(--sr) + 150px); margin: 0 auto; width: fit-content; max-width: calc(100cqw - 300px); min-height: 32px; padding: 4px 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.76rem; background: #fbf8f1dd; border-color: transparent; border-radius: 16px; animation: feedIn 0.6s ease-out, feedOut 0.6s 7s forwards; }
+/* News has been read by then, and the sect gate lies under it. */
+@keyframes feedOut { to { opacity: 0; visibility: hidden; } }
 @keyframes feedIn { from { opacity: 0; transform: translateY(-6px); } }
 .pausedTag, .followTag, .moveHint { position: absolute; z-index: 9; left: 50%; transform: translateX(-50%); border-radius: 16px; padding: 5px 14px; font-size: 0.82rem; white-space: nowrap; }
 .pausedTag { top: calc(var(--st) + 58px); background: var(--ink); color: var(--paper); border-color: var(--ink); min-height: 36px; }
 .followTag { bottom: calc(var(--sb) + 48px); background: var(--card); border: 1px solid var(--ink); }
-.moveHint { bottom: calc(var(--sb) + 84px); background: #2b2a27e6; color: #fff; pointer-events: none; }
+.moveHint { bottom: calc(var(--sb) + 8px); background: #2b2a27e6; color: #fff; pointer-events: none; }
 .app.atWar { box-shadow: inset 0 0 0 4px #8f1d1d; }
 .app.atWar::after { content: ""; position: absolute; inset: 0; z-index: 7; pointer-events: none; box-shadow: inset 0 0 0 4px #8f1d1d, inset 0 0 40px #8f1d1d88; }
 .notice { position: absolute; z-index: 70; top: calc(var(--st) + 56px); left: 50%; transform: translateX(-50%); width: min(480px, 90cqw); padding: 8px 12px; background: #fff4dc; border: 1px solid var(--gold); border-radius: 8px; cursor: pointer; }
@@ -174,7 +179,7 @@
   .toasts, .resultCard { left: calc(var(--sl) + 8px); right: calc(var(--sr) + 8px); bottom: calc(var(--sb) + 72px); }
   .hasSheet .toasts, .hasSheet .resultCard { right: calc(var(--sr) + 8px); width: auto; bottom: calc(62cqh + 8px); z-index: 30; }
   .ticker { display: none; }
-  .moveHint { white-space: normal; width: 80cqw; text-align: center; }
+  .moveHint { white-space: normal; width: 80cqw; text-align: center; bottom: calc(var(--sb) + 84px); }
   .mapView .mapInfo, .mapView .mapHint { width: auto; right: 8px; }
   .mapView .mapTiers { top: calc(var(--st) + 54px); max-width: none; }
 }

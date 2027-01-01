@@ -2,6 +2,7 @@
 import { REALMS, type GameState, type Patriarch } from '../../sim';
 import { realmRobe } from './robe';
 import { T } from './World';
+import { Name } from './Name';
 import { Prop } from './sprites';
 
 /** White hair and beard, a black mantle over a robe in the colour of their realm. */
@@ -41,7 +42,7 @@ export function PatriarchInSect({ state, x, y, onOpen }: { state: GameState; x: 
           <g transform="scale(1.35)"><PatriarchFigure p={p} /></g>
         </g>
       )}
-      <text y="29" textAnchor="middle" className="lbl">🧙 You · {text}</text>
+      <Name x={x * T} y={y * T + 29}>🧙 You · {text}</Name>
     </g>
   );
 }
@@ -80,7 +81,7 @@ export function AncestralHill({ state, onOpen }: { state: GameState; onOpen: () 
         );
       })}
       {fresh && [0, 1].map((i) => <circle key={i} className={`smoke${i ? ' s2' : ''}`} cx={(x + w / 2) * T + i * 4} cy={(y + 3.4) * T} r="3" fill="#efeae0" />)}
-      <text x={(x + w / 2) * T} y={(y + h + 0.9) * T} textAnchor="middle" className="lbl big">Ancestral Hill{graves.length ? ` · ${state.graves!.length} at rest` : ''}</text>
+      <Name x={(x + w / 2) * T} y={(y + h + 0.9) * T} className="big">Ancestral Hill{graves.length ? ` · ${state.graves!.length} at rest` : ''}</Name>
     </g>
   );
 }
