@@ -183,7 +183,7 @@ function Game({ initial, frame }: { initial: Boot; frame: ReturnType<typeof useF
         <NextStrip state={state} onOpen={() => openNext()} />
         <div className="calls">
         {(waiting.length > 0 || preparing) && panel !== 'events' && (
-          <button className="decide" onClick={() => open('events')}>❗ {preparing ? 'A tribulation waits' : `${waiting.length} decision${waiting.length > 1 ? 's' : ''}`}</button>
+          <button className="decide" aria-label={preparing ? 'A tribulation waits' : `${waiting.length} decisions`} onClick={() => open('events')}>❗ {preparing ? 'A tribulation waits' : <>{waiting.length}<span className="word"> decision{waiting.length > 1 ? 's' : ''}</span></>}</button>
         )}
         <DangerStrip state={state} skip={skip} onGo={(to) => (to === 'event' ? openNext(state.events.find((e) => ['bandits', 'raid'].includes(e.kind))?.id ?? null) : to === 'calendar' ? openNext() : open(to))} />
         </div>
@@ -232,7 +232,7 @@ function Game({ initial, frame }: { initial: Boot; frame: ReturnType<typeof useF
       </div>
       {last && !tip && <button className={`ticker log-${last.tone}`} onClick={() => open('world')} key={state.log.length + last.text}>{last.text}</button>}
       {follow && <button className="followTag" onClick={() => setFollow(null)}>👁 {state.disciples.find((d) => d.id === follow)?.name} · ✕</button>}
-      {speed === 0 && !panel && !inScene && <button className="pausedTag" onClick={() => setSpeed(1)}>⏸ Paused · tap to go on</button>}
+      {speed === 0 && !panel && !inScene && <button className="pausedTag" onClick={() => setSpeed(1)}>⏸ Paused<span className="word"> · tap to go on</span></button>}
       {tip && <div className="moveHint">👆 Drag to look around · pinch to zoom · tap any building or person</div>}
       {game.notice && <div className="notice" onClick={game.dismissNotice}>{game.notice} <span className="x">✕</span></div>}
 

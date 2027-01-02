@@ -20,7 +20,7 @@
 /* Never smaller than can be read on a phone, however far out. The hammer already says what an empty plot is for. */
 .world.far .lbl { font-size: max(15px, calc(8.2px * var(--iz))); stroke-width: 4px; }
 .world.far .lbl.big { font-size: max(21px, calc(10px * var(--iz))); }
-.world.far .lbl.more { display: none; }
+.world.far .more { display: none; }
 .bubble .keep { transform: scale(calc(var(--iz) * 0.92)); }
 .world.far .bubble .keep { transform: scale(calc(var(--iz) * 0.78)); }
 .bubble path { fill: var(--card); stroke: var(--ink); stroke-width: 1.8; }
@@ -58,7 +58,7 @@
 .calls { display: flex; flex-wrap: wrap; gap: 5px; align-items: flex-start; }
 .calls .decide { min-height: 34px; }
 .hud .danger0 { display: none; }
-.hud .dangers > :nth-child(n+3) { display: none; }
+.hud .dangers > :nth-child(n+4), .hud .dangers .fold { display: none; }
 .hud .danger1 { background: #fdf0d5; } .hud .danger2 { background: #8f1d1d; }
 .topRight { top: calc(var(--st) + 8px); right: calc(var(--sr) + 8px); align-items: flex-start; }
 .resources { display: flex; gap: 12px; align-items: center; font-variant-numeric: tabular-nums; font-weight: 600; }
@@ -127,6 +127,25 @@
 @container frame (orientation: landscape) {
   .hasSheet .topRight { right: auto; left: calc(var(--sl) + 8px); flex-wrap: wrap; width: calc(100cqw - min(430px, 50cqw) - 16px); }
   .hasSheet .followTag { left: calc((100cqw - min(430px, 50cqw)) / 2); }
+}
+
+/* A phone on its side: the Claude app leaves about 315 points of height, so everything over the sect is one slim row. */
+@container frame (orientation: landscape) and (max-height: 430px) {
+  .topLeft { display: grid; grid-template-columns: fit-content(44cqw) auto; justify-content: start; align-items: start; gap: 5px; width: auto; pointer-events: none; }
+  .topLeft .plate { grid-column: 1 / -1; justify-self: start; max-width: 38cqw; }
+  .hud .nextStrip { flex-wrap: nowrap; min-height: 34px; font-size: 0.74rem; padding: 3px 8px; white-space: nowrap; max-width: 100%; }
+  .hud .nextStrip .nsName { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .calls { position: relative; flex-wrap: nowrap; }
+  .calls .decide { white-space: nowrap; } .calls .word, .pausedTag .word { display: none; }
+  .hud .calls .dangers > * { display: none; }
+  .hud .calls .dangers .fold { display: block; white-space: nowrap; font-size: 0.82rem; }
+  .hud .calls .dangers.open { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; }
+  .hud .calls .dangers.open > * { display: block; max-width: 300px; text-align: left; }
+  .pausedTag { top: calc(var(--st) + 53px); left: auto; right: calc(var(--sr) + 58px); transform: none; min-height: 34px; }
+  .hud .round { width: 54px; min-height: 44px; padding: 2px; font-size: 0.66rem; border-radius: 12px; }
+  .round > span { font-size: 1.1rem; }
+  .ticker { left: calc(var(--sl) + 130px); right: calc(var(--sr) + 130px); max-width: calc(100cqw - 260px); font-size: 0.72rem; }
+  .world.far { --fig: 1.3; }
 }
 
 /* The region map */

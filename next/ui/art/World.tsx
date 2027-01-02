@@ -216,7 +216,7 @@ function Figure({ x, d, pose, fight, showFx, day, selected, facing, heir }: Plac
   const painted = useFigure(art, as, col, d.weapon ? BLADE[d.weapon] ?? BLADE.ironSword : WOODEN);
   const head = 13 - TALL * FIG[art][as].size; // top of the head, for what floats above it
   return (
-    <g className={`fig pose-${pose}`} style={{ transform: `translate(${x.x * T}px, ${x.y * T}px)` }}>
+    <g className={`fig pose-${pose}`} style={{ transform: `translate(${x.x * T}px, ${x.y * T}px) scale(var(--fig, 1))` }}>
       <g transform="scale(0.98)">
       <circle r="21" fill="transparent" />
       {(heir || d.hallElder) && <text y={painted ? head - 3 : -19} textAnchor="middle" fontSize="9">{heir ? '👑' : d.hallElder === 'hall' ? '🏯' : '🏛️'}</text>}
@@ -476,7 +476,7 @@ const Land = memo(function Land({ state, onOpen }: LandProps) {
         return { i, x: (L.woods.x + (h % 1000) / 1000 * L.woods.w) * T, y: (L.woods.y + 1 + ((h >>> 10) % 1000) / 1000 * (L.woods.h - 1)) * T, r: 9 + (h % 6) };
       }).sort((a, b) => a.y - b.y).map((t) => <Prop key={t.i} kind="darktree" x={t.x / T} y={t.y / T + 0.6} w={t.r * 0.23} flip={t.i % 2 === 1} />)}
       <ellipse className="mist" cx={(L.woods.x + L.woods.w / 2) * T} cy={(L.woods.y + L.woods.h / 2) * T} rx={L.woods.w * T * 0.55} ry={L.woods.h * T * 0.45} fill="url(#miasma)" />
-      <Name x={(L.woods.x + L.woods.w / 2) * T} y={(L.woods.y + L.woods.h + 1.4) * T} className="big">Demon Woods · hunting grounds</Name>
+      <Name x={(L.woods.x + L.woods.w / 2) * T} y={(L.woods.y + L.woods.h - 0.8) * T} className="big">Demon Woods<tspan className="more"> · hunting grounds</tspan></Name>
       </g>
       {/* Scattered trees */}
       {Array.from({ length: 74 }, (_, i) => {

@@ -51,7 +51,7 @@ export function PatriarchInSect({ state, x, y, onOpen }: { state: GameState; x: 
           <g transform="scale(1.35)"><PatriarchFigure p={p} /></g>
         </g>
       )}
-      <Name x={x * T} y={y * T + 29}>🧙 You · {text}</Name>
+      <Name x={x * T} y={y * T + 29}>🧙 You<tspan className="more"> · {text}</tspan></Name>
     </g>
   );
 }
