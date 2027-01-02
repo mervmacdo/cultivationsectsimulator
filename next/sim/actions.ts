@@ -1,7 +1,9 @@
 // The patriarch's decisions. Each returns a new state or a reason it can't happen.
-import { ALLIANCE, GIFT, EXPLORE_PARTY, EXPLORE_SITES, ELDER_SEATS, HALL_ELDER, HEIR, BOOST_DAYS, BUILDINGS, DRILL, ERRAND_DAYS, HUNT_GROUNDS, ITEMS, LEARN_DAYS, NEXT_REALM, POSTS, RECRUIT_COST, SECRET_REALMS, SELL_RATE, TRIBULATION, TRIBULATION_PILL } from './data';
+import { ALLIANCE, GIFT, EXPLORE_PARTY, PLANTS, RUMOUR, TELLERS, ELDER_SEATS, HALL_ELDER, HEIR, BOOST_DAYS, BUILDINGS, DRILL, ERRAND_DAYS, HUNT_GROUNDS, ITEMS, LEARN_DAYS, NEXT_REALM, POSTS, RECRUIT_COST, SECRET_REALMS, SELL_RATE, TRIBULATION, TRIBULATION_PILL } from './data';
 import { battleAid, battleRound, escapeWith, finishBattle } from './battle';
 import { crafterPost, dropCraft } from './craft';
+import { bedCount, plant } from './garden';
+import { siteOf } from './rumours';
 import { allianceNeeds, giftWait } from './diplomacy';
 import { breakthroughNeeds, startTribulation, strike } from './tribulation';
 import { chooseEventIn } from './events';
@@ -95,7 +97,7 @@ export function callToWalls(state: GameState, id: string): ActionResult {
 }
 
 /** Pills the patriarch can hand over, to be taken on the spot. */
-export const GIVE_PILLS = ['healPill', 'serpentElixir', 'qiPill', 'mushroomPill', 'wolfBloodPill', 'marrowPill', 'lotusPill', 'longevityPill'];
+export const GIVE_PILLS = ['healPill', 'serpentElixir', 'qiPill', 'mushroomPill', 'wolfBloodPill', 'marrowPill', 'lotusPill', 'longevityPill', 'calmPill', 'bambooPill', 'ginsengPill'];
 
 /** Why this pill would be wasted on them today, or null if they can take it. */
 export function pillBar(d: Disciple, item: string): string | null {
@@ -104,6 +106,8 @@ export function pillBar(d: Disciple, item: string): string | null {
   if (item === 'healPill' && d.injuryDays < 2) return `${d.name} does not need it.`;
   if (item === 'serpentElixir' && d.injuryDays < 1) return `${d.name} is not wounded.`;
   if (item === 'marrowPill' && d.constitution >= 10) return `${d.name}'s body can't be made stronger.`;
+  if (item === 'bambooPill' && d.mastery >= 50) return `${d.name}'s martial skill is already complete.`;
+  if (item === 'calmPill' && d.mood >= 95) return `${d.name} is at peace already.`;
   if (item === 'lotusPill' && d.comprehension >= 10) return `${d.name}'s mind can't be made sharper.`;
   return null;
 }
@@ -126,6 +130,67 @@ export function givePill(state: GameState, id: string, item: string): ActionResu
     const text = `${d.name} takes the ${ITEMS[item].label} you gave them.`;
     log(s, text, 'good');
     note(s, item, text);
+  });
+}
+
+/** One pill from the stores for everyone wounded at home, the worst hurt first. */
+export function treatAll(state: GameState): ActionResult {
+  return act(state, (s) => {
+    const hurt = s.disciples.filter((d) => d.injuryDays >= 2 && !d.partyId).sort((a, b) => b.injuryDays - a.injuryDays);
+    if (!hurt.length) return 'Nobody at home is badly enough hurt to need a pill.';
+    const done: string[] = [];
+    for (const d of hurt) {
+      const id = d.injuryDays >= 8 && takeItem(s, 'serpentElixir') ? 'serpentElixir' : takeItem(s, 'healPill') ? 'healPill' : takeItem(s, 'serpentElixir') ? 'serpentElixir' : null;
+      if (!id) break;
+      d.injuryDays = id === 'serpentElixir' ? 0 : Math.ceil(d.injuryDays / 2);
+      d.fx = [`${ITEMS[id].icon} ${ITEMS[id].label}`];
+      d.mood = Math.min(100, d.mood + 3);
+      done.push(`${d.name} (${ITEMS[id].label})`);
+    }
+    if (!done.length) return 'There are no healing pills in the stores.';
+    log(s, `You have the wounded treated: ${done.join(', ')}.${done.length < hurt.length ? ` The pills ran out before ${hurt.length - done.length} more.` : ''}`, 'good');
+  });
+}
+
+/** Put a plant from the stores in one of the garden's beds. */
+export function plantBed(state: GameState, bed: number, id: string): ActionResult {
+  return act(state, (s) => {
+    if (bed < 0 || bed >= bedCount(s)) return 'The garden has no such bed. Raise the Herb Garden for more.';
+    if (!PLANTS[id]) return `${ITEMS[id].label} can't be grown.`;
+    if ((s.items[id] ?? 0) < 1) return `There is no ${ITEMS[id].label} in the stores to plant.`;
+    plant(s, bed, id);
+  });
+}
+
+/** Pay for a rumour: the place it tells of can be explored from now on. */
+export function buyRumour(state: GameState, id: string): ActionResult {
+  return act(state, (s) => {
+    const r = s.rumours?.find((x) => x.id === id);
+    if (!r) return 'That rumour is no longer going round.';
+    if (Object.keys(s.sites ?? {}).length >= RUMOUR.max) return `You already hold ${RUMOUR.max} rumours. Explore one of those places first, or let it go.`;
+    if (!pay(s, r.price)) return `The rumour costs ${r.price} stones.`;
+    s.rumours = s.rumours!.filter((x) => x !== r);
+    s.sites = { ...s.sites, [r.id]: r.place };
+    log(s, `${TELLERS[r.teller].label} takes ${r.price} stones and tells of the ${r.place.label}. It is marked on your map: choose a party to explore it.`, 'good');
+  });
+}
+
+/** Give up on a rumour, to make room for another. */
+export function dropSite(state: GameState, id: string): ActionResult {
+  return act(state, (s) => {
+    const x = s.sites?.[id];
+    if (!x) return 'No such place.';
+    if (s.parties.some((p) => p.target === id)) return 'A party is on its way there.';
+    delete s.sites![id];
+    log(s, `You let the tale of the ${x.label} go.`, 'info');
+  });
+}
+
+/** Hunters may leave the chosen ground to fetch what the stores are short of, or not. */
+export function setFetch(state: GameState, on: boolean): ActionResult {
+  return act(state, (s) => {
+    s.policies.huntStay = !on;
+    log(s, on ? 'Hunters will fetch ingredients the stores are short of before they hunt.' : 'Hunters will keep to the ground you chose.', 'info');
   });
 }
 
@@ -727,12 +792,12 @@ export function chooseHeir(state: GameState, id: string): ActionResult {
 /** Send a chosen party to explore a place. They come back with treasure, or hurt, or not at all. */
 export function sendExplore(state: GameState, site: string, ids: string[], order: PartyOrder = 'together'): ActionResult {
   return act(state, (s) => {
-    const x = EXPLORE_SITES[site];
+    const x = siteOf(s, site);
     if (!x) return 'No such place.';
     if (s.renown < x.renown) return `The way to the ${x.label} is only known to sects with ${x.renown} renown.`;
     const err = checkParty(s, ids, EXPLORE_PARTY);
     if (err) return err;
-    const p = { id: newId(s, 'p'), target: site, kind: 'explore' as const, memberIds: ids, daysLeft: x.days, totalDays: x.days, title: x.label, order, calls: callDays(x.days) };
+    const p = { id: newId(s, 'p'), target: site, kind: 'explore' as const, memberIds: ids, daysLeft: x.days, totalDays: x.days, title: x.label, order, calls: callDays(x.days), ...(s.sites?.[site] ? { site: x } : {}) };
     s.parties.push(p);
     for (const id of ids) find(s, id)!.partyId = p.id;
     log(s, `${ids.map((id) => find(s, id)!.name).join(', ')} set out to explore the ${x.label}. Back in about ${x.days} days.`, 'info');

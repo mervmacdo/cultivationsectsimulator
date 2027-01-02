@@ -18,6 +18,7 @@ import { gain, pay } from './stones';
 import { addItem, log, makeDisciple, newId, pushNews, ruinBuilding } from './state';
 import { tourneyTeam } from './bigevent';
 import { comingAttacks } from './war';
+import { newRumours } from './rumours';
 import { openHaul, strengthNow } from './haul';
 import type { CalendarEntry, GameState } from './types';
 
@@ -46,6 +47,7 @@ export function worldDay(s: GameState, offline: boolean, live = false): void {
   if (dom === 10 && s.day > 60 && s.events.length < 3 && chance(s, DILEMMA_CHANCE)) dilemma(s, offline);
   if (dom === 2 || s.jobs.length === 0) refreshJobs(s);
   if (dom === 3 || s.market.length === 0) restockMarket(s);
+  if (dom === 3 || !s.rumours) newRumours(s);
 
   standDown(s);
   autoMissions(s);

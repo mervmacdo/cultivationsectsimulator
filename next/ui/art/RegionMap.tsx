@@ -1,7 +1,8 @@
 // The map beyond the walls. Starts as the local region: hunting grounds, neighbouring sects, the market,
 // secret realms as they open, parties on the road, raids on the march. Widens as the sect grows.
 import { PartyStatus } from '../Tales';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
+import { OpenPlace } from '../Sheet';
 import { Camera } from './Camera';
 import {
   DEFAULT_HUNT, HOSTILE, HUNT_GROUNDS, MAP_POS, MAP_TIERS, SECRET_REALMS, mapTier, setHuntGround, canHunt, type GameState, type Party,
@@ -19,7 +20,7 @@ const RH = 600;
 const R = (p: { x: number; y: number }) => ({ x: (p.x / 100) * RW, y: (p.y / 100) * RH });
 const P = (p: { x: number; y: number }) => ({ x: (p.x / 100) * MW, y: (p.y / 100) * MH });
 
-type Pick = { kind: 'ground' | 'rival' | 'realm' | 'sect' | 'market' | 'job' | 'party'; id: string } | null;
+type Pick = { kind: 'ground' | 'rival' | 'realm' | 'sect' | 'market' | 'job' | 'party' | 'site'; id: string } | null;
 
 function jobPos(title: string) {
   const h = hash(title);
@@ -28,6 +29,7 @@ function jobPos(title: string) {
 
 function partyDest(p: Party) {
   if (p.kind === 'realm') return MAP_POS.realms[p.target] ?? { x: 90, y: 10 };
+  if (p.site?.pos) return p.site.pos;
   if (p.kind === 'errand') return MAP_POS.market;
   if (p.kind === 'tournament') return { x: 96, y: 90 };
   return jobPos(p.title ?? p.target);
@@ -135,6 +137,18 @@ function Region({ state: s, setPick }: { state: GameState; setPick: (p: Pick) =>
         );
       })}
 
+      {/* places heard of in rumours */}
+      {Object.entries(s.sites ?? {}).map(([id, x]) => {
+        const p = R(x.pos ?? MAP_POS.rumours[0]);
+        return (
+          <g key={id} transform={`translate(${p.x} ${p.y})`} onClick={sel('site', id)} className="mk">
+            <circle r="17" fill="#2f6f62" stroke="#f5dc5a" strokeWidth="2.5" strokeDasharray="4 3" />
+            <text y="6" textAnchor="middle" className="micon">{x.icon}</text>
+            <text y="34" textAnchor="middle" className="mlbl">{x.label}</text>
+          </g>
+        );
+      })}
+
       {/* jobs on the board */}
       {s.jobs.map((j) => {
         const p = R(jobPos(j.title));
@@ -183,7 +197,13 @@ function Region({ state: s, setPick }: { state: GameState; setPick: (p: Pick) =>
 }
 
 function Info({ state: s, run, pick, onCalendar }: PanelProps & { pick: Pick; onCalendar: () => void }) {
+  const open = useContext(OpenPlace);
   if (!pick) return <p className="small muted mapHint">Tap a place on the map. 👹 hunting grounds · 🚩 neighbouring sects · 🌀 secret realms when they open · ❗ jobs · 🚶 your parties on the road. Coloured dots show which sects hunt where.</p>;
+  if (pick.kind === 'site') {
+    const x = s.sites?.[pick.id];
+    if (!x) return null;
+    return <div className="mapInfo"><strong>{x.icon} {x.label}</strong><p className="small">{x.text} {x.days} days away and back, danger {x.danger[0]}–{x.danger[1]}.</p><button className="primary" onClick={() => open('woods')}>🧭 Choose a party</button></div>;
+  }
   if (pick.kind === 'ground') {
     const g = HUNT_GROUNDS[pick.id];
     const on = (s.policies.huntGround ?? DEFAULT_HUNT) === pick.id;
@@ -218,7 +238,7 @@ function Info({ state: s, run, pick, onCalendar }: PanelProps & { pick: Pick; on
     if (!p) return null;
     return <div className="mapInfo"><PartyStatus state={s} p={p} /></div>;
   }
-  if (pick.kind === 'market') return <div className="mapInfo"><strong>🏮 Jade Lake market</strong><p className="small">Stock changes monthly. Send your steward with a shopping list: tap the market by the road.</p></div>;
+  if (pick.kind === 'market') return <div className="mapInfo"><strong>🏮 Jade Lake market</strong><p className="small">Stock changes monthly. Send your steward with a shopping list: tap the market by the road.</p><button className="primary" onClick={() => open('market')}>🗣️ Rumours and goods</button></div>;
   return <div className="mapInfo"><strong>宗 {s.sectName}</strong><p className="small">Renown {s.renown} · Main Hall level {s.buildings.hall}. Grow both to see beyond the region.</p></div>;
 }
 

@@ -1,13 +1,13 @@
 // Sect ranks: the slow climb. Each rank has goals; when all are met the patriarch can call a promotion
 // trial. Passing it raises the rank, which unlocks buildings, Main Hall levels and hunting grounds.
-import { BUILDINGS, ELDER_SEATS, HEIR, HUNT_GROUNDS, MAIN_HALL_RENOWN } from './data';
-import { defence, mainHallSeats, power, rankOf } from './rules';
+import { BUILDINGS, DEFAULT_HUNT, FETCH, ELDER_SEATS, HEIR, HUNT_GROUNDS, MAIN_HALL_RENOWN } from './data';
+import { defence, isAvailable, mainHallSeats, power, rankOf } from './rules';
 import { chance } from './rng';
 import { gain, stonesValue } from './stones';
 import { scar } from './graves';
 import { log, makeDisciple, pushNews } from './state';
 import { tideStrength, upkeep } from './world';
-import type { BuildingId, GameState } from './types';
+import type { BuildingId, Disciple, GameState } from './types';
 
 export interface SectRank {
   label: string;
@@ -124,6 +124,19 @@ export function canBuild(s: GameState, b: BuildingId): string | null {
 export function canHunt(s: GameState, id: string): string | null {
   const at = SECT_RANKS.findIndex((x) => x.hunts.includes(id));
   return at > rankNow(s) ? `The ${HUNT_GROUNDS[id].label} opens at rank ${at + 1}: ${SECT_RANKS[at].label}.` : null;
+}
+
+/** Where this hunter goes today: to fetch an ingredient that is running out (one hunter each), or to the chosen ground. */
+export function groundFor(s: GameState, d: Disciple): string {
+  const chosen = HUNT_GROUNDS[s.policies.huntGround ?? ''] ? s.policies.huntGround! : DEFAULT_HUNT;
+  if (s.policies.huntStay) return chosen;
+  const stock = (g: string) => s.items[HUNT_GROUNDS[g].drop] ?? 0;
+  const might = Math.max(1, power(s, d) / 40);
+  const short = Object.keys(HUNT_GROUNDS)
+    .filter((g) => !canHunt(s, g) && s.renown >= HUNT_GROUNDS[g].renown && stock(g) < FETCH.below)
+    .sort((a, b) => stock(a) - stock(b));
+  const i = s.disciples.filter((o) => o.post === 'hunter' && isAvailable(o)).indexOf(d);
+  return short[i] && HUNT_GROUNDS[short[i]].danger / might <= FETCH.risk ? short[i] : chosen;
 }
 
 /** Called once a day: a running trial ends and is judged. */

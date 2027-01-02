@@ -1,5 +1,5 @@
 // Every place on the sect view that can be touched, and what is waiting to be done there.
-import { BUILDINGS, bigEvents, breakthroughReady, buildCost, canBuild, idleWorkshops, partyFor, POSTS, rankGoals, stonesValue, type BuildingId, type GameState, type PostId } from '../sim';
+import { BUILDINGS, bedCount, unplanted, bigEvents, breakthroughReady, buildCost, canBuild, idleWorkshops, partyFor, POSTS, rankGoals, stonesValue, type BuildingId, type GameState, type PostId } from '../sim';
 
 export type PlaceId = BuildingId | 'gate' | 'store' | 'yard' | 'woods' | 'village' | 'market' | 'tower' | 'rift' | 'hill' | 'patriarch';
 export interface PlaceInfo { icon: string; label: string; text: string; posts: PostId[] }
@@ -17,7 +17,7 @@ export const PLACES: Record<PlaceId, PlaceInfo> = {
   yard: { icon: '🥋', label: 'Training yard', text: 'Everyone, their standing orders and their stipends.', posts: ['instructor'] },
   woods: { icon: '🌲', label: 'Demon Woods', text: 'Hunting grounds, and the way out to unknown places.', posts: ['hunter'] },
   village: { icon: '🛖', label: 'Village', text: 'Jobs, secret realms, auctions and tournaments: all the news of the valley.', posts: ['mission'] },
-  market: { icon: '🏮', label: 'Jade Lake market', text: 'Stock changes monthly. Your steward does the shopping.', posts: ['steward'] },
+  market: { icon: '🏮', label: 'Jade Lake market', text: 'Rumours of unexplored places, and goods your steward can fetch.', posts: ['steward'] },
   tower: { icon: '🗼', label: 'Watchtower', text: 'The map of the region.', posts: ['scout'] },
   rift: { icon: '🕳️', label: 'Next big event', text: 'What is coming, who goes, and what would help.', posts: [] },
   hill: { icon: '🪦', label: 'Ancestral Hill', text: 'The dead, and the lessons of old defeats.', posts: [] },
@@ -41,6 +41,9 @@ export function signals(s: GameState): Signal[] {
   if (s.buildings.garden > 0 && !s.disciples.some((d) => d.post === 'gardener')) add({ place: 'garden', icon: '💤', tone: 'warn', say: 'nobody works here' });
   const hurt = s.disciples.filter((d) => d.injuryDays > 0 && !d.partyId).length;
   if (hurt) add({ place: s.buildings.infirmary > 0 ? 'infirmary' : 'dorms', icon: '🤕', text: `${hurt}`, tone: 'warn', say: 'wounded' });
+  const talk = s.rumours?.filter((r) => r.price <= stonesValue(s)).length;
+  if (talk) add({ place: 'market', icon: '🗣️', text: `${talk}`, tone: 'grow', say: 'rumours for sale' });
+  if (unplanted(s).length && (s.beds ?? []).filter(Boolean).length >= bedCount(s) && s.buildings.garden > 0) add({ place: 'garden', icon: '🌱', tone: 'grow', say: 'a new plant needs a bed' });
   if (s.jobs.length) add({ place: 'village', icon: '❗', text: `${s.jobs.length}`, tone: 'grow', say: 'jobs on the board' });
   if (!s.construction) for (const b of Object.keys(BUILDINGS) as BuildingId[]) if (!upgradeBar(s, b)) add({ place: b, icon: s.buildings[b] ? '⬆️' : '🔨', tone: 'grow', say: s.buildings[b] ? 'can be raised' : 'can be built' });
   return out.filter((x) => x.place !== 'wall');

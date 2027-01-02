@@ -574,3 +574,10 @@ button.big { display: block; width: 100%; min-height: 48px; font-size: 1rem; mar
 .arms { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
 .arms button { flex: none; }
 .arms button.on { border-color: var(--seal); color: var(--seal); }
+.beds { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+.bed { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.bed .bar { flex: none; width: 100%; height: 6px; border-radius: 3px; background: #0002; overflow: hidden; }
+.bed .bar div { height: 100%; background: #5f9a45; }
+.bed.empty { border-style: dashed; }
+.bedIcon { font-size: 1.7rem; line-height: 1; }
+.unknownRow > span:last-child { white-space: normal; flex: 1; }

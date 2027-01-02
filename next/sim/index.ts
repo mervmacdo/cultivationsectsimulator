@@ -21,11 +21,13 @@ export { affinity, affinityText, aptitude, learnSpeed, rootName, rootPurity, sig
 export type { SignatureOption } from './persona';
 export { maxSpirit, techIds, techInfo, techName, techCost, techDays, techLevel, isActive } from './techniques';
 export { desire } from './spoils';
-export { boughtUp, idleWorkshops, craftStatus, crafterPost } from './craft';
+export { bedCount, unplanted } from './garden';
+export { siteOf } from './rumours';
+export { boughtUp, idleWorkshops, unknownCraft, craftStatus, crafterPost } from './craft';
 export { postForecast } from './forecast';
 export { heldByDisciples, ingredientsOf, recipeFor, sourcesOf } from './codex';
 export type { Source, SourceAction } from './codex';
-export { SECT_RANKS, TRIAL, canBuild, canHunt, legacyGoals, rankGoals, trialFor, trialOdds } from './ranks';
+export { SECT_RANKS, TRIAL, canBuild, canHunt, groundFor, legacyGoals, rankGoals, trialFor, trialOdds } from './ranks';
 export type { Goal, SectRank, Trial } from './ranks';
 export type { Forecast } from './forecast';
 export { bondKind, bondOf, masterOf, partyBond, regard, studentsOf } from './memory';

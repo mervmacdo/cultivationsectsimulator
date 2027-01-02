@@ -36,6 +36,9 @@ export function desire(d: Disciple, id: string): number {
   if (id === 'longevityPill') return it.value * 1.5;
   if (id === 'marrowPill') return d.constitution < 10 ? it.value * 2 : 0;
   if (id === 'lotusPill') return d.comprehension < 10 ? it.value * 2 : 0;
+  if (id === 'bambooPill') return d.mastery < 50 ? it.value * 2 : 0;
+  if (id === 'calmPill') return d.mood < 60 ? it.value * 1.5 : it.value * 1.2;
+  if (id === 'ginsengPill') return it.value * 1.5;
   if (['qiPill', 'healPill', 'talismanCharge', 'mushroomPill', 'wolfBloodPill', 'serpentElixir'].includes(id)) return it.value * 1.2;
   return 0;
 }
@@ -119,6 +122,9 @@ export function takePill(d: Disciple, id: string): boolean {
   else if (id === 'marrowPill') d.constitution = Math.min(10, d.constitution + 1);
   else if (id === 'lotusPill') d.comprehension = Math.min(10, d.comprehension + 1);
   else if (id === 'longevityPill') d.ageDays = Math.max(0, d.ageDays - 3600);
+  else if (id === 'calmPill') { d.mood = Math.min(100, d.mood + 30); d.loyalty = Math.min(100, d.loyalty + 3); }
+  else if (id === 'bambooPill') d.mastery = Math.min(50, d.mastery + 2);
+  else if (id === 'ginsengPill') d.boosts.ginseng = (d.boosts.ginseng ?? 0) + BOOST_DAYS.ginseng;
   else return false;
   return true;
 }

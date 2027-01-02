@@ -53,9 +53,9 @@ function errand(s: GameState, p: Party, steward: Disciple): void {
 
 function fight(s: GameState, p: Party, members: Disciple[], offline: boolean, watching = false): void {
   const before = strengthNow(s);
-  const site = p.kind === 'explore' ? EXPLORE_SITES[p.target] : null;
+  const site = p.kind === 'explore' ? p.site ?? EXPLORE_SITES[p.target] : null;
   const realm = p.kind === 'realm' ? SECRET_REALMS[p.target] : site;
-  const firstVisit = !!site && !(s.explored ?? []).includes(p.target);
+  const firstVisit = !!site && !p.site && !(s.explored ?? []).includes(p.target);
   if (firstVisit) s.explored = [...(s.explored ?? []), p.target];
   const danger = (realm ? randInt(s, realm.danger[0], realm.danger[1]) : (p.danger ?? 50)) * (p.dangerMult ?? 1);
   const label = realm ? realm.label : (p.title ?? 'the job');
@@ -65,11 +65,18 @@ function fight(s: GameState, p: Party, members: Disciple[], offline: boolean, wa
   }
   const ratio = (partyPower(s, members, realm?.element) * (0.8 + rand(s) * 0.4)) / danger;
   const how = p.order ? PARTY_ORDERS[p.order] : { loot: 1, injury: 1, death: 1 };
-  const base = p.turnedBack ? { label: 'Turned back', loot: 0.3, injury: 0.05, death: 0 } : OUTCOMES.find((x) => ratio >= x.min)!;
+  const hollow = !!p.site?.hollow && !p.turnedBack;
+  const base = hollow ? { label: 'Nothing there', loot: 0, injury: 0, death: 0 } : p.turnedBack ? { label: 'Turned back', loot: 0.3, injury: 0.05, death: 0 } : OUTCOMES.find((x) => ratio >= x.min)!;
   const o = { label: base.label, loot: base.loot * how.loot, injury: base.injury * how.injury, death: base.death * how.death };
-  const won = !p.turnedBack && ratio >= 1;
+  const won = !p.turnedBack && !hollow && ratio >= 1;
   // The story of the trip, told when they come home.
   const story = [...(p.story ?? [])];
+  // A rumour is good for one visit: what was there is taken, or never was. After a disaster or a retreat they can try again.
+  const got = !!p.site && !p.turnedBack && base.loot >= 0.5;
+  if (p.site && s.sites) {
+    if (hollow) story.push('They searched for days. There was nothing there, and there never had been: the tale was false.');
+    if (hollow || got) delete s.sites[p.target];
+  }
   const talismans = Math.min(members.length, s.items.talismanCharge ?? 0);
   takeItem(s, 'talismanCharge', talismans);
 
@@ -100,6 +107,12 @@ function fight(s: GameState, p: Party, members: Disciple[], offline: boolean, wa
     }
     const items: string[] = bringFinds(p, base.loot);
     for (let i = 0; i < picks; i++) items.push(pick(s, realm.loot.items));
+    // What the rumour promised goes to the sect whole: nobody keeps a recipe or a seed for themselves.
+    if (got) for (const id of p.site?.sure ?? []) {
+      const n = ITEMS[id].kind === 'material' ? 2 : 1;
+      addItem(s, id, n);
+      found.push(...Array(n).fill(ITEMS[id].label));
+    }
     found.push(...items.map((id) => ITEMS[id].label));
     const kept = shareTreasures(s, members, items);
     if (kept.length) found.push(`kept as their 40%: ${kept.join(', ')}`);

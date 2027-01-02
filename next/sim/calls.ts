@@ -46,7 +46,7 @@ interface CallDef {
 
 const JOB_FINDS = ['rareHerb', 'demonCore', 'spiritMushroom', 'wolfFang', 'ore'];
 const given = (d: Disciple) => d.name.split(' ')[1] ?? d.name;
-const site = (p: Party) => (p.kind === 'realm' ? SECRET_REALMS[p.target] : p.kind === 'explore' ? EXPLORE_SITES[p.target] : undefined);
+const site = (p: Party) => (p.kind === 'realm' ? SECRET_REALMS[p.target] : p.kind === 'explore' ? p.site ?? EXPLORE_SITES[p.target] : undefined);
 export const partyLabel = (p: Party): string => site(p)?.label ?? p.title ?? 'the road';
 /** "in the Drowned Shrine", or for a job, which has a sentence for a name, "on the road". */
 export const where = (p: Party): string => (site(p) ? `in the ${site(p)!.label}` : 'on a job');

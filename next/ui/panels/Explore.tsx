@@ -1,11 +1,12 @@
 // Going out: where the hunters hunt, how the herb garden grows, and sending a chosen party to explore.
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import {
   EXPLORE_PARTY, EXPLORE_SITES, HUNT_GROUNDS, ITEMS, OUTCOMES, POSTS, aptitude, canHunt, isAvailable, workBar, partyPower, postForecast,
-  sendExplore, setHuntGround, setPost, type Disciple, type GameState, type PartyOrder, type PostId,
+  dropSite, groundFor, sendExplore, setFetch, setHuntGround, setPost, type Disciple, type GameState, type PartyOrder, type PostId,
   partyBond,
 } from '../../sim';
 import { ItemLink } from '../ItemSheet';
+import { OpenPlace } from '../Sheet';
 import { type PanelProps } from '../common';
 import { OnTheRoad, OrderPicker, PastTales } from '../Tales';
 
@@ -19,11 +20,13 @@ export function bestFor(s: GameState, post: PostId): Disciple | undefined {
 }
 
 export function ExplorePanel({ state, run }: PanelProps) {
+  const open = useContext(OpenPlace);
   const [site, setSite] = useState<string | null>(null);
   const [party, setParty] = useState<string[]>([]);
   const [order, setOrder] = useState<PartyOrder>('together');
   const ground = state.policies.huntGround ?? 'demonWoods';
   const hunters = state.disciples.filter((d) => d.post === 'hunter');
+  const went = (g: string) => hunters.filter((d) => isAvailable(d) && groundFor(state, d) === g).length;
   const gardeners = state.disciples.filter((d) => d.post === 'gardener');
   const herbs = gardeners.reduce((t, d) => t + Number(postForecast(state, d, 'gardener').short.replace(/[^\d.]/g, '') || 0), 0);
   const assign = (post: PostId) => {
@@ -51,6 +54,7 @@ export function ExplorePanel({ state, run }: PanelProps) {
       <p className="small muted">Demon hunters go out every day to the ground you choose and bring home stones, demon cores and that ground's ingredient. {hunters.length ? `Hunters: ${hunters.map((d) => d.name).join(', ')}.` : 'Nobody hunts yet.'}{' '}
         <button className="small" disabled={!bestFor(state, 'hunter')} onClick={() => assign('hunter')}>➕ Add a hunter{bestFor(state, 'hunter') ? ` (${bestFor(state, 'hunter')!.name})` : ''}</button>
       </p>
+      <label className="small"><input type="checkbox" checked={!state.policies.huntStay} onChange={(e) => run((s) => setFetch(s, e.target.checked))} /> When an ingredient runs low, one hunter goes to its ground to fetch more</label>
       <ul className="list">
         {Object.entries(HUNT_GROUNDS).map(([id, g]) => {
           const lock = canHunt(state, id) ?? (state.renown < g.renown ? `Needs ${g.renown} renown.` : null);
@@ -60,6 +64,7 @@ export function ExplorePanel({ state, run }: PanelProps) {
                 <b>👹 {g.label}</b> · rewards ×{g.reward}, danger ×{g.danger} · drops <ItemLink id={g.drop} />
                 {lock && <span className="muted"> · 🔒 {lock}</span>}
               </span>
+              {hunters.length > 0 && ground !== id && went(id) > 0 && <span className="small good">{went(id)} fetching</span>}
               {ground === id ? <span className="small good">Hunting here</span> : <button className="small" disabled={!!lock} onClick={() => run((s) => setHuntGround(s, id))}>Hunt here</button>}
             </li>
           );
@@ -68,21 +73,25 @@ export function ExplorePanel({ state, run }: PanelProps) {
 
       <h3>🧭 Explore the unknown</h3>
       <p className="small muted">Choose up to {EXPLORE_PARTY} disciples and send them out. Stronger parties bring back more; weak ones come home badly hurt, or not at all. The first party to explore a place finds something extra. On the way they may send a message talisman and wait for your decision.</p>
+      <button onClick={() => open('market')}>🗣️ Buy rumours of new places</button>
       <ul className="list">
-        {Object.entries(EXPLORE_SITES).map(([id, x]) => {
+        {[...Object.entries(state.sites ?? {}), ...Object.entries(EXPLORE_SITES)].map(([id, x]) => {
           const lock = state.renown < x.renown ? `Needs ${x.renown} renown` : null;
           const away = state.parties.find((p) => p.kind === 'explore' && p.target === id);
           const known = (state.explored ?? []).includes(id);
+          const bought = !!state.sites?.[id];
           return (
             <li key={id} className={`exploreRow ${lock ? 'unknown' : ''} ${site === id ? 'on' : ''}`}>
               <div className="small">
-                <b>{x.icon} {x.label}</b> · {x.days} days · danger {x.danger[0]}–{x.danger[1]}{known ? '' : ' (rumoured, never explored)'}
+                <b>{x.icon} {x.label}</b> · {x.days} days · danger {x.danger[0]}–{x.danger[1]}{bought ? ' · 🗣️ a rumour you bought' : known ? '' : ' (never explored)'}
                 <div className="muted">{x.text}</div>
+                {!!x.sure?.length && <div>Said to be there: {x.sure.map((i) => <ItemLink key={i} id={i} />)}</div>}
                 <div>May hold: {[...new Set(x.loot.items)].map((i) => <ItemLink key={i} id={i}>{ITEMS[i].icon}</ItemLink>)}</div>
               </div>
               {away ? <span className="small">🚶 Party out: back in {away.daysLeft} days</span>
                 : lock ? <span className="small muted">🔒 {lock}</span>
                   : <button className="small" onClick={() => { setSite(site === id ? null : id); setParty([]); }}>{site === id ? 'Cancel' : 'Choose a party'}</button>}
+              {bought && !away && site !== id && <button className="small" onClick={() => run((s) => dropSite(s, id))}>Forget it</button>}
               {site === id && !away && !lock && (
                 <div className="partyPick">
                   {free.map((d) => (

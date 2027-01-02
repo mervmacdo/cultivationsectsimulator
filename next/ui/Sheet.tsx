@@ -1,13 +1,15 @@
 // What opens when a place is touched: who works there, what it does, and how to raise it.
 import { createContext, useContext, useState } from 'react';
 import {
-  BUILDINGS, INFIRMARY, ITEMS, POSTS, aptitude, breakthroughReady, capacity, healRate, homeDefence, isAvailable, postForecast, realmIndex, realmLabel, recoveryDays, setPost, workBar,
+  BUILDINGS, INFIRMARY, ITEMS, POSTS, aptitude, breakthroughReady, capacity, healRate, homeDefence, isAvailable, postForecast, realmIndex, realmLabel, recoveryDays, setPost, treatAll, unknownCraft, workBar,
   type BuildingId, type Disciple, type GameState, type PostId,
 } from '../sim';
 import { Portrait } from './art/Portrait';
 import { activityText, type PanelProps } from './common';
 import { IdleWorkshops } from './Workshops';
 import { PLACES, signals, type PlaceId } from './places';
+import { Beds, Rumours } from './Rumours';
+import { ItemLink } from './ItemSheet';
 import { Raise } from './panels/Build';
 import { CalendarPanel } from './panels/Calendar';
 import { DisciplesPanel, Hopefuls } from './panels/Disciples';
@@ -30,6 +32,7 @@ export function PlaceSheet({ state, run, place, onSelect }: PanelProps & { place
       {isBuilding(place) && <Raise state={state} run={run} b={place} />}
       {/* At the gate those who wait come before those who guard. */}
       {place === 'gate' && <Hopefuls state={state} run={run} />}
+      {place === 'market' && <Rumours state={state} run={run} />}
       {built && PLACES[place].posts.map((post) => <Crew key={post} state={state} run={run} post={post} onSelect={onSelect} />)}
       {built && <Inside state={state} run={run} place={place} onSelect={onSelect} />}
     </div>
@@ -54,20 +57,27 @@ function Inside({ state, run, place, onSelect }: PanelProps & { place: PlaceId; 
     case 'forge': return <Workshop state={state} run={run} posts={['smith']} kind="artifact" title="Swords and artifacts" />;
     case 'talismanRoom': return <Workshop state={state} run={run} posts={['talisman']} kind="talisman" title="Talismans and scrolls" />;
     case 'library': return <><Workshop state={state} run={run} posts={['scripture']} kind="manual" title="Books and manuals" /><LibraryFee state={state} run={run} /></>;
-    case 'garden': return <p className="small">In store: {state.items.herb ?? 0} 🌿 spirit herbs. The Alchemy Room turns them into pills.</p>;
+    case 'garden': return <><p className="small">In store: {state.items.herb ?? 0} 🌿 spirit herbs. The Alchemy Room turns them into pills.</p><Beds state={state} run={run} /></>;
     case 'infirmary': {
       const hurt = state.disciples.filter((d) => d.injuryDays > 0 && !d.partyId);
       return (
         <>
           <p className="small good">The wounded heal {Math.round(healRate(state) * 100) / 100}× as fast. A physician adds {Math.round(INFIRMARY.perHealer * 100)}%.</p>
           <h3>In the beds</h3>
-          {hurt.length ? <Faces list={hurt} note={(d) => `${recoveryDays(state, d)} days`} onSelect={onSelect} /> : <p className="small muted">Nobody is hurt.</p>}
+          {hurt.length ? <Wounded state={state} run={run} onSelect={onSelect} /> : <p className="small muted">Nobody is hurt.</p>}
         </>
       );
     }
     case 'dorms':
       return (
         <>
+          {state.buildings.infirmary < 1 && (
+            <>
+              {state.disciples.some((d) => d.injuryDays > 0 && !d.partyId) && <><h3>🤕 Wounded</h3><Wounded state={state} run={run} onSelect={onSelect} /></>}
+              <Crew state={state} run={run} post="healer" onSelect={onSelect} />
+              <p className="small">There is no Infirmary, so the wounded lie here and a physician works at half strength. <button className="small" onClick={() => open('infirmary')}>🏥 Build the Infirmary</button></p>
+            </>
+          )}
           <h3>Who lives here <span className="muted small">{state.disciples.length} of {capacity(state)} places</span></h3>
           <Faces list={state.disciples} note={(d) => activityText(d, state)} onSelect={onSelect} />
         </>
@@ -87,7 +97,7 @@ function Inside({ state, run, place, onSelect }: PanelProps & { place: PlaceId; 
     case 'yard': return <DisciplesPanel state={state} run={run} onSelect={onSelect} />;
     case 'woods': return <ExplorePanel state={state} run={run} />;
     case 'village': return <CalendarPanel state={state} run={run} />;
-    case 'market': return <MarketPanel state={state} run={run} />;
+    case 'market': return <><h3>🏮 Goods</h3><MarketPanel state={state} run={run} /></>;
     case 'hill': return <MemorialPanel state={state} run={run} />;
     case 'patriarch': return <PatriarchPanel state={state} run={run} />;
     default: return null;
@@ -99,8 +109,44 @@ function Workshop({ state, run, posts, kind, title }: PanelProps & { posts: Post
   return (
     <>
       {makes && <><h3>What to make</h3><Targets state={state} run={run} posts={posts} /></>}
+      <Unknown state={state} posts={posts} />
       <h3>{title}</h3>
       <Shelves state={state} run={run} only={kind} />
+    </>
+  );
+}
+
+/** What they could learn to make, and what stands in the way. */
+function Unknown({ state, posts }: { state: GameState; posts: PostId[] }) {
+  const open = useContext(OpenPlace);
+  const list = posts.flatMap((p) => unknownCraft(state, p));
+  if (!list.length) return null;
+  return (
+    <>
+      <h3>Not known yet</h3>
+      <p className="small muted">Craftsmen work out a new recipe by themselves once all its ingredients are in store. Or find it: <button className="small" onClick={() => open('market')}>🗣️ buy a rumour</button></p>
+      <div className="targets">
+        {list.map((x) => (
+          <div key={x.id} className="targetRow unknownRow small">
+            <span><ItemLink id={ITEMS[x.id].makes!} /> <span className="muted">{ITEMS[ITEMS[x.id].makes!].text}</span><span className={`craftWhy ${x.busy ? 'good' : 'muted'}`}>{x.text}</span></span>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** The wounded, and one tap to give each of them a pill. */
+function Wounded({ state, run, onSelect }: PanelProps & { onSelect: (id: string) => void }) {
+  const hurt = state.disciples.filter((d) => d.injuryDays > 0 && !d.partyId);
+  const pills = (state.items.healPill ?? 0) + (state.items.serpentElixir ?? 0);
+  const need = hurt.filter((d) => d.injuryDays >= 2).length;
+  return (
+    <>
+      <Faces list={hurt} note={(d) => `${recoveryDays(state, d)} days`} onSelect={onSelect} />
+      <button className="primary" disabled={!pills || !need} onClick={() => run((s) => treatAll(s))}>
+        🩹 {!need ? 'Nearly healed, no pill needed' : !pills ? 'No healing pills in the stores' : `Give ${need > 1 ? 'each of them' : 'them'} a pill · ${pills} in store`}
+      </button>
     </>
   );
 }

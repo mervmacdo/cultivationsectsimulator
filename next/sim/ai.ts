@@ -1,7 +1,7 @@
 // Each disciple's own day: rest, learn, cultivate, work their post, and decide what they want.
 // The patriarch sets posts and policies; everything below happens without a click.
 import {
-  BOON, INFIRMARY, BOOST_DAYS, BOTTLENECK, CRAFT_GAIN, CRAFT_TIER, GRUDGE, NEXT_REALM, DISCOVER_CHANCE, DISCOVER_PLAN, DROP_CHANCE, DEFAULT_HUNT, HUNT, HUNT_CLASH, HUNT_GROUNDS, HOSTILE, ITEMS, EVERYDAY_PILLS, LEARN_DAYS, POST_CONTRIBUTION, POSTS, PURSE_BURN, REALMS, SCROLL_REST, SMITH_DIG,
+  BOON, INFIRMARY, BOOST_DAYS, BOTTLENECK, CRAFT_GAIN, CRAFT_TIER, GRUDGE, NEXT_REALM, STUDY, DROP_CHANCE, HUNT, HUNT_CLASH, HUNT_GROUNDS, HOSTILE, ITEMS, EVERYDAY_PILLS, LEARN_DAYS, POST_CONTRIBUTION, POSTS, PURSE_BURN, REALMS, SCROLL_REST, SMITH_DIG,
 } from './data';
 import { pushEvent } from './events';
 import { chance, pick, randInt } from './rng';
@@ -15,7 +15,9 @@ import { breakBottleneck, breakerFor, epiphany, rollBottleneck } from './bottlen
 import { isActive, readScroll, readyFor, scrollFor, techDay } from './techniques';
 import { addItem, injure, log, meet, note, pushNews, takeItem } from './state';
 import { regard } from './memory';
-import { canMaster, craftSpeed, craftsOf, idleReason, takeUpCraft } from './craft';
+import { craftSpeed, idleReason, studying, takeUpCraft } from './craft';
+import { tendBeds } from './garden';
+import { groundFor } from './ranks';
 import type { HuntGround } from './data';
 import type { Disciple, GameState } from './types';
 
@@ -40,7 +42,12 @@ export function discipleDay(s: GameState, d: Disciple, offline: boolean): void {
     const wounded = d.injuryDays;
     if (d.injuryDays >= 8 && (useOwn(d, 'serpentElixir') || buyFromHall(s, d, 'serpentElixir', () => true, () => {}))) d.injuryDays = 0;
     if (d.injuryDays >= 4 && useOwn(d, 'healPill')) d.injuryDays = Math.ceil(d.injuryDays / 2);
-    buyFromHall(s, d, 'healPill', () => d.injuryDays >= 4, () => (d.injuryDays = Math.ceil(d.injuryDays / 2)));
+    const bought = buyFromHall(s, d, 'healPill', () => d.injuryDays >= 4, () => (d.injuryDays = Math.ceil(d.injuryDays / 2)));
+    // No points and no stones: the physician takes one from the stores for them.
+    if (!bought && d.injuryDays >= 4 && onPost(s, 'healer').length && takeItem(s, 'healPill')) {
+      d.injuryDays = Math.ceil(d.injuryDays / 2);
+      note(s, 'healPill', `${onPost(s, 'healer')[0].name} gives ${d.name} a Healing Pill from the stores.`);
+    }
     if (d.injuryDays < wounded) {
       d.fx.push('🩹 Takes a pill');
       d.thought = d.injuryDays > 0 ? `That pill helped: ${recoveryDays(s, d)} more days.` : 'The pill closed the wound. Back on my feet.';
@@ -152,7 +159,13 @@ function work(s: GameState, d: Disciple): void {
         d.fx!.push('+1 🍀');
         log(s, `${d.name} coaxes a rare spirit grass from the garden.`, 'good');
       }
-      d.thought = 'The spirit herbs are coming along.';
+      const ripe = tendBeds(s, d.name, speed * (1 + sig(d, 'herbWhisper') / 100) * elderBoost(s, 'garden'));
+      for (const id of ripe) {
+        addItem(s, id);
+        credit(d, id, 1);
+        d.fx!.push(`+1 ${ITEMS[id].icon}`);
+      }
+      d.thought = ripe.length ? `The ${ITEMS[ripe[0]].label.toLowerCase()} is ripe. A fine harvest.` : 'The spirit herbs are coming along.';
       return;
     }
     case 'healer': {
@@ -188,7 +201,7 @@ function work(s: GameState, d: Disciple): void {
       } else d.thought = 'Copying the old scriptures.';
       return;
     case 'hunter': {
-      const ground = HUNT_GROUNDS[s.policies.huntGround ?? DEFAULT_HUNT] ?? HUNT_GROUNDS[DEFAULT_HUNT];
+      const ground = HUNT_GROUNDS[groundFor(s, d)];
       d.thought = `Tracking demon spoor in the ${ground.label}.`;
       const bane = d.signature?.element === ground.element ? sig(d, 'realmBane') / 100 : 0;
       if (!chance(s, HUNT.chance * speed * (1 + (affinity(d, ground.element) - 1) * 0.5) * (1 + bane))) return;
@@ -243,16 +256,16 @@ function work(s: GameState, d: Disciple): void {
 function craftToward(s: GameState, d: Disciple): boolean {
   const speed = craftSpeed(s, d, d.post);
   // New ingredients in the stores: experiment and work out a recipe or plan nobody taught them.
-  const unknown = craftsOf(d.post).filter((id) => canMaster(d, id) && !(s.items[id] ?? 0)
-    && Object.entries(ITEMS[id].inputs ?? {}).every(([m, q]) => (s.items[m] ?? 0) >= q));
-  for (const id of unknown) {
-    const rare = 300 / Math.max(300, ITEMS[id].value);
-    if (!chance(s, speed * (d.post === 'alchemist' ? DISCOVER_CHANCE * rare : DISCOVER_PLAN * Math.sqrt(rare)))) continue;
-    addItem(s, id);
-    const text = `${d.name} experiments with the ingredients in store and works out how to make the ${ITEMS[ITEMS[id].makes!].label}!`;
-    log(s, text, 'big');
-    note(s, ITEMS[id].makes!, text);
-    break;
+  const id = studying(s, d);
+  if (id) {
+    s.study = { ...s.study, [id]: (s.study?.[id] ?? 0) + speed };
+    if (s.study[id] >= STUDY.base + ITEMS[id].value * STUDY.perValue) {
+      delete s.study[id];
+      addItem(s, id);
+      const text = `${d.name} experiments with the ingredients in store and works out how to make the ${ITEMS[ITEMS[id].makes!].label}!`;
+      log(s, text, 'big');
+      note(s, ITEMS[id].makes!, text);
+    }
   }
   const before = d.making;
   let job = takeUpCraft(s, d);
@@ -374,6 +387,9 @@ function decide(s: GameState, d: Disciple, offline: boolean): void {
     if (useOwn(d, 'wolfBloodPill') || buyFromHall(s, d, 'wolfBloodPill', () => true, () => {})) b.wolfBlood = BOOST_DAYS.wolfBlood;
   }
   buyFromHall(s, d, 'marrowPill', () => d.constitution < 10, () => takePill(d, 'marrowPill'));
+  buyFromHall(s, d, 'bambooPill', () => d.mastery < 48, () => takePill(d, 'bambooPill'));
+  buyFromHall(s, d, 'ginsengPill', () => !(b.ginseng > 0) && !d.bottleneck && !atPeak(d), () => takePill(d, 'ginsengPill'));
+  buyFromHall(s, d, 'calmPill', () => d.mood < 50, () => takePill(d, 'calmPill'));
   buyFromHall(s, d, 'lotusPill', () => d.comprehension < 10, () => takePill(d, 'lotusPill'));
   for (const scroll of ['insightScroll', 'practiceScroll']) {
     buyFromHall(s, d, scroll, () => !!scrollFor(d, scroll) && s.day >= (d.readAgain ?? 0), () => {

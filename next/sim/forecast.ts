@@ -43,11 +43,11 @@ function rawForecast(s: GameState, d: Disciple, post: PostId): Forecast {
       return { short: `${r(qi)} qi/day`, long: `Cultivates 25% faster (${r(qi)} qi a day) and works no post.`, qi };
     case 'gardener': {
       const herbs = speed * (1 + 0.5 * (s.buildings.garden - 1)) * (1 + sigValue(d, 'herbWhisper') / 100) * elderBoost(s, 'garden') * 30;
-      return { short: `≈${r(herbs)} 🌿/mo`, long: `About ${r(herbs)} spirit herbs a month, and now and then a rare spirit grass. Safe.`, qi };
+      return { short: `≈${r(herbs)} 🌿/mo`, long: `About ${r(herbs)} spirit herbs a month, and now and then a rare spirit grass. Tends the special beds too. Safe.`, qi };
     }
     case 'healer': {
       const now = healRate(s), then = healRate({ ...s, disciples: s.disciples.map((x) => (x.id === d.id ? as : x)) });
-      return { short: `heals ×${r(then)}`, long: `The injured recover ${r(then)}× as fast as without an infirmary (now ×${r(now)}). When nobody is hurt, gathers about ${r(speed * INFIRMARY.herbs * 30)} spirit herbs a month.`, qi };
+      return { short: `heals ×${r(then)}`, long: `The injured recover ${r(then)}× as fast as with no care at all (now ×${r(now)}). When nobody is hurt, gathers about ${r(speed * INFIRMARY.herbs * 30)} spirit herbs a month.`, qi };
     }
     case 'hunter': {
       const g = HUNT_GROUNDS[s.policies.huntGround ?? DEFAULT_HUNT] ?? HUNT_GROUNDS[DEFAULT_HUNT];
