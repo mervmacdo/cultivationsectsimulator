@@ -1,13 +1,22 @@
 // The patriarch, and the hill where the dead lie. Both are drawn into the sect view.
 import { REALMS, type GameState, type Patriarch } from '../../sim';
 import { realmRobe } from './robe';
-import { T } from './World';
+import { Painted, T } from './World';
+import { useFigure } from './figures';
 import { Name } from './Name';
 import { Prop } from './sprites';
 
 /** White hair and beard, a black mantle over a robe in the colour of their realm. */
 export function PatriarchFigure({ p }: { p: Patriarch }) {
   const robe = realmRobe(p.realm, p.layer);
+  const painted = useFigure('elder', 'stand', robe);
+  if (painted) return (
+    <g>
+      <circle r="19" fill="#ffe9a8" opacity="0.25" className="aura" />
+      <ellipse cy="13" rx="11" ry="3.5" fill="#000" opacity="0.2" />
+      <Painted href={painted} art="elder" pose="stand" foot={14} tall={50} />
+    </g>
+  );
   return (
     <g>
       <circle r="19" fill="#ffe9a8" opacity="0.25" className="aura" />

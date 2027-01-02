@@ -8,6 +8,7 @@ import { Camera, type CameraHandle } from './Camera';
 import { Market, Rift, Village, Watchtower } from './Lands';
 import { BLADE, WOODEN } from './weapon';
 import { robeColor } from './robe';
+import { FIG, WOLF, artOf, useFigure, type Art, type FigPose } from './figures';
 import { Grounds } from './Grounds';
 import { AncestralHill, HILL, Omens, PatriarchInSect } from './Patriarch';
 import { Name, NameLayer } from './Name';
@@ -86,14 +87,14 @@ export function placeSpot(s: GameState, id: PlaceId): Pt {
  *  training yard and the garden beds as the sect fills up. */
 function mat(L: Layout, i: number): Pt {
   const x = L.mid - 7 + (i % 6) * 2.8;
-  if (i < 12) return { x, y: L.c.y + 9.5 + Math.floor(i / 6) * 4.2 };
+  if (i < 12) return { x, y: L.c.y + 10.2 + Math.floor(i / 6) * 4.2 };
   if (i < 18) return { x, y: L.c.y + L.c.h - 4.5 };
   const g = (i - 18) % 16;
   const row = Math.floor(g / 2) % 2;
   const side = g % 2;
   const east = L.c.x + L.c.w - 4.7 + side * 2.7;
   if (g < 4) return { x: east, y: L.yard.y + 2 + row * 4 };
-  return { x: L.mid + (g < 10 ? -10.4 : 10.4) + (side - 0.5) * 2.6, y: L.c.y + 9.5 + row * 4.2 };
+  return { x: L.mid + (g < 10 ? -10.4 : 10.4) + (side - 0.5) * 2.6, y: L.c.y + 10.2 + row * 4.2 };
 }
 
 function workSpot(s: GameState, d: Disciple, L: Layout, i: number, f: number): Pt {
@@ -198,23 +199,48 @@ function mountains(width: number, base: number, amp: number, peaks: number, seed
   return d + ' Z';
 }
 
+/** How tall a standing disciple is, in map units: a head above the doors, so faces can be told apart. */
+const TALL = 46;
+/** A painted cultivator standing with their feet at y = foot. */
+export function Painted({ href, art, pose, foot = 13, tall = TALL }: { href: string; art: Art; pose: FigPose; foot?: number; tall?: number }) {
+  const h = tall * FIG[art][pose].size, w = h * FIG[art][pose].ratio;
+  return <image href={href} x={-w / 2} y={foot - h} width={w} height={h} />;
+}
+
 function Figure({ x, d, pose, fight, showFx, day, selected, facing, heir }: Placed & { x: Pt; day: number; selected: boolean; heir?: boolean }) {
   // Robe colour shows cultivation realm and layer (purple for elders); the belt and the carried item show the specialty.
   const col = robeColor(d);
   const belt = TALENTS[d.talent].color;
   const glow = REALM_GLOW[d.realm];
+  const art = artOf(d), as: FigPose = pose === 'sit' ? 'sit' : fight ? 'act' : 'stand';
+  const painted = useFigure(art, as, col, d.weapon ? BLADE[d.weapon] ?? BLADE.ironSword : WOODEN);
+  const head = 13 - TALL * FIG[art][as].size; // top of the head, for what floats above it
   return (
     <g className={`fig pose-${pose}`} style={{ transform: `translate(${x.x * T}px, ${x.y * T}px)` }}>
       <g transform="scale(0.98)">
       <circle r="21" fill="transparent" />
-      {(heir || d.hallElder) && <text y="-19" textAnchor="middle" fontSize="9">{heir ? '👑' : d.hallElder === 'hall' ? '🏯' : '🏛️'}</text>}
+      {(heir || d.hallElder) && <text y={painted ? head - 3 : -19} textAnchor="middle" fontSize="9">{heir ? '👑' : d.hallElder === 'hall' ? '🏯' : '🏛️'}</text>}
       {selected && <circle r="15" fill="none" stroke="#b23a2e" strokeWidth="2" strokeDasharray="4 3" className="spin selRing" />}
       {d.postDay !== undefined && day - d.postDay <= 1 && <circle r="12" fill="none" stroke="#3f7d6e" strokeWidth="2.5" className="orderPing" />}
       {d.realm !== 'qi' && <circle r={realmIndex(d.realm) >= 2 ? 15 : 13} fill={glow} opacity="0.28" className="aura" />}
       {realmIndex(d.realm) >= 2 && <circle r="17" fill="none" stroke={glow} strokeWidth="1.2" strokeDasharray="2 3" className="spin" />}
       {pose === 'sit' && <circle r="13" fill="none" stroke={glow} strokeWidth="2" className="qiRing" />}
       <g transform={`scale(${facing} 1)`}><g className="body">
-        {pose === 'lie' ? (
+        {painted && pose === 'lie' ? (
+          <g transform="rotate(-90) scale(0.78) translate(0 4)">
+            <rect x="-10" y="-25" width="20" height="40" rx="4" fill="#efe6d2" stroke="#6b5a44" />
+            <Painted href={painted} art={art} pose="stand" foot={17} tall={38} />
+            <rect x="-10" y="-9" width="20" height="24" rx="3" fill="#dfe7e2" stroke="#6b5a44" strokeWidth="0.8" />
+          </g>
+        ) : painted ? (
+          <g>
+            <ellipse cy="12.5" rx={pose === 'sit' ? 14 : 9} ry="3" fill="#000" opacity="0.2" />
+            {d.weapon && art !== 'sword' && <g transform={`translate(-3 ${pose === 'sit' ? -4 : -14})`}><Weapon id={d.weapon} t={d.talent} /></g>}
+            <Painted href={painted} art={art} pose={as} />
+            {d.talent !== 'body' && <Emblem t={d.talent} sitting={pose === 'sit'} />}
+            {pose === 'work' && !fight && <g transform="translate(6 2)"><Tool post={d.post} /></g>}
+          </g>
+        ) : pose === 'lie' ? (
           <g transform="rotate(90)">
             <rect x="-6" y="-9" width="12" height="20" rx="4" fill="#efe6d2" stroke="#6b5a44" />
             <circle cx="0" cy="-5" r="4" fill="#e9c9a5" stroke="#1f2522" />
@@ -246,16 +272,16 @@ function Figure({ x, d, pose, fight, showFx, day, selected, facing, heir }: Plac
       </g></g>
       {fight && (
         <g className="fight">
-          <g transform="translate(18 -2)">
+          {painted ? <image href={WOLF} x="12" y="-14" width="40" height="28.5" /> : <g transform="translate(18 -2)">
             <ellipse rx="9" ry="8" fill="#7a1f24" stroke="#2b0b0d" />
             <path d="M-6 -6 l-3 -6 M6 -6 l3 -6" stroke="#2b0b0d" strokeWidth="2" />
             <circle cx="-3" cy="-1" r="1.5" fill="#ffd35a" /><circle cx="3" cy="-1" r="1.5" fill="#ffd35a" />
-          </g>
+          </g>}
           <path className="slash" d="M2 -14 L22 8 M8 -16 L26 2" stroke="#fff" strokeWidth="2.5" />
         </g>
       )}
       {showFx && d.fx && d.fx.length > 0 && (
-        <text key={`${day}`} y="-20" textAnchor="middle" className="fx">{d.fx.join('  ')}</text>
+        <text key={`${day}`} y={painted ? head - 4 : -20} textAnchor="middle" className="fx">{d.fx.join('  ')}</text>
       )}
       </g>
       <g transform="scale(0.72)" className="tag"><text y="34" textAnchor="middle" className="name">{d.root === 'heavenly' ? '✦' : ''}{d.name.split(' ')[1]}</text>
@@ -643,7 +669,8 @@ export function WorldView({ state, progress, selected, onSelect, onOpen, cam, in
         );
       })}
 
-      {placed.map((pl) => (
+      {/* Those further down stand in front. Whole tiles only, so the order changes seldom. */}
+      {[...placed].sort((a, b) => Math.round(a.p.y) - Math.round(b.p.y) || (a.d.id < b.d.id ? -1 : 1)).map((pl) => (
         <g key={pl.d.id} onClick={(e) => { e.stopPropagation(); onSelect(pl.d.id); }} style={{ cursor: 'pointer' }}>
           <Figure {...pl} x={pl.p} day={state.day} selected={selected === pl.d.id} heir={state.heir === pl.d.id} />
         </g>
@@ -660,13 +687,17 @@ export function WorldView({ state, progress, selected, onSelect, onOpen, cam, in
 
 /** Someone waiting outside, hoping to be taken in. */
 function Hopeful({ d, x, y }: { d: Disciple; x: number; y: number }) {
+  // Plain cloth: nobody has given them a robe yet.
+  const painted = useFigure(artOf(d), 'stand', '#b8aa8c', WOODEN);
   return (
     <g transform={`translate(${x * T} ${y * T})`} className="hopeful">
       <ellipse cy="13" rx="8" ry="2.5" fill="#000" opacity="0.15" />
+      {painted ? <Painted href={painted} art={artOf(d)} pose="stand" tall={40} /> : <>
       <path d="M-6 13 Q-6 -4 0 -4.5 Q6 -4 6 13 Z" fill="#b8aa8c" stroke="#1f2522" />
       <path d="M-5.6 4 H5.6" stroke={TALENTS[d.talent].color} strokeWidth="2.2" />
       <circle cy="-8" r="4.4" fill="#e9c9a5" stroke="#1f2522" />
       <path d="M-4.4 -9 Q0 -15 4.4 -9 Q0 -11 -4.4 -9" fill="#2b2420" />
+      </>}
     </g>
   );
 }

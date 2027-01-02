@@ -21,7 +21,7 @@ export function SelectedPanel({ state, run, id, onSelect }: PanelProps & { id: s
         <p className="muted">Choose someone to see them and give orders. You can also tap them in the sect.</p>
         <p className="small legend">
           <strong>Reading the sect:</strong> robe colour shows cultivation: white for Qi Condensation, blue for Foundation, gold for Core, a deeper shade with every level. Hall elders wear purple and the Main Hall council dark purple.
-          The belt colour and carried item show the specialty (sword on the back, gourd for alchemy, disc for formations, fox for beast taming, red headband for body refining, yellow talisman). The badge shows realm and level; Foundation disciples glow gold and Core disciples orange. ✦ marks a heavenly root.
+          What they carry shows the specialty (gourd for alchemy, disc for formations, fox for beast taming, yellow talisman), and the sword is the one they really own. The badge shows realm and level; Foundation disciples glow gold and Core disciples orange. ✦ marks a heavenly root.
         </p>
         <div className="pickList">
           {state.disciples.map((x) => (

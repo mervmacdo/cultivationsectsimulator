@@ -3,6 +3,7 @@
 import type { Disciple, Talent as Path } from '../../sim';
 import { TALENTS as PATHS, realmIndex } from '../../sim';
 import { robeColor } from './robe';
+import { FIG, artOf, useFigure } from './figures';
 import { BLADE, WOODEN } from './weapon';
 
 const INK = '#1f2522';
@@ -97,6 +98,16 @@ export function Portrait({ d, size = 120 }: { d: Disciple; size?: number }) {
   const blade = d.weapon ? BLADE[d.weapon] ?? BLADE.ironSword : WOODEN;
   const a = auraSize(d);
   const injured = d.injuryDays > 0;
+  const art = artOf(d);
+  const painted = useFigure(art, 'stand', robe, blade);
+  if (painted) return (
+    <svg viewBox="0 0 160 200" width={size} height={size * 1.25} role="img" aria-label={`${d.name}, ${PATHS[d.talent].label} path`}>
+      <ellipse cx="80" cy="112" rx={Math.min(80, a)} ry={Math.min(100, a * 1.25)} fill={accent} opacity="0.2" />
+      {/* Head to hips: at this size the face and the robe are what tell people apart. */}
+      <image href={painted} x={80 - 430 * FIG[art].stand.ratio * 0.5} y="6" width={430 * FIG[art].stand.ratio} height="430" />
+      {injured && <rect x="70" y="34" width="44" height="9" rx="2" fill="#f4f1ea" stroke="#a3402f" transform="rotate(-8 90 38)" />}
+    </svg>
+  );
   const cap = 'M61 70 Q60 50 80 50 Q100 50 99 70 Q92 58 80 58 Q68 58 61 70 Z';
   return (
     <svg viewBox="0 0 160 200" width={size} height={size * 1.25} role="img" aria-label={`${d.name}, ${PATHS[d.talent].label} path`}>
