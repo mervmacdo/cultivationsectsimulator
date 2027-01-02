@@ -86,8 +86,7 @@ export function elderBoost(s: GameState, b: BuildingId): number {
 /** How many days of recovery the injured make each day. */
 export function healRate(s: GameState): number {
   const lvl = s.buildings.infirmary;
-  if (lvl < 1) return 1;
-  const care = onPost(s, 'healer').reduce((t, d) => t + postSpeed(d) * INFIRMARY.perHealer, 0);
+  const care = onPost(s, 'healer').reduce((t, d) => t + postSpeed(d) * INFIRMARY.perHealer * (lvl ? 1 : INFIRMARY.bedside), 0);
   return (1 + INFIRMARY.perLevel * lvl + care) * elderBoost(s, 'infirmary');
 }
 
@@ -141,6 +140,7 @@ export function dailyQi(s: GameState, d: Disciple): number {
   if (d.purse >= PURSE_BURN[d.realm]) qi *= 1 + PURSE_QI;
   if (d.pillDays > 0) qi *= 1 + PILL_QI;
   if ((d.boosts?.mushroom ?? 0) > 0) qi *= 2;
+  if ((d.boosts?.ginseng ?? 0) > 0) qi *= 1.5;
   if (d.traits.includes('diligent')) qi *= 1.2;
   const r = rankOf(d);
   if ((r === 'outer' || r === 'inner') && onPost(s, 'instructor').length) qi *= 1 + INSTRUCTOR_QI;

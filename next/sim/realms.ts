@@ -15,6 +15,16 @@ export function realmBar(d: Disciple, ref: string): string | null {
   return null;
 }
 
+/** Those who make pills, herbs, talismans and the like keep at it. Never sent on jobs, hunts or errands.
+ *  With their workshop in ruins they have nothing to do, and may go. */
+export function workBar(s: GameState, d: Disciple): string | null {
+  const p = POSTS[d.post];
+  return p.works && (!p.needs || s.buildings[p.needs] > 0) ? `busy as ${POSTS[d.post].label.toLowerCase()}` : null;
+}
+
+/** The same for wars and special events, where a call to arms frees them. */
+export const eventBar = (s: GameState, d: Disciple): string | null => (s.arms ? null : workBar(s, d));
+
 /** Why they couldn't leave today, though they may by the opening day. */
 export function realmDelay(d: Disciple): string | null {
   if (d.partyId) return 'away';

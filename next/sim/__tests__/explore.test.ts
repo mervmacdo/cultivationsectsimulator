@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advanceDays, newGame, sendExplore, stonesValue, type GameState } from '..';
+import { advanceDays, newGame, sendExplore, type GameState } from '..';
 
 function ok(r: { ok: boolean; state?: GameState; error?: string }): GameState {
   if (!r.ok) throw new Error(r.error);
@@ -10,17 +10,15 @@ function ok(r: { ok: boolean; state?: GameState; error?: string }): GameState {
 describe('exploring', () => {
   it('a strong party comes back from an easy place with treasure and marks it explored', () => {
     let s = newGame(90);
+    s.disciples[0].post = 'none'; // craftsmen don't go exploring
     s.disciples[0].realm = 'foundation';
     s.disciples[0].layer = 3;
-    const before = stonesValue(s);
-    const items = Object.values(s.items).reduce((a, b) => a + b, 0);
     s = ok(sendExplore(s, 'bambooValley', [s.disciples[0].id]));
     expect(s.disciples[0].partyId).not.toBeNull();
     s = advanceDays(s, 5);
     expect(s.explored).toContain('bambooValley');
     expect(s.disciples[0].partyId).toBeNull();
-    const after = Object.values(s.items).reduce((a, b) => a + b, 0) + s.disciples[0].bag.length;
-    expect(stonesValue(s) > before || after > items).toBe(true);
+    expect(s.log.some((l) => l.text.includes('Whispering Bamboo Valley') && l.text.includes('Brought back'))).toBe(true);
   });
 
   it('a weak party sent somewhere far too dangerous gets hurt or killed', () => {
@@ -30,6 +28,7 @@ describe('exploring', () => {
       s.renown = 500;
       s.buildings.alchemy = 0; // no healing pills waiting at home
       s.items.healPill = 0;
+      for (const d of s.disciples) d.post = 'none';
       const ids = s.disciples.slice(0, 2).map((d) => d.id);
       s = ok(sendExplore(s, 'emberPeak', ids, 'treasure'));
       s = advanceDays(s, 20);

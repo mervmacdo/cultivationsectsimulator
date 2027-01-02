@@ -106,7 +106,7 @@ function FirstMade({ state, run, id, done }: { state: GameState; run: Run; id: s
         <button className="primary" onClick={() => { if (policy() && run((s) => automate(s, recipe, n))) done(); }}>Make automatically</button>
         <button onClick={() => { if (policy()) done(); }}>Only when I order it</button>
       </div>
-      <p className="small muted">{craftStatus(state, recipe).ok ? 'You can change this any time in the Stores.' : craftStatus(state, recipe).text}</p>
+      <p className="small muted">{craftStatus(state, recipe).ok ? 'You can change this any time in the Storehouse.' : craftStatus(state, recipe).text}</p>
     </>
   );
 }

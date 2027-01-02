@@ -101,6 +101,7 @@ describe('war', () => {
     let won = 0, lost = 0;
     for (let i = 1; i <= 40; i++) {
       const s = war(i);
+      s.arms = true;
       const after = ok(raidCamp(s, [s.disciples[0].id, s.disciples[1].id]));
       if (after.war!.army < s.war!.army) won++; else lost++;
       expect(raidCamp(after, [after.disciples.at(-1)!.id]).ok).toBe(false);

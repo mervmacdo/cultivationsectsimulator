@@ -19,7 +19,7 @@ export function NewSect({ state, first, onStart, onKeep }: { state: GameState; f
           <li><b>Grow:</b> the next one is bigger.</li>
         </ol>
         <label className="small">Name your sect<input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} /></label>
-        <p className="small good">🔒 {state.sectName} ({dateLabel(state.day)}) is put away safely first. You can go back to it from ☰ Save.</p>
+        <p className="small good">🔒 {state.sectName} ({dateLabel(state.day)}) is put away safely first. You can go back to it from the ☰ menu.</p>
         <button className="primary big" disabled={busy || !name.trim()} onClick={async () => { setBusy(true); if (!(await onStart(name.trim()))) setBusy(false); }}>{busy ? 'Putting your sect away safely…' : 'Begin from level 1'}</button>
         <button className="big" disabled={busy} onClick={onKeep}>{first ? `Keep playing ${state.sectName}` : 'Cancel'}</button>
       </div>

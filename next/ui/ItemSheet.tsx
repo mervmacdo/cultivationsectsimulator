@@ -2,8 +2,8 @@
 // come from, with buttons that act on it: raise its target, send hunters, open the market or calendar.
 import { createContext, useContext, useState } from 'react';
 import {
-  HUNT_GROUNDS, ITEMS, POSTS, canUse, crafterPost, craftStatus, giveItem, power, techLevel, TRIBULATION_PILL, setPost, heldByDisciples, ingredientsOf, recipeFor, setHuntGround, sourcesOf,
-  type Disciple, type SourceAction,
+  HUNT_GROUNDS, ITEMS, POSTS, canUse, givePill, GIVE_PILLS, pillBar, recoveryDays, crafterPost, craftStatus, giveItem, power, techLevel, TRIBULATION_PILL, setPost, heldByDisciples, ingredientsOf, recipeFor, setHuntGround, sourcesOf,
+  type Disciple, type GameState, type SourceAction,
 } from '../sim';
 import type { PanelProps } from './common';
 import { CraftControl } from './CraftControl';
@@ -123,24 +123,51 @@ export function ItemSheet({ state, run, id, onClose, onGo }: PanelProps & { id: 
   );
 }
 
+/** What a healing pill does for this wound, in days. */
+const healText = (state: GameState, d: Disciple, id: string) => {
+  const after = id === 'healPill' ? recoveryDays(state, { ...d, injuryDays: Math.ceil(d.injuryDays / 2) }) : 0;
+  return `wounded ${recoveryDays(state, d)} → ${after} days`;
+};
+
+/** On a wounded disciple's page: treat them now. */
+export function Treat({ d, state, run }: PanelProps & { d: Disciple }) {
+  if (d.injuryDays <= 0 || d.partyId) return null;
+  return (
+    <div className="sheetBox">
+      <b>🤕 Wounded for {recoveryDays(state, d)} more days</b>
+      {['healPill', 'serpentElixir'].filter((id) => id === 'healPill' || (state.items[id] ?? 0) > 0).map((id) => {
+        const none = (state.items[id] ?? 0) < 1;
+        return (
+          <button key={id} disabled={none || !!pillBar(d, id)} onClick={() => run((s) => givePill(s, d.id, id))}>
+            {ITEMS[id].icon} Give a {ITEMS[id].label} · {none ? 'none in the stores' : pillBar(d, id) ? 'nearly healed, no need' : `${healText(state, d, id)} · ${state.items[id]} in store`}
+          </button>
+        );
+      })}
+      <span className="small muted">With 4 days or more to heal, they also buy one themselves if they have the points or stones.</span>
+    </div>
+  );
+}
+
 /** Hand it to someone who can use it, and see what it would do for them. */
 export function Give({ state, run, id, max = 6 }: PanelProps & { id: string; max?: number }) {
   const it = ITEMS[id];
-  const giveable = ['artifact', 'skill', 'method'].includes(it.kind) || id === 'practiceScroll' || id === 'insightScroll';
+  const pill = GIVE_PILLS.includes(id);
+  const heals = id === 'healPill' || id === 'serpentElixir';
+  const giveable = pill || ['artifact', 'skill', 'method'].includes(it.kind) || id === 'practiceScroll' || id === 'insightScroll';
   if (!giveable) return null;
   const carriers = state.disciples.filter((d) => d.weapon === id);
   const n = state.items[id] ?? 0;
-  const who = state.disciples.filter((d) => canUse(d, id)).sort((a, b) => power(state, b) - power(state, a));
-  const now = (d: Disciple) => it.kind === 'artifact' ? `weapon +${d.weapon ? ITEMS[d.weapon].power : 0} → +${it.power}` : it.kind === 'talisman' ? `best art level ${Math.max(1, ...d.skills.map((k) => techLevel(d, k)))}` : `${d.skills.length} arts learnt`;
+  const who = state.disciples.filter((d) => (pill ? !pillBar(d, id) : canUse(d, id))).sort((a, b) => (heals ? b.injuryDays - a.injuryDays : power(state, b) - power(state, a)));
+  const now = (d: Disciple) => heals ? healText(state, d, id) : pill ? `level ${d.layer}, ${d.pillDays > 0 && id === 'qiPill' ? `${d.pillDays} pill days left` : 'at home'}` : it.kind === 'artifact' ? `weapon +${d.weapon ? ITEMS[d.weapon].power : 0} → +${it.power}` : it.kind === 'talisman' ? `best art level ${Math.max(1, ...d.skills.map((k) => techLevel(d, k)))}` : `${d.skills.length} arts learnt`;
   return (
     <>
       {carriers.length > 0 && <p className="small good">Carried by {carriers.map((d) => d.name).join(', ')}.</p>}
       {n > 0 && (
         <div className="sheetBox">
           <b>Give it to a disciple</b>
-          {who.length === 0 && <span className="small muted">Nobody at home would gain from it now.</span>}
+          {who.length === 0 && <span className="small muted">{heals ? 'Nobody at home is wounded now.' : 'Nobody at home would gain from it now.'}</span>}
           {who.slice(0, max).map((d) => (
-            <button key={d.id} className="small" onClick={() => run((s) => giveItem(s, d.id, id))}>🎁 {d.name} ({now(d)})</button>
+            <button key={d.id} className="small" onClick={() => run((s) => (pill ? givePill(s, d.id, id) : giveItem(s, d.id, id)))}>🎁 {d.name} ({now(d)})</button>
           ))}
         </div>
       )}

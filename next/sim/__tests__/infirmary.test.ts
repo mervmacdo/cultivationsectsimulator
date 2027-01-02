@@ -5,6 +5,7 @@ import { ruinBuilding } from '../state';
 const hurt = (level: number, physicians = 0): GameState => {
   const s = newGame(3);
   s.items.healPill = 0; // pills would hide what the infirmary does
+  s.buildings.alchemy = 0; // nor may fresh ones be brewed
   s.buildings.infirmary = level;
   s.disciples[0].injuryDays = 40;
   for (let i = 0; i < physicians; i++) s.disciples[i + 1].post = 'healer';

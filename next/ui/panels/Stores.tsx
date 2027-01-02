@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { ITEMS, SELL_RATE, boughtUp, craftStatus, everyday, heldByDisciples, isAvailable, recipeFor, sell, sendErrand, setPolicies, type GameState } from '../../sim';
+import { ITEMS, SELL_RATE, boughtUp, craftStatus, crafterPost, everyday, heldByDisciples, isAvailable, recipeFor, sell, sendErrand, setPolicies, type GameState, type PostId } from '../../sim';
 import { ItemLink } from '../ItemSheet';
 import { CraftControl } from '../CraftControl';
 import { IdleWorkshops } from '../Workshops';
 import { type PanelProps } from '../common';
 
-type Group = { label: string; ids: (s: GameState) => string[]; hint?: string };
+export type StoreKind = 'pill' | 'artifact' | 'manual' | 'talisman' | 'material' | 'text' | 'treasure';
+type Group = { of: StoreKind; label: string; ids: (s: GameState) => string[]; hint?: string };
 const all = (pred: (id: string) => boolean) => Object.keys(ITEMS).filter(pred);
 const have = (s: GameState, id: string) => (s.items[id] ?? 0) > 0;
 const short = (d: { name: string }) => d.name;
@@ -13,20 +14,33 @@ const learnt = (s: GameState, id: string) => s.disciples.filter((d) => d.method 
 const carried = (s: GameState, id: string) => s.disciples.filter((d) => d.weapon === id).map(short);
 const knowsHow = (s: GameState, id: string) => { const r = recipeFor(id); return !!r && have(s, r); };
 // Pills and ingredients are always listed, at 0 too, so the player sees what is missing and can tap to find out how to get it.
-const MANUALS: Group = { label: 'Martial arts books and manuals (library)', ids: (s) => all((id) => ITEMS[id].kind === 'method' || ITEMS[id].kind === 'skill').sort((a, b) => Number(have(s, b)) - Number(have(s, a))), hint: 'One copy teaches everyone, so the book stays here. Greyed: not in the library yet. Tap one to see where to find it.' };
+const MANUALS: Group = { of: 'manual', label: 'Martial arts books and manuals (library)', ids: (s) => all((id) => ITEMS[id].kind === 'method' || ITEMS[id].kind === 'skill').sort((a, b) => Number(have(s, b)) - Number(have(s, a))), hint: 'One copy teaches everyone, so the book stays here. Greyed: not in the library yet. Tap one to see where to find it.' };
 const GROUPS: Group[] = [
-  { label: 'Pills', ids: (s) => all((id) => ITEMS[id].kind === 'pill').sort((a, b) => Number(have(s, b)) - Number(have(s, a)) || Number(knowsHow(s, b)) - Number(knowsHow(s, a))), hint: 'Greyed pills: recipe not known yet. Tap any pill to see its ingredients and where to find them.' },
-  { label: 'Swords and artifacts', ids: () => all((id) => ITEMS[id].kind === 'artifact'), hint: 'Forged by blacksmiths, or found and bought. Tap one to give it to a disciple. Greyed: the sect has none and can\'t forge it yet.' },
+  { of: 'pill', label: 'Pills', ids: (s) => all((id) => ITEMS[id].kind === 'pill').sort((a, b) => Number(have(s, b)) - Number(have(s, a)) || Number(knowsHow(s, b)) - Number(knowsHow(s, a))), hint: 'Greyed pills: recipe not known yet. Tap any pill to see its ingredients and where to find them.' },
+  { of: 'artifact', label: 'Swords and artifacts', ids: () => all((id) => ITEMS[id].kind === 'artifact'), hint: 'Forged by blacksmiths, or found and bought. Tap one to give it to a disciple. Greyed: the sect has none and can\'t forge it yet.' },
   MANUALS,
-  { label: 'Talismans and scrolls', ids: (s) => all((id) => ITEMS[id].kind === 'talisman' || id === 'talismanCharge').sort((a, b) => Number(have(s, b)) - Number(have(s, a)) || Number(knowsHow(s, b)) - Number(knowsHow(s, a))), hint: 'Greyed: the sect lacks the pattern or text to write it. Tap to see how to get it.' },
-  { label: 'Ingredients', ids: () => all((id) => ITEMS[id].kind === 'material' && id !== 'talismanCharge'), hint: 'Tap an ingredient to see where it comes from and send hunters there.' },
-  { label: 'Known recipes, plans and texts', ids: (s) => all((id) => ['recipe', 'plan', 'pattern'].includes(ITEMS[id].kind) && have(s, id)) },
-  { label: 'Sect treasures', ids: (s) => all((id) => ITEMS[id].kind === 'treasure' && have(s, id)) },
+  { of: 'talisman', label: 'Talismans and scrolls', ids: (s) => all((id) => ITEMS[id].kind === 'talisman' || id === 'talismanCharge').sort((a, b) => Number(have(s, b)) - Number(have(s, a)) || Number(knowsHow(s, b)) - Number(knowsHow(s, a))), hint: 'Greyed: the sect lacks the pattern or text to write it. Tap to see how to get it.' },
+  { of: 'material', label: 'Ingredients', ids: () => all((id) => ITEMS[id].kind === 'material' && id !== 'talismanCharge'), hint: 'Tap an ingredient to see where it comes from and send hunters there.' },
+  { of: 'text', label: 'Known recipes, plans and texts', ids: (s) => all((id) => ['recipe', 'plan', 'pattern'].includes(ITEMS[id].kind) && have(s, id)) },
+  { of: 'treasure', label: 'Sect treasures', ids: (s) => all((id) => ITEMS[id].kind === 'treasure' && have(s, id)) },
 ];
 
 export function StoresPanel({ state, run }: PanelProps) {
-  const [list, setList] = useState<Record<string, number>>({});
-  const steward = state.disciples.find((d) => d.post === 'steward' && isAvailable(d));
+  return (
+    <div>
+      <IdleWorkshops state={state} run={run} />
+      <Ledger state={state} />
+      <h3>Storehouse</h3>
+      <Shelves state={state} run={run} />
+      <h3>Production targets</h3>
+      <Targets state={state} run={run} />
+      <LibraryFee state={state} run={run} />
+    </div>
+  );
+}
+
+/** What lies in the storehouse; `only` shows one kind, for the hall that makes it. */
+export function Shelves({ state, run, only }: PanelProps & { only?: StoreKind }) {
   const hall = state.policies.hall;
   const toggleHall = (id: string, on: boolean) => {
     const next = { ...hall };
@@ -36,25 +50,8 @@ export function StoresPanel({ state, run }: PanelProps) {
   };
 
   return (
-    <div>
-      <IdleWorkshops state={state} run={run} />
-      <h3>Made and used lately</h3>
-      {!state.ledger?.length && <p className="muted small">Everything the workshops make, and who buys, studies or is given it, is listed here as the days pass.</p>}
-      {[{ label: 'Swords, books and scrolls', daily: false }, { label: 'Pills and talismans', daily: true }].map(({ label, daily }) => {
-        const lines = (state.ledger ?? []).filter((l) => everyday(l.item) === daily).slice(-5).reverse();
-        return lines.length > 0 && (
-          <div key={label}>
-            <h4 className="small">{label}</h4>
-            <ul className="list ledger">
-              {lines.map((l, i) => (
-                <li key={i} className="small"><span className="muted">{state.day - l.day ? `${state.day - l.day}d ago` : 'today'}</span> <ItemLink id={l.item}>{ITEMS[l.item].icon}</ItemLink> {l.text}</li>
-              ))}
-            </ul>
-          </div>
-        );
-      })}
-      <h3>Storehouse</h3>
-      {GROUPS.map((g) => {
+    <>
+      {GROUPS.filter((g) => !only || g.of === only).map((g) => {
         const ids = g.ids(state);
         if (!ids.length) return null;
         return (
@@ -100,11 +97,39 @@ export function StoresPanel({ state, run }: PanelProps) {
           </div>
         );
       })}
+    </>
+  );
+}
 
-      <h3>Production targets</h3>
+function Ledger({ state }: { state: GameState }) {
+  return (
+    <>
+      <h3>Made and used lately</h3>
+      {!state.ledger?.length && <p className="muted small">Everything the workshops make, and who buys, studies or is given it, is listed here as the days pass.</p>}
+      {[{ label: 'Swords, books and scrolls', daily: false }, { label: 'Pills and talismans', daily: true }].map(({ label, daily }) => {
+        const lines = (state.ledger ?? []).filter((l) => everyday(l.item) === daily).slice(-5).reverse();
+        return lines.length > 0 && (
+          <div key={label}>
+            <h4 className="small">{label}</h4>
+            <ul className="list ledger">
+              {lines.map((l, i) => (
+                <li key={i} className="small"><span className="muted">{state.day - l.day ? `${state.day - l.day}d ago` : 'today'}</span> <ItemLink id={l.item}>{ITEMS[l.item].icon}</ItemLink> {l.text}</li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+/** What each workshop should keep in stock; `posts` keeps to those who make it. */
+export function Targets({ state, run, posts }: PanelProps & { posts?: PostId[] }) {
+  return (
+    <>
       <p className="muted small">Alchemists, blacksmiths, talisman masters and scripture keepers work through everything below its target in turn, on their own. A new recipe waits for you: order the first one, then you can make it automatic. Each line says whether it is being made, and if not, why.</p>
       <div className="targets">
-        {Object.keys(ITEMS).filter((id) => ITEMS[id].kind === 'recipe' || ITEMS[id].kind === 'plan' || ITEMS[id].kind === 'pattern').filter((id) => (state.items[id] ?? 0) > 0).map((id) => {
+        {Object.keys(ITEMS).filter((id) => ITEMS[id].kind === 'recipe' || ITEMS[id].kind === 'plan' || ITEMS[id].kind === 'pattern').filter((id) => (state.items[id] ?? 0) > 0 && (!posts || posts.includes(crafterPost(id)))).map((id) => {
           const r = ITEMS[id];
           const key = r.kind === 'recipe' ? 'pillTargets' : 'forgeTargets';
           const cur = state.policies[key][r.makes!] ?? 0;
@@ -122,6 +147,13 @@ export function StoresPanel({ state, run }: PanelProps) {
         })}
       </div>
 
+    </>
+  );
+}
+
+export function LibraryFee({ state, run }: PanelProps) {
+  return (
+    <>
       <h3>Library fee</h3>
       <p className="small">
         Disciples pay <strong>{state.policies.libraryFee}</strong> contribution to study a manual.{' '}
@@ -131,7 +163,15 @@ export function StoresPanel({ state, run }: PanelProps) {
         {state.buildings.library < 1 && <span className="muted"> Needs a Library.</span>}
       </p>
 
-      <h3>Jade Lake market</h3>
+    </>
+  );
+}
+
+export function MarketPanel({ state, run }: PanelProps) {
+  const [list, setList] = useState<Record<string, number>>({});
+  const steward = state.disciples.find((d) => d.post === 'steward' && isAvailable(d));
+  return (
+    <div>
       <p className="muted small">Stock changes monthly. {steward ? `${steward.name} will go with your list (6 days).` : 'Appoint a steward to send errands.'}</p>
       <ul className="list marketList">
         {state.market.map((m) => (

@@ -1,12 +1,22 @@
 // The patriarch, and the hill where the dead lie. Both are drawn into the sect view.
 import { REALMS, type GameState, type Patriarch } from '../../sim';
 import { realmRobe } from './robe';
-import { T } from './World';
+import { Painted, T } from './World';
+import { useFigure } from './figures';
+import { Name } from './Name';
 import { Prop } from './sprites';
 
 /** White hair and beard, a black mantle over a robe in the colour of their realm. */
 export function PatriarchFigure({ p }: { p: Patriarch }) {
   const robe = realmRobe(p.realm, p.layer);
+  const painted = useFigure('elder', 'stand', robe);
+  if (painted) return (
+    <g>
+      <circle r="19" fill="#ffe9a8" opacity="0.25" className="aura" />
+      <ellipse cy="13" rx="11" ry="3.5" fill="#000" opacity="0.2" />
+      <Painted href={painted} art="elder" pose="stand" foot={14} tall={50} />
+    </g>
+  );
   return (
     <g>
       <circle r="19" fill="#ffe9a8" opacity="0.25" className="aura" />
@@ -36,18 +46,18 @@ export function PatriarchInSect({ state, x, y, onOpen }: { state: GameState; x: 
           <circle cy="3" r="5" fill={p.hurt > 0 ? '#c0594a' : '#8fe6d6'} className="glow" />
         </g>
       ) : (
-        <g>
+        <g transform="scale(0.8)">
           {p.stance === 'lecture' && <circle r="24" fill="none" stroke="#e8c35a" strokeWidth="2" className="qiRing" />}
           <g transform="scale(1.35)"><PatriarchFigure p={p} /></g>
         </g>
       )}
-      <text y="29" textAnchor="middle" className="lbl">🧙 You · {text}</text>
+      <Name x={x * T} y={y * T + 29}>🧙 You<tspan className="more"> · {text}</tspan></Name>
     </g>
   );
 }
 
 /** Where the hill lies: outside the walls, above the river. */
-export const HILL = { x: 51.5, y: 26.2, w: 11, h: 5.6 };
+export const HILL = { x: 88, y: 39.5, w: 14, h: 7 };
 
 export function AncestralHill({ state, onOpen }: { state: GameState; onOpen: () => void }) {
   const graves = (state.graves ?? []).slice(-21);
@@ -80,7 +90,7 @@ export function AncestralHill({ state, onOpen }: { state: GameState; onOpen: () 
         );
       })}
       {fresh && [0, 1].map((i) => <circle key={i} className={`smoke${i ? ' s2' : ''}`} cx={(x + w / 2) * T + i * 4} cy={(y + 3.4) * T} r="3" fill="#efeae0" />)}
-      <text x={(x + w / 2) * T} y={(y + h + 0.9) * T} textAnchor="middle" className="lbl big">Ancestral Hill{graves.length ? ` · ${state.graves!.length} at rest` : ''}</text>
+      <Name x={(x + w / 2) * T} y={(y + h + 0.9) * T} className="big">Ancestral Hill{graves.length ? ` · ${state.graves!.length} at rest` : ''}</Name>
     </g>
   );
 }

@@ -9,6 +9,7 @@ import { scar } from './graves';
 import { insight } from './patriarch';
 import { mourn } from './memory';
 import { chance, pick, rand, randInt } from './rng';
+import { eventBar } from './realms';
 import { homeDefence, isAvailable, partyPower, patriarchReady } from './rules';
 import { gain, pay, stonesValue } from './stones';
 import { addItem, injure, log, pushNews, takeItem } from './state';
@@ -174,6 +175,8 @@ export function raidCamp(state: GameState, ids: string[]): ActionResult {
     if (w.raided === w.fought) return 'Their camp is on guard now. Wait until after the next assault.';
     const team = s.disciples.filter((d) => ids.includes(d.id) && isAvailable(d));
     if (!team.length || team.length > WAR.camp.party) return `Choose 1 to ${WAR.camp.party} who are home and unhurt.`;
+    const busy = team.find((d) => eventBar(s, d));
+    if (busy) return `${busy.name} is ${eventBar(s, busy)}. Call to arms first.`;
     const names = team.map((d) => d.name).join(', ');
     w.raided = w.fought;
     if (chance(s, campOdds(s, ids))) {

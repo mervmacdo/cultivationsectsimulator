@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  advanceDays, bigEvents, callToWalls, eventOdds, finishHaul, giveFromHaul, newGame, nextBig, partyFor, preps, shareOf,
+  advanceDays, bigEvents, callToArms, callToWalls, eventOdds, finishHaul, giveFromHaul, newGame, nextBig, partyFor, preps, shareOf,
   type ActionResult, type GameState,
 } from '..';
 import { openHaul, strengthNow } from '../haul';
@@ -53,7 +53,7 @@ describe('those called to the walls', () => {
   it('go back to their work once the attack is over, or the herb garden would quietly stay empty', () => {
     let s = watchDays(newGame(3), 13);
     const d = s.disciples.find((x) => x.post === 'gardener' && !x.partyId && !x.injuryDays)!;
-    s = ok(callToWalls(s, d.id));
+    s = ok(callToWalls(ok(callToArms(s)), d.id));
     expect(partyFor(s, bigEvents(s).find((e) => e.kind === 'attack')!).map((x) => x.id)).toContain(d.id);
     s.events = s.events.filter((e) => e.kind !== 'bandits');
     s = watchDays(s, 1);

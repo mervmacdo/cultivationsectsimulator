@@ -1,6 +1,6 @@
 // The workshops: what each alchemist, smith, talisman master and scripture keeper makes next, and why a
 // thing is not being made. The game and every screen that explains it use the same answers.
-import { CRAFT_TIER, FOUNDATION_BREW_GAP, ITEMS, POSTS, BUILDINGS } from './data';
+import { STUDY, CRAFT_TIER, FOUNDATION_BREW_GAP, ITEMS, POSTS, BUILDINGS } from './data';
 import { postSpeed } from './persona';
 import { daoBonus, elderBoost, isAvailable } from './rules';
 import { addItem, takeItem } from './state';
@@ -40,6 +40,32 @@ export function craftSpeed(s: GameState, d: Disciple, post: PostId): number {
 }
 
 export const canMaster = (d: Disciple, recipe: string) => CRAFT_TIER[ITEMS[recipe].tier ?? 1] <= (d.craftSkill ?? 0);
+
+const inStock = (s: GameState, recipe: string) => Object.entries(ITEMS[recipe].inputs ?? {}).every(([m, q]) => (s.items[m] ?? 0) >= q);
+
+/** The unknown recipe or plan this crafter is trying to work out: the simplest whose ingredients are all in store. */
+export const studying = (s: GameState, d: Disciple): string | undefined => craftsOf(d.post)
+  .filter((id) => !(s.items[id] ?? 0) && ITEMS[id].value <= STUDY.max && canMaster(d, id) && inStock(s, id))
+  .sort((a, b) => ITEMS[a].value - ITEMS[b].value)[0];
+
+/** What the sect can't make yet, and what stands in the way of working each one out. */
+export function unknownCraft(s: GameState, post: PostId): { id: string; text: string; busy: boolean }[] {
+  const crew = s.disciples.filter((d) => d.post === post);
+  const best = crew.length ? Math.floor(Math.max(...crew.map((d) => d.craftSkill ?? 0))) : 0;
+  return craftsOf(post).filter((id) => !(s.items[id] ?? 0)).sort((a, b) => ITEMS[a].value - ITEMS[b].value).map((id) => {
+    const r = ITEMS[id];
+    const by = crew.find((d) => isAvailable(d) && studying(s, d) === id);
+    const done = Math.floor(((s.study?.[id] ?? 0) / (STUDY.base + r.value * STUDY.perValue)) * 100);
+    const need = CRAFT_TIER[r.tier ?? 1];
+    const miss = Object.entries(r.inputs ?? {}).filter(([m, q]) => (s.items[m] ?? 0) < q).map(([m, q]) => `${q} ${ITEMS[m].label.toLowerCase()} (have ${s.items[m] ?? 0})`);
+    const text = by ? `${by.name} is working it out: ${done}%.`
+      : r.value > STUDY.max ? 'Too deep to be worked out. It must be found.'
+        : !crew.length ? `Nobody is on the ${POSTS[post].label} order.`
+          : best < need ? `Needs craft mastery ${need} to work out. Your best has ${best}.`
+            : miss.length ? `To study it, bring ${miss.join(', ')}.` : 'Next to be studied.';
+    return { id, text, busy: !!by };
+  });
+}
 
 /** Why this can't be made right now, whoever tries, or null. */
 function blocked(s: GameState, recipe: string): string | null {

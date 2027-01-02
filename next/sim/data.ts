@@ -96,6 +96,8 @@ export interface PostInfo {
   needs?: BuildingId;
   /** Never sent away from the sect. */
   staysHome?: boolean;
+  /** Makes or tends something every day: not sent out, and joins events only on a call to arms. */
+  works?: boolean;
   minRealm?: RealmId;
   text: string;
 }
@@ -103,17 +105,17 @@ export const POSTS: Record<PostId, PostInfo> = {
   none: { label: 'Secluded cultivation', icon: '🧘', suits: [], text: 'No post. Cultivates 25% faster.' },
   gate: { label: 'Gate guard', icon: '🛡️', suits: ['body', 'sword'], staysHome: true, text: 'Brings one more hopeful to the gate each month, halves poaching, fights raids.' },
   guardian: { label: 'Sect guardian', icon: '🏯', suits: ['sword', 'body'], staysHome: true, text: 'Defends the sect at 1.5x power and can protect a tribulation. Never sent away.' },
-  gardener: { label: 'Herb gardener', icon: '🌿', suits: ['alchemy', 'beast'], needs: 'garden', text: 'Grows herbs, and now and then a rare spirit herb.' },
-  alchemist: { label: 'Alchemist', icon: '⚗️', suits: ['alchemy'], needs: 'alchemy', text: 'Brews pills from known recipes toward your stock targets.' },
-  smith: { label: 'Blacksmith', icon: '🔨', suits: ['sword', 'body'], needs: 'forge', text: 'Forges artifacts from known plans and ore toward your targets.' },
+  gardener: { label: 'Herb gardener', icon: '🌿', suits: ['alchemy', 'beast'], works: true, needs: 'garden', text: 'Grows herbs, and now and then a rare spirit herb.' },
+  alchemist: { label: 'Alchemist', icon: '⚗️', suits: ['alchemy'], works: true, needs: 'alchemy', text: 'Brews pills from known recipes toward your stock targets.' },
+  smith: { label: 'Blacksmith', icon: '🔨', suits: ['sword', 'body'], works: true, needs: 'forge', text: 'Forges artifacts from known plans and ore toward your targets.' },
   formation: { label: 'Formation master', icon: '🌀', suits: ['formation'], text: '+5% cultivation for the whole sect, stronger defence, and tribulation support.' },
-  talisman: { label: 'Talisman master', icon: '📜', suits: ['talisman'], needs: 'talismanRoom', text: 'Writes talismans from known patterns and ingredients: warding, thunder and escape talismans.' },
-  scripture: { label: 'Scripture keeper', icon: '📚', suits: ['formation', 'talisman'], needs: 'library', text: 'Disciples learn manuals twice as fast. Writes Scrolls of Insight from known texts, or copies scrolls to sell.' },
+  talisman: { label: 'Talisman master', icon: '📜', suits: ['talisman'], works: true, needs: 'talismanRoom', text: 'Writes talismans from known patterns and ingredients: warding, thunder and escape talismans.' },
+  scripture: { label: 'Scripture keeper', icon: '📚', suits: ['formation', 'talisman'], works: true, needs: 'library', text: 'Disciples learn manuals twice as fast. Writes Scrolls of Insight from known texts, or copies scrolls to sell.' },
   hunter: { label: 'Demon hunter', icon: '🗡️', suits: ['sword', 'beast'], text: 'Hunts demons nearby for demon cores and spirit stones. Some risk.' },
   scout: { label: 'Scout', icon: '🦅', suits: ['beast'], text: 'Learns more about secret realms before they open, and warns of raids.' },
   steward: { label: 'Steward', icon: '💰', suits: [], text: 'Runs your shopping errands to the market town and bids at auctions.' },
   mission: { label: 'Run missions', icon: '🗺️', suits: ['sword', 'beast', 'body'], text: 'Keeps taking jobs from the board with the others on this order, when the party is strong enough.' },
-  healer: { label: 'Physician', icon: '🩺', suits: ['alchemy'], needs: 'infirmary', text: 'Treats the injured so they recover much faster. When nobody is hurt, gathers medicinal herbs.' },
+  healer: { label: 'Physician', icon: '🩺', suits: ['alchemy'], works: true, text: 'Treats the injured so they recover faster, twice as well in an Infirmary, and gives the badly hurt a pill from the stores when they can\'t pay. When nobody is hurt, gathers medicinal herbs.' },
   instructor: { label: 'Instructor', icon: '🎓', suits: [], minRealm: 'foundation', staysHome: true, text: 'Outer and inner disciples cultivate 25% faster.' },
 };
 export const SUITED_SPEED = 1.5;
@@ -124,12 +126,12 @@ export const BUILDINGS: Record<BuildingId, { label: string; icon: string; cost: 
   hall: { label: 'Main Hall', icon: '🏯', cost: 200, max: 6, text: 'Sect level. Each level allows more buildings levels and renown.' },
   dorms: { label: 'Dormitories', icon: '🏠', cost: 120, max: 6, text: '+4 disciples per level.' },
   array: { label: 'Spirit Gathering Array', icon: '🔆', cost: 150, max: 5, text: '+15% cultivation per level, tribulation support, defence.' },
-  garden: { label: 'Herb Garden', icon: '🌱', cost: 100, max: 5, text: 'Lets gardeners work. Each level grows more.' },
+  garden: { label: 'Herb Garden', icon: '🌱', cost: 100, max: 5, text: 'Lets gardeners work. Each level grows more, and faster.' },
   alchemy: { label: 'Alchemy Room', icon: '⚗️', cost: 150, max: 5, text: 'Lets alchemists work. Each level brews faster.' },
   forge: { label: 'Forge', icon: '🔨', cost: 180, max: 5, text: 'Lets blacksmiths work. Each level forges faster.' },
   library: { label: 'Library', icon: '📚', cost: 160, max: 5, text: 'Holds manuals so disciples can learn them.' },
   talismanRoom: { label: 'Talisman Room', icon: '📜', cost: 120, max: 5, text: 'Lets talisman masters work.' },
-  infirmary: { label: 'Infirmary', icon: '🏥', cost: 120, max: 5, text: 'The injured rest here and heal 25% faster per level. Lets physicians work.' },
+  infirmary: { label: 'Infirmary', icon: '🏥', cost: 120, max: 5, text: 'The injured rest here and heal 25% faster per level. Physicians work twice as well here.' },
   wall: { label: 'Protective Wall', icon: '🧱', cost: 140, max: 5, text: '+30 defence per level against raids.' },
 };
 export const BUILD_DAYS = 8; // x level
@@ -137,7 +139,8 @@ export const DORM_CAPACITY = 4;
 export const BASE_CAPACITY = 7;
 export const WALL_DEFENCE = 30;
 /** Healing speed: 1 day per day, plus this per infirmary level and per physician. Physicians without patients gather herbs a day. */
-export const INFIRMARY = { perLevel: 0.25, perHealer: 0.75, herbs: 0.3 };
+/** `bedside`: what a physician is worth with no infirmary to work in. */
+export const INFIRMARY = { bedside: 0.5, perLevel: 0.25, perHealer: 0.75, herbs: 0.3 };
 export const ARRAY_DEFENCE = 20;
 
 // ---- Items ----
@@ -176,6 +179,9 @@ export const ITEMS: Record<string, ItemInfo> = {
   meridianPill: { label: 'Meridian Opening Pill', kind: 'pill', icon: '🔵', value: 800, element: 'water', text: 'Forces the meridians open: breaks any bottleneck.' },
   thunderWardPill: { label: 'Thunder-Warding Pill', kind: 'pill', icon: '🟡', value: 500, element: 'metal', text: 'Kept for their own tribulation: absorbs another 15% of the lightning.' },
   longevityPill: { label: 'Longevity Pill', kind: 'pill', icon: '🍑', value: 3000, element: 'wood', text: 'Adds ten years to their lifespan.' },
+  calmPill: { label: 'Calm Heart Pill', kind: 'pill', icon: '🤍', value: 60, element: 'water', text: 'Settles a troubled heart: +30 mood and +3 loyalty.' },
+  bambooPill: { label: 'Thunder Marrow Pill', kind: 'pill', icon: '🟤', value: 260, element: 'metal', text: 'Tempers body and blade: +2 martial skill for good (to 50).' },
+  ginsengPill: { label: 'Golden Ginseng Pill', kind: 'pill', icon: '🏵️', value: 700, element: 'earth', text: '+50% cultivation for 60 days, on top of other pills.' },
   daoFruit: { label: 'Dao Enlightenment Fruit', kind: 'pill', icon: '🍐', value: 2000, element: 'wood', text: 'A heaven-grown fruit found in secret realms: breaks any bottleneck at once.' },
   foundationPill: { label: 'Foundation Pill', kind: 'pill', icon: '🌕', value: 400, element: 'earth', text: 'Absorbs 30% of Foundation tribulation lightning. Rare: its moonflowers ripen only twice a year, so the sect can brew one every half year. The valley also gives each sect one a year.' },
   corePill: { label: 'Golden Core Pill', kind: 'pill', icon: '🌟', value: 6000, element: 'fire', text: 'Absorbs 30% of Core tribulation lightning.' },
@@ -191,6 +197,9 @@ export const ITEMS: Record<string, ItemInfo> = {
   boneMarrow: { label: 'Ancient bone marrow', kind: 'material', icon: '🦴', value: 60, element: 'earth', text: 'From the old bones of White Bone Canyon.' },
   starIron: { label: 'Star iron', kind: 'material', icon: '🌠', value: 120, element: 'metal', text: 'Meteoric iron found in sword tombs and deep canyons.' },
   fireLotus: { label: 'Fire lotus seed', kind: 'material', icon: '🪷', value: 250, element: 'fire', text: 'Grows only in the Crimson Flame Palace.' },
+  moonOrchid: { label: 'Moon orchid', kind: 'material', icon: '🌸', value: 60, element: 'water', text: 'Opens only at night. Found in hidden valleys, and grows in a tended garden bed.' },
+  thunderBamboo: { label: 'Thunder bamboo', kind: 'material', icon: '🎍', value: 90, element: 'metal', text: 'Struck by lightning and still green. Found in hidden valleys, and grows in a tended garden bed.' },
+  goldGinseng: { label: 'Golden ginseng', kind: 'material', icon: '🥕', value: 180, element: 'earth', text: 'A root that takes a mortal lifetime to form in the wild. Gardeners with spirit soil are quicker.' },
   talismanCharge: { label: 'Talisman', kind: 'material', icon: '📜', value: 10, text: 'Carried by parties (fewer injuries) and used in tribulations.' },
   // Talismans and scrolls, written by talisman masters and scripture keepers
   thunderTalisman: { label: 'Thunder Talisman', kind: 'talisman', icon: '⚡', value: 90, element: 'metal', text: 'Hurled from the walls: +20 defence in a raid or beast tide (up to 4 used per battle).' },
@@ -230,6 +239,9 @@ export const ITEMS: Record<string, ItemInfo> = {
   clarityRecipe: { label: 'Recipe: Heart Clarity Pill', kind: 'recipe', icon: '📜', value: 500, tier: 2, makes: 'clarityPill', inputs: { spiritMushroom: 3, rareHerb: 1 }, days: 5, text: 'Teaches alchemists the Heart Clarity Pill.' },
   meridianRecipe: { label: 'Recipe: Meridian Opening Pill', kind: 'recipe', icon: '📜', value: 2500, tier: 3, makes: 'meridianPill', inputs: { serpentBile: 2, boneMarrow: 1, rareHerb: 2 }, days: 10, text: 'Teaches alchemists the Meridian Opening Pill.' },
   thunderWardRecipe: { label: 'Recipe: Thunder-Warding Pill', kind: 'recipe', icon: '📜', value: 1800, tier: 3, makes: 'thunderWardPill', inputs: { wolfFang: 2, starIron: 1, herb: 4 }, days: 8, text: 'Teaches alchemists the Thunder-Warding Pill.' },
+  calmRecipe: { label: 'Recipe: Calm Heart Pill', kind: 'recipe', icon: '📜', value: 300, makes: 'calmPill', inputs: { moonOrchid: 1, herb: 4 }, days: 3, text: 'Teaches alchemists the Calm Heart Pill.' },
+  bambooRecipe: { label: 'Recipe: Thunder Marrow Pill', kind: 'recipe', icon: '📜', value: 1200, tier: 2, makes: 'bambooPill', inputs: { thunderBamboo: 1, serpentBile: 3, demonCore: 2 }, days: 7, text: 'Teaches alchemists the Thunder Marrow Pill.' },
+  ginsengRecipe: { label: 'Recipe: Golden Ginseng Pill', kind: 'recipe', icon: '📜', value: 2800, tier: 3, makes: 'ginsengPill', inputs: { goldGinseng: 1, rareHerb: 1, herb: 10 }, days: 10, text: 'Teaches alchemists the Golden Ginseng Pill.' },
   longevityRecipe: { label: 'Recipe: Longevity Pill', kind: 'recipe', icon: '📜', value: 8000, tier: 4, makes: 'longevityPill', inputs: { fireLotus: 1, boneMarrow: 2, rareHerb: 3 }, days: 20, text: 'Teaches alchemists the Longevity Pill.' },
   fangSwordPlan: { label: 'Plan: Wolf-fang Sword', kind: 'plan', icon: '📐', value: 300, makes: 'fangSword', inputs: { ore: 5, wolfFang: 3 }, days: 8, text: 'Teaches blacksmiths the Wolf-fang Sword.' },
   starSwordPlan: { label: 'Plan: Star Iron Sword', kind: 'plan', icon: '📐', value: 1500, tier: 2, makes: 'starSword', inputs: { ore: 6, starIron: 3 }, days: 14, text: 'Teaches blacksmiths the Star Iron Sword.' },
@@ -245,6 +257,14 @@ export const ITEMS: Record<string, ItemInfo> = {
 export const STARTING_ITEMS: Record<string, number> = {
   basicBreath: 1, talismanPattern: 1, qiPillRecipe: 1, healPillRecipe: 1, ironSwordPlan: 1, practiceText: 1, herb: 20, ore: 10, qiPill: 3, healPill: 2,
 };
+/** What grows in the garden's beds: days of one gardener's work for each harvest, and how many it gives. */
+export const PLANTS: Record<string, { days: number; yield: number; element: Element }> = {
+  spiritMushroom: { days: 15, yield: 2, element: 'wood' }, rareHerb: { days: 45, yield: 1, element: 'wood' }, moonOrchid: { days: 35, yield: 1, element: 'water' },
+  thunderBamboo: { days: 45, yield: 1, element: 'metal' }, goldGinseng: { days: 75, yield: 1, element: 'earth' }, fireLotus: { days: 100, yield: 1, element: 'fire' },
+};
+/** Chance that a living plant comes home: per kill on a hunt, and per trip, tide or tournament that went well.
+ *  An unknown sect is offered only common ones: worth up to `common`, and more with renown. */
+export const SPROUT = { hunt: 0.08, job: 0.3, explore: 0.6, realm: 0.6, event: 0.75, common: 60, perRenown: 0.5 };
 export const LEARN_DAYS = 20; // to learn a manual, halved with a scripture keeper
 
 // ---- Stones ----
@@ -339,7 +359,7 @@ export const JOBS_ON_BOARD = 4;
 export const AUCTION_EVERY = 180;
 export const AUCTION_FIRST = 150;
 export const AUCTION_POOL = ['azureCloud', 'flyingSword', 'goldenBell', 'cloudStep', 'jadeSword', 'foundationRecipe', 'foundationPill', 'jadeSwordPlan', 'nineSuns', 'spiritVein', 'formationDisk', 'marrowRecipe', 'boneSaberPlan', 'starSwordPlan', 'insightText', 'escapePattern', 'daoFruit', 'meridianRecipe', 'thunderWardRecipe'];
-export const MARKET_POOL = ['herb', 'ore', 'rareHerb', 'qiPill', 'healPill', 'ironSword', 'talismanCharge', 'flyingSword', 'azureCloud', 'demonCore', 'wolfFang', 'spiritMushroom', 'wolfBloodRecipe', 'fangSwordPlan', 'mushroomRecipe', 'thunderPattern', 'clarityRecipe', 'foundationRecipe'];
+export const MARKET_POOL = ['herb', 'ore', 'rareHerb', 'qiPill', 'healPill', 'ironSword', 'talismanCharge', 'flyingSword', 'azureCloud', 'demonCore', 'wolfFang', 'spiritMushroom', 'wolfBloodRecipe', 'fangSwordPlan', 'mushroomRecipe', 'thunderPattern', 'clarityRecipe', 'foundationRecipe', 'boneMarrow', 'starIron', 'moonOrchid'];
 export const MARKET_SIZE = 6;
 export const ERRAND_DAYS = 6;
 export const SELL_RATE = 0.6;
@@ -492,6 +512,8 @@ export const HUNT_GROUNDS: Record<string, HuntGround> = {
   boneCanyon: { label: 'White Bone Canyon', x: 17, y: 80, reward: 4, danger: 5, element: 'earth', renown: 300, drop: 'boneMarrow', rivals: ['bloodMoon', 'azureSword'], text: 'Ancient demon bones and the things that feed on them. Mid-grade stones for the strong.' },
 };
 export const DEFAULT_HUNT = 'demonWoods';
+/** Hunters go and fetch an ingredient when fewer than `below` are left, if the ground is not far beyond them (`risk`). */
+export const FETCH = { below: 4, risk: 2.5 };
 /** Chance per hunt of meeting a neighbouring sect's hunters at a shared ground. */
 export const HUNT_CLASH = 0.04;
 /** Places on the painted region map (next/public/sect/region.jpg), in percent. */
@@ -499,6 +521,7 @@ export const MAP_POS = {
   sect: { x: 48, y: 47 },
   market: { x: 60, y: 80 },
   rivals: { bloodMoon: { x: 90, y: 30 }, azureSword: { x: 12.5, y: 36 }, hundredHerb: { x: 68, y: 19 } } as Record<string, { x: number; y: number }>,
+  rumours: [{ x: 30, y: 62 }, { x: 58, y: 31 }, { x: 26, y: 46 }, { x: 74, y: 66 }, { x: 36, y: 76 }, { x: 88, y: 52 }, { x: 55, y: 66 }, { x: 33, y: 34 }],
   realms: { mistyRemnant: { x: 8, y: 58 }, swordTomb: { x: 43, y: 17 }, crimsonPalace: { x: 82, y: 13 }, lotusRealm: { x: 46, y: 86 } } as Record<string, { x: number; y: number }>,
 };
 /** The map widens as the sect grows: local region, the continent, other continents, the whole planet. */
@@ -654,10 +677,9 @@ export const TREASURE_EFFECT = {
 // ---- Crafting fed from outside ----
 /** Share of market value the sect's institute pays a disciple for ingredients from their own 40%. */
 export const INSTITUTE_RATE = 0.8;
-/** Chance per working day that an alchemist or smith works out an unknown recipe whose ingredients are all in stock. */
-export const DISCOVER_CHANCE = 0.01;
-/** The same for smiths, talisman masters and scripture keepers, whose better pieces would otherwise take years to appear. */
-export const DISCOVER_PLAN = 0.03;
+/** Days of study to work out a recipe or plan nobody taught them, with its ingredients in stock: longer the more it is worth.
+ *  Anything worth more than `max` is beyond guessing. */
+export const STUDY = { base: 20, perValue: 1 / 50, max: 15000 };
 /** Everyday pills the Hall sells only down to half their target, so the stores visibly fill. */
 export const EVERYDAY_PILLS = ['qiPill', 'mushroomPill', 'wolfBloodPill'];
 /** Days a disciple takes over a scroll before buying another. */
@@ -669,7 +691,7 @@ export const PRACTICE_USES = 3;
 /** Chance a hunted demon drops its ground's ingredient. */
 export const DROP_CHANCE = 0.35;
 /** Days a power or strong-qi pill lasts. */
-export const BOOST_DAYS = { wolfBlood: 15, mushroom: 10 };
+export const BOOST_DAYS = { wolfBlood: 15, mushroom: 10, ginseng: 60 };
 /** Hall prices and stock targets for the crafted goods, for new games and upgraded saves. */
 export const NEW_HALL: Record<string, number> = { clarityPill: 90, meridianPill: 600, thunderWardPill: 380, longevityPill: 2200, daoFruit: 1500, practiceScroll: 25, insightScroll: 450, mushroomPill: 30, wolfBloodPill: 35, serpentElixir: 50, marrowPill: 220, lotusPill: 700, fangSword: 110, jadeSword: 350, starSword: 500, boneSaber: 1600 };
 export const NEW_PILL_TARGETS: Record<string, number> = { clarityPill: 2, meridianPill: 1, thunderWardPill: 1, longevityPill: 1, mushroomPill: 4, wolfBloodPill: 3, serpentElixir: 2, marrowPill: 1, lotusPill: 1 };
@@ -747,6 +769,8 @@ export const HEIR = { qi: 0.2, renown: 3, lossMood: 15 };
 export interface ExploreSite {
   label: string; icon: string; days: number; danger: [number, number]; element: Element; renown: number; text: string;
   loot: { stones: [number, number]; grade: Grade; items: string[]; picks: number };
+  /** Places heard of in a rumour: what is certainly there, where it is on the map, and whether the tale was empty. */
+  sure?: string[]; pos?: { x: number; y: number }; hollow?: boolean;
 }
 export const EXPLORE_SITES: Record<string, ExploreSite> = {
   bambooValley: { label: 'Whispering Bamboo Valley', icon: '🎋', days: 4, danger: [25, 60], element: 'wood', renown: 0, text: 'A misty valley a day east. Herbs grow wild; so do snakes.', loot: { stones: [30, 90], grade: 'low', items: ['herb', 'herb', 'rareHerb', 'spiritMushroom', 'spiritMushroom', 'healPill'], picks: 3 } },
@@ -756,6 +780,34 @@ export const EXPLORE_SITES: Record<string, ExploreSite> = {
   emberPeak: { label: 'Ember Peak Caldera', icon: '🌋', days: 10, danger: [250, 520], element: 'fire', renown: 400, text: 'A living volcano. Fire lotus seeds bloom at the rim; fire beasts below.', loot: { stones: [300, 700], grade: 'low', items: ['fireLotus', 'fireLotus', 'starIron', 'lotusRecipe', 'nineSuns', 'spiritVein', 'coreRecipe'], picks: 2 } },
 };
 export const EXPLORE_PARTY = 4;
+
+// ---- Rumours: places to explore, sold at the market ----
+/** `deep`: party danger from which the best treasures turn up. `secret`: recipes worth more than this are in no rumour. */
+export const RUMOUR = { base: 40, max: 4, deep: 350, secret: 15000 };
+/** Who sells it: how often it is true, and what they ask. */
+export const TELLERS: Record<string, { label: string; icon: string; true: number; price: number }> = {
+  drunk: { label: 'A drunk hunter', icon: '🍶', true: 0.6, price: 0.5 },
+  caravan: { label: 'A caravan master', icon: '🐫', true: 0.8, price: 1 },
+  broker: { label: 'The Jade Lake broker', icon: '🎭', true: 1, price: 1.8 },
+};
+export const RUMOUR_NAMES = ['Forgotten', 'Weeping', 'Nine-Bend', 'White Crane', 'Broken Moon', 'Iron Pine', 'Sleeping Dragon', 'Black Tortoise', 'Fallen Star', 'Red Maple', 'Silent Bell', 'Jade Mist', 'Lone Crow', 'Thousand Step'];
+export const RUMOUR_PLACES: Record<'plant' | 'recipe' | 'treasure', { price: number; text: string; at: [string, string, Element][]; items: string[]; deep: string[] }> = {
+  plant: {
+    price: 1, text: 'Something rare grows there. Bring it home and the gardeners can plant it.',
+    at: [['Hollow', '🌳', 'wood'], ['Terrace', '🏞️', 'earth'], ['Hot Spring', '♨️', 'fire'], ['Marsh Isle', '🏝️', 'water'], ['Ridge', '⛰️', 'metal']],
+    items: ['rareHerb', 'rareHerb', 'spiritMushroom', 'moonOrchid', 'thunderBamboo'], deep: ['goldGinseng', 'fireLotus'],
+  },
+  recipe: {
+    price: 1.6, text: 'An alchemist lived and died there. The notes were never found.',
+    at: [['Hermitage', '🛖', 'wood'], ['Furnace Cave', '🔥', 'fire'], ['Ruined Library', '🏚️', 'earth'], ['Well House', '⛲', 'water']],
+    items: ['rareHerb', 'clarityPill', 'boneMarrow', 'serpentElixir', 'starIron'], deep: ['meridianPill', 'thunderWardPill'],
+  },
+  treasure: {
+    price: 1.4, text: 'Old graves, old guardians, and whatever they still guard.',
+    at: [['Tomb', '⚰️', 'earth'], ['Beast Lair', '🐾', 'fire'], ['Sunken Palace', '🏯', 'water'], ['Crater', '☄️', 'metal'], ['Battlefield', '⚔️', 'metal']],
+    items: ['starIron', 'starIron', 'jadeSword', 'boneMarrow', 'demonCore'], deep: ['starSword', 'demonBlade', 'nineSuns', 'spiritVein'],
+  },
+};
 
 // ---- Memories and bonds ----
 export const MEMORY = { max: 10, regardCap: 40 };

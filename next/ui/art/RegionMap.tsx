@@ -1,7 +1,9 @@
 // The map beyond the walls. Starts as the local region: hunting grounds, neighbouring sects, the market,
 // secret realms as they open, parties on the road, raids on the march. Widens as the sect grows.
 import { PartyStatus } from '../Tales';
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useState } from 'react';
+import { OpenPlace } from '../Sheet';
+import { Camera } from './Camera';
 import {
   DEFAULT_HUNT, HOSTILE, HUNT_GROUNDS, MAP_POS, MAP_TIERS, SECRET_REALMS, mapTier, setHuntGround, canHunt, type GameState, type Party,
 } from '../../sim';
@@ -18,7 +20,7 @@ const RH = 600;
 const R = (p: { x: number; y: number }) => ({ x: (p.x / 100) * RW, y: (p.y / 100) * RH });
 const P = (p: { x: number; y: number }) => ({ x: (p.x / 100) * MW, y: (p.y / 100) * MH });
 
-type Pick = { kind: 'ground' | 'rival' | 'realm' | 'sect' | 'market' | 'job' | 'party'; id: string } | null;
+type Pick = { kind: 'ground' | 'rival' | 'realm' | 'sect' | 'market' | 'job' | 'party' | 'site'; id: string } | null;
 
 function jobPos(title: string) {
   const h = hash(title);
@@ -27,39 +29,39 @@ function jobPos(title: string) {
 
 function partyDest(p: Party) {
   if (p.kind === 'realm') return MAP_POS.realms[p.target] ?? { x: 90, y: 10 };
+  if (p.site?.pos) return p.site.pos;
   if (p.kind === 'errand') return MAP_POS.market;
   if (p.kind === 'tournament') return { x: 96, y: 90 };
   return jobPos(p.title ?? p.target);
 }
 
-export function MapView({ state, run, onCalendar }: PanelProps & { onCalendar: () => void }) {
+export function MapView({ state, run, onCalendar, onRivals, onClose }: PanelProps & { onCalendar: () => void; onRivals: () => void; onClose: () => void }) {
   const reach = mapTier(state);
   const [tier, setTier] = useState(0);
   const [pick, setPick] = useState<Pick>(null);
-  const scroller = useRef<HTMLDivElement>(null);
-  // On a phone the map is wider than the screen: start centred on the sect.
-  useEffect(() => {
-    const el = scroller.current;
-    if (el) el.scrollLeft = (el.scrollWidth - el.clientWidth) * 0.48;
-  }, [tier]);
+  const home = R(MAP_POS.sect);
   return (
-    <div className="mapWrap">
+    <div className="mapView" role="dialog" aria-label="Map">
+      {tier === 0 ? (
+        <Camera world={{ x: 0, y: 0, w: RW, h: RH }} start={home} wide={820} label="Map of the region" className="regionMap painted" onTap={() => setPick(null)}>
+          <Region state={state} setPick={setPick} />
+        </Camera>
+      ) : <div className="mapFar"><Wider state={state} tier={tier} unlocked={tier <= reach} /></div>}
       <div className="mapTiers">
         {MAP_TIERS.map((t, i) => (
           <button key={t.id} className={tier === i ? 'on' : ''} onClick={() => { setTier(i); setPick(null); }}>
             {i > reach ? '🔒 ' : ''}{t.label}
           </button>
         ))}
+        <button onClick={onRivals}>⚔️ Rivals</button>
       </div>
-      <div className="mapScroll" ref={scroller}>
-        {tier === 0 ? <Region state={state} pick={pick} setPick={setPick} /> : <Wider state={state} tier={tier} unlocked={tier <= reach} />}
-      </div>
+      <button className="mapClose" onClick={onClose}>✕ Back to the sect</button>
       {tier === 0 && <Info state={state} run={run} pick={pick} onCalendar={onCalendar} />}
     </div>
   );
 }
 
-function Region({ state: s, setPick }: { state: GameState; pick: Pick; setPick: (p: Pick) => void }) {
+function Region({ state: s, setPick }: { state: GameState; setPick: (p: Pick) => void }) {
   const hall = hallPicture(s.buildings.hall);
   const sect = R(MAP_POS.sect);
   const ground = s.policies.huntGround ?? DEFAULT_HUNT;
@@ -68,7 +70,7 @@ function Region({ state: s, setPick }: { state: GameState; pick: Pick; setPick: 
   const realms = s.calendar.filter((c) => c.kind === 'realm' && s.day >= c.announce && s.day < c.closes);
   const sel = (kind: NonNullable<Pick>['kind'], id: string) => (e: React.MouseEvent) => { e.stopPropagation(); setPick({ kind, id }); };
   return (
-    <svg viewBox={`0 0 ${RW} ${RH}`} className="regionMap painted" onClick={() => setPick(null)}>
+    <>
       <image href={REGION_MAP} width={RW} height={RH} preserveAspectRatio="none" />
 
       {/* hunting grounds */}
@@ -135,6 +137,18 @@ function Region({ state: s, setPick }: { state: GameState; pick: Pick; setPick: 
         );
       })}
 
+      {/* places heard of in rumours */}
+      {Object.entries(s.sites ?? {}).map(([id, x]) => {
+        const p = R(x.pos ?? MAP_POS.rumours[0]);
+        return (
+          <g key={id} transform={`translate(${p.x} ${p.y})`} onClick={sel('site', id)} className="mk">
+            <circle r="17" fill="#2f6f62" stroke="#f5dc5a" strokeWidth="2.5" strokeDasharray="4 3" />
+            <text y="6" textAnchor="middle" className="micon">{x.icon}</text>
+            <text y="34" textAnchor="middle" className="mlbl">{x.label}</text>
+          </g>
+        );
+      })}
+
       {/* jobs on the board */}
       {s.jobs.map((j) => {
         const p = R(jobPos(j.title));
@@ -178,12 +192,18 @@ function Region({ state: s, setPick }: { state: GameState; pick: Pick; setPick: 
           </g>
         );
       })}
-    </svg>
+    </>
   );
 }
 
 function Info({ state: s, run, pick, onCalendar }: PanelProps & { pick: Pick; onCalendar: () => void }) {
+  const open = useContext(OpenPlace);
   if (!pick) return <p className="small muted mapHint">Tap a place on the map. 👹 hunting grounds · 🚩 neighbouring sects · 🌀 secret realms when they open · ❗ jobs · 🚶 your parties on the road. Coloured dots show which sects hunt where.</p>;
+  if (pick.kind === 'site') {
+    const x = s.sites?.[pick.id];
+    if (!x) return null;
+    return <div className="mapInfo"><strong>{x.icon} {x.label}</strong><p className="small">{x.text} {x.days} days away and back, danger {x.danger[0]}–{x.danger[1]}.</p><button className="primary" onClick={() => open('woods')}>🧭 Choose a party</button></div>;
+  }
   if (pick.kind === 'ground') {
     const g = HUNT_GROUNDS[pick.id];
     const on = (s.policies.huntGround ?? DEFAULT_HUNT) === pick.id;
@@ -206,19 +226,19 @@ function Info({ state: s, run, pick, onCalendar }: PanelProps & { pick: Pick; on
   }
   if (pick.kind === 'realm') {
     const r = SECRET_REALMS[pick.id];
-    return <div className="mapInfo"><strong>🌀 {r.label}</strong><p className="small">{r.text}</p><button className="primary" onClick={onCalendar}>Choose a party in the Calendar</button></div>;
+    return <div className="mapInfo"><strong>🌀 {r.label}</strong><p className="small">{r.text}</p><button className="primary" onClick={onCalendar}>Choose a party</button></div>;
   }
   if (pick.kind === 'job') {
     const j = s.jobs.find((x) => x.id === pick.id);
     if (!j) return null;
-    return <div className="mapInfo"><strong>❗ {j.title}</strong><p className="small">Danger {j.danger} · {j.days} days · pays {j.reward.low} 💠. Send a party from the Calendar, or put disciples on Run missions.</p><button onClick={onCalendar}>Open the jobs board</button></div>;
+    return <div className="mapInfo"><strong>❗ {j.title}</strong><p className="small">Danger {j.danger} · {j.days} days · pays {j.reward.low} 💠. Send a party from the village, or put disciples on Run missions.</p><button onClick={onCalendar}>Open the jobs board</button></div>;
   }
   if (pick.kind === 'party') {
     const p = s.parties.find((x) => x.id === pick.id);
     if (!p) return null;
     return <div className="mapInfo"><PartyStatus state={s} p={p} /></div>;
   }
-  if (pick.kind === 'market') return <div className="mapInfo"><strong>🏮 Jade Lake market</strong><p className="small">Stock changes monthly. Send your steward with a shopping list from Stores.</p></div>;
+  if (pick.kind === 'market') return <div className="mapInfo"><strong>🏮 Jade Lake market</strong><p className="small">Stock changes monthly. Send your steward with a shopping list: tap the market by the road.</p><button className="primary" onClick={() => open('market')}>🗣️ Rumours and goods</button></div>;
   return <div className="mapInfo"><strong>宗 {s.sectName}</strong><p className="small">Renown {s.renown} · Main Hall level {s.buildings.hall}. Grow both to see beyond the region.</p></div>;
 }
 

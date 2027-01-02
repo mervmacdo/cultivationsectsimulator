@@ -1,4 +1,5 @@
 // The whole game state is plain data, so it saves as JSON and replays from its seed.
+import type { ExploreSite } from './data';
 
 export type RealmId = 'qi' | 'foundation' | 'core' | 'nascent' | 'soul';
 export type Root = 'mortal' | 'common' | 'good' | 'heavenly';
@@ -165,6 +166,8 @@ export interface Party {
   /** A secret realm id or a job id. */
   target: string;
   kind: 'realm' | 'job' | 'errand' | 'tournament' | 'explore';
+  /** Exploring a place bought as a rumour: the place itself. */
+  site?: ExploreSite;
   memberIds: string[];
   daysLeft: number;
   totalDays: number;
@@ -353,6 +356,8 @@ export interface Policies {
   libraryFee: number;
   /** Where demon hunters go. */
   huntGround?: string;
+  /** Never leave that ground to fetch ingredients the stores are short of. */
+  huntStay?: boolean;
 }
 
 export interface Skirmish {
@@ -447,6 +452,8 @@ export interface War {
   raided?: number;
 }
 
+export interface Rumour { id: string; kind: 'plant' | 'recipe' | 'treasure'; teller: string; price: number; place: ExploreSite }
+
 export interface GameState {
   patriarch: Patriarch;
   graves?: Grave[];
@@ -475,6 +482,15 @@ export interface GameState {
   buildings: Record<BuildingId, number>;
   /** Buildings that stood and were destroyed, until they are rebuilt. */
   lost?: BuildingId[];
+  /** The herb garden's special beds and how far each has grown. */
+  beds?: { plant: string; grown: number }[];
+  /** Rumours for sale this month, and the places already bought. */
+  rumours?: Rumour[];
+  sites?: Record<string, ExploreSite>;
+  /** Recipes and plans being worked out, in days of study so far. */
+  study?: Record<string, number>;
+  /** A call to arms: workers may be chosen for events until the next one is over. */
+  arms?: boolean;
   construction: { building: BuildingId; daysLeft: number; total: number } | null;
   disciples: Disciple[];
   candidates: Disciple[];

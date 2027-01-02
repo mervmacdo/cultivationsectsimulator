@@ -5,7 +5,7 @@ import { callDays } from './calls';
 import {
   GATE, BANDITS, PATRIARCH, RIVALRY, TIDE_DRAWN, ALLOTMENT, ALLIANCE, ANNOUNCE_DAYS, RAID_GRACE, AUCTION_EVERY, BANKRUPT_AFTER, DILEMMA_CHANCE, GRUDGE, COVET, DISASTER_CHANCE, RUIN_AFTER, TIDE, UPKEEP, AUCTION_FIRST, AUCTION_POOL, BUILDINGS, DAYS_PER_MONTH, DAYS_PER_YEAR, HOSTILE, ITEMS,
   JOB_TEMPLATES, JOBS_ON_BOARD, MARKET_POOL, MARKET_SIZE, RAID_CHANCE, SECRET_REALMS, RIFT_FIRST, RIFT_GAP, riftId, STIPEND_EXPECTED, TOURNAMENT_DAY, TOURNAMENT_FORCE,
-  TOURNAMENT_PRIZES, REALM_WAIT_DAYS } from './data';
+  TOURNAMENT_PRIZES, REALM_WAIT_DAYS, SPROUT } from './data';
 import { pushEvent } from './events';
 import { chance, pick, rand, randInt } from './rng';
 import { isPromised, realmTaken } from './realms';
@@ -18,6 +18,8 @@ import { gain, pay } from './stones';
 import { addItem, log, makeDisciple, newId, pushNews, ruinBuilding } from './state';
 import { tourneyTeam } from './bigevent';
 import { comingAttacks } from './war';
+import { newRumours } from './rumours';
+import { sprout } from './garden';
 import { openHaul, strengthNow } from './haul';
 import type { CalendarEntry, GameState } from './types';
 
@@ -46,6 +48,7 @@ export function worldDay(s: GameState, offline: boolean, live = false): void {
   if (dom === 10 && s.day > 60 && s.events.length < 3 && chance(s, DILEMMA_CHANCE)) dilemma(s, offline);
   if (dom === 2 || s.jobs.length === 0) refreshJobs(s);
   if (dom === 3 || s.market.length === 0) restockMarket(s);
+  if (dom === 3 || !s.rumours) newRumours(s);
 
   standDown(s);
   autoMissions(s);
@@ -436,6 +439,7 @@ function runTournament(s: GameState, c: CalendarEntry, live: boolean): void {
   s.renown += prize.renown;
   gain(s, 'low', prize.low);
   log(s, `Tournament results: ${entries.map((e, i) => `${i + 1}. ${e.name}`).join(', ')}.${prize.low ? ` Prize: ${prize.low} stones, +${prize.renown} renown.` : ''}`, place === 0 ? 'big' : 'info');
+  const gift = place < 2 ? sprout(s, SPROUT.event, 'The tournament hosts honour the sect with a living %.') : undefined;
   for (const d of team) {
     d.mastery = Math.min(50, d.mastery + 2);
     d.mood = Math.max(0, Math.min(100, d.mood + (place === 0 ? 12 : place === 3 ? -10 : 0)));
@@ -443,7 +447,7 @@ function runTournament(s: GameState, c: CalendarEntry, live: boolean): void {
   }
   if (live) openHaul(s, before, {
     title: 'the valley tournament', outcome: ['First place', 'Second place', 'Third place', 'Last place'][place], good: place < 2, memberIds: team.map((d) => d.id), names: team.map((d) => d.name),
-    lines: [entries.map((e, i) => `${i + 1}. ${e.name}`).join(' · '), 'Each of the three gains martial skill from the bouts.'],
+    lines: [entries.map((e, i) => `${i + 1}. ${e.name}`).join(' · '), 'Each of the three gains martial skill from the bouts.', ...(gift ? [`The hosts gave a living ${ITEMS[gift].label} for the herb garden.`] : [])],
   });
 }
 

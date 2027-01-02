@@ -1,6 +1,7 @@
 // Turns what the rules decided into a scene: raids and beast tides as a war, a champion's challenge as a
 // duel, and fights on the road as party against party. It only shows results; sim/battle.ts decides them.
 import { REALMS, isAvailable, power, type Battle, type Disciple, type Element, type GameState, type RealmId, type Skirmish } from '../../sim';
+import { artOf } from '../art/figures';
 import { robeColor } from '../art/robe';
 import { REALM_LOOK, type Actor, type Figure, type Realm } from './figure';
 import { castSpell, spellFor } from './spells';
@@ -17,7 +18,7 @@ const rootOf = (d: Disciple): Element | undefined => d.signature?.element ?? d.e
 const look = (r: RealmId): Realm => (r === 'qi' || r === 'foundation' ? r : 'core');
 export function actorOf(d: Disciple): Actor {
   const el = rootOf(d);
-  return { id: d.id, name: d.name, realm: look(d.realm), art: d.hallElder ? 'elder' : ['sword', 'body', 'beast'].includes(d.talent) ? 'sword' : 'woman', robe: robeColor(d), glow: el ? ELEMENT_GLOW[el] : REALM_LOOK[look(d.realm)].glow };
+  return { id: d.id, name: d.name, realm: look(d.realm), art: artOf(d), robe: robeColor(d), glow: el ? ELEMENT_GLOW[el] : REALM_LOOK[look(d.realm)].glow };
 }
 /** The realm a fighter of this strength would be at. */
 export const realmOf = (strength: number): Realm => (strength >= REALMS.core.power(1) ? 'core' : strength >= REALMS.foundation.power(1) ? 'foundation' : 'qi');

@@ -1,19 +1,25 @@
 // The living sect. Each disciple follows a day cycle: morning cultivation on their mat, a walk
 // to their post, work you can see, a walk home, evening cultivation. Hunters go out to the
 // Demon Woods and fight; what they gain floats up over their heads.
+import { memo, useState } from 'react';
 import type { BuildingId, Disciple, GameState } from '../../sim';
+import { PLACES, signals, type PlaceId } from '../places';
+import { Camera, type CameraHandle } from './Camera';
+import { Market, Rift, Village, Watchtower } from './Lands';
 import { BLADE, WOODEN } from './weapon';
 import { robeColor } from './robe';
+import { FIG, WOLF, artOf, useFigure, type Art, type FigPose } from './figures';
 import { Grounds } from './Grounds';
 import { AncestralHill, HILL, Omens, PatriarchInSect } from './Patriarch';
+import { Name, NameLayer } from './Name';
 import { Hall, Prop, Wing } from './sprites';
-import { BUILDINGS, canBuild, SECRET_REALMS, SECT_RANKS, TALENTS, realmIndex, stonesValue } from '../../sim';
+import { BUILDINGS, ITEMS, PLANTS, bedCount, canBuild, SECRET_REALMS, SECT_RANKS, TALENTS, realmIndex, stonesValue } from '../../sim';
 
 export const T = 16;
-export const W = 64;
-export const H = 40;
-/** Room above the ground for the roof of a great hall. */
-const SKY = 3;
+export const W = 106;
+export const H = 68;
+/** Mountains above the land. */
+export const SKY = 6;
 type Pt = { x: number; y: number };
 interface Rect { x: number; y: number; w: number; h: number }
 
@@ -25,48 +31,70 @@ export function hash(str: string): number {
 
 export function layout(s: GameState) {
   const hall = s.buildings.hall;
-  const cw = Math.min(44, 36 + hall * 2);
-  const ch = Math.min(32, 26 + hall * 1.5);
-  const c: Rect = { x: 3, y: 3, w: cw, h: ch };
+  const cw = Math.min(50, 42 + hall * 2);
+  const ch = Math.min(36, 29 + hall * 1.5);
+  const c: Rect = { x: 29, y: 9, w: cw, h: ch };
   const mid = c.x + cw / 2;
   const slack = ch - 27.5;
   const plots: Record<BuildingId, Rect> = {
     // The Main Hall heads the axis; library and alchemy flank it, talisman room and forge face each other
     // across the array. Everything between moves down a little as the grounds grow deeper.
     hall: { x: mid - 5, y: c.y + 2, w: 10, h: 5 },
-    library: { x: mid - 12, y: c.y + 2.4, w: 5, h: 4 },
-    alchemy: { x: mid + 7, y: c.y + 2.4, w: 5, h: 4 },
-    talismanRoom: { x: mid - 11.4, y: c.y + 17 + slack * 0.5, w: 5, h: 4 },
+    library: { x: mid - 13.4, y: c.y + 2.4, w: 5, h: 4 },
+    alchemy: { x: mid + 8.4, y: c.y + 2.4, w: 5, h: 4 },
+    talismanRoom: { x: mid - 13, y: c.y + 17 + slack * 0.5, w: 5, h: 4 },
     dorms: { x: c.x + 1, y: c.y + 1.6, w: 4.8, h: ch * 0.5 },
     array: { x: mid - 4, y: c.y + 15.2 + slack * 0.5, w: 8, h: 7 },
     garden: { x: c.x + 1.2, y: c.y + ch - 6.6, w: 8, h: 5 },
-    forge: { x: mid + 6.4, y: c.y + 17 + slack * 0.5, w: 5, h: 4 },
+    forge: { x: mid + 8, y: c.y + 17 + slack * 0.5, w: 5, h: 4 },
     infirmary: { x: c.x + cw - 6, y: c.y + 12.9, w: 5.2, h: 3.6 },
     wall: c,
   };
   const yard: Rect = { x: c.x + cw - 6, y: c.y + 2, w: 5.2, h: 8 };
   const pond: Pt = { x: c.x + cw - 5.2, y: c.y + ch - 3.2 };
   const gate: Pt = { x: mid, y: c.y + ch };
-  const woods: Rect = { x: 48, y: 3, w: 14, h: 20 };
-  const roadEnd: Pt = { x: W - 1, y: H - 3 };
+  /** The storehouse stands by the forecourt, between the herb garden and the road in. */
+  const store: Rect = { x: mid - 12.6, y: c.y + ch - 5.2, w: 3.9, h: 3 };
+  const woods: Rect = { x: 85, y: 6, w: 19, h: 27 };
+  const roadEnd: Pt = { x: W - 1, y: H - 5 };
   // Path from the gate to the hunting grounds, skirting the compound wall.
   const trail: Pt[] = [{ x: gate.x + 4, y: gate.y + 2.5 }, { x: c.x + cw + 3, y: gate.y + 2 }, { x: woods.x + 2, y: woods.y + woods.h - 2 }];
-  return { c, plots, yard, pond, gate, woods, roadEnd, mid, trail };
+  return { c, plots, yard, pond, store, gate, woods, roadEnd, mid, trail };
 }
 export type Layout = ReturnType<typeof layout>;
+
+/** Places outside the walls: the village on the west road, the market where the road leaves the valley,
+ *  the watchtower that looks over the region, and the rift in the mountain. */
+export const LANDS = { village: { x: 22, y: 53 }, market: { x: 91, y: 56 }, tower: { x: 74, y: 51 }, rift: { x: 14, y: 14 } };
+
+/** Where the camera looks when a place is opened. */
+export function placeSpot(s: GameState, id: PlaceId): Pt {
+  const L = layout(s);
+  const mid = (r: Rect) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+  switch (id) {
+    case 'wall': case 'gate': return { x: L.gate.x, y: L.gate.y - 1 };
+    case 'store': return mid(L.store);
+    case 'woods': return mid(L.woods);
+    case 'yard': return mid(L.yard);
+    case 'patriarch': return { x: L.plots.hall.x, y: L.plots.hall.y + L.plots.hall.h };
+    case 'hill': return mid(HILL);
+    case 'village': case 'market': case 'tower': case 'rift': return LANDS[id];
+    default: return mid(L.plots[id]);
+  }
+}
 
 /** Meditation mats: two rows in front of the hall, one in the forecourt, then the
  *  training yard and the garden beds as the sect fills up. */
 function mat(L: Layout, i: number): Pt {
   const x = L.mid - 7 + (i % 6) * 2.8;
-  if (i < 12) return { x, y: L.c.y + 9.5 + Math.floor(i / 6) * 4.2 };
+  if (i < 12) return { x, y: L.c.y + 10.2 + Math.floor(i / 6) * 4.2 };
   if (i < 18) return { x, y: L.c.y + L.c.h - 4.5 };
   const g = (i - 18) % 16;
   const row = Math.floor(g / 2) % 2;
   const side = g % 2;
   const east = L.c.x + L.c.w - 4.7 + side * 2.7;
   if (g < 4) return { x: east, y: L.yard.y + 2 + row * 4 };
-  return { x: L.mid + (g < 10 ? -10.4 : 10.4) + (side - 0.5) * 2.6, y: L.c.y + 9.5 + row * 4.2 };
+  return { x: L.mid + (g < 10 ? -10.4 : 10.4) + (side - 0.5) * 2.6, y: L.c.y + 10.2 + row * 4.2 };
 }
 
 function workSpot(s: GameState, d: Disciple, L: Layout, i: number, f: number): Pt {
@@ -89,7 +117,7 @@ function workSpot(s: GameState, d: Disciple, L: Layout, i: number, f: number): P
     }
     case 'instructor': return { x: L.yard.x + 1, y: L.yard.y + 3 };
     case 'hunter': return { x: L.woods.x + 2 + ((h % 1000) / 1000) * (L.woods.w - 4), y: L.woods.y + 3 + (((h >>> 10) % 1000) / 1000) * (L.woods.h - 6) };
-    case 'scout': return { x: W - 3, y: 2 + (i % 3) * 3 };
+    case 'scout': return { x: LANDS.tower.x + 1.6, y: LANDS.tower.y + (i % 3) * 1.6 };
     case 'steward': return { x: P.hall.x + P.hall.w / 2 + 1, y: P.hall.y + P.hall.h + 1 };
     case 'mission': return { x: L.yard.x + 1 + jx * 2 + L.yard.w / 2, y: L.yard.y + L.yard.h / 2 + jy * 1.5 };
     default: return mat(L, i);
@@ -125,7 +153,7 @@ export function place(s: GameState, L: Layout, f: number): Placed[] {
       const leftToday = party.totalDays - party.daysLeft === 0;
       if (!leftToday) return;
       // Walking out of the gate and down the road on the day they leave.
-      const p = along([home, L.gate, { x: L.gate.x, y: H - 3 }, L.roadEnd], f);
+      const p = along([home, L.gate, { x: L.gate.x, y: H - 5 }, L.roadEnd], f);
       if (f < 0.98) out.push({ d, p, pose: 'walk', fight: false, showFx: false, facing: 1 });
       return;
     }
@@ -139,7 +167,7 @@ export function place(s: GameState, L: Layout, f: number): Placed[] {
     if (d.activity === 'idle') return out.push({ d, p: { x: L.mid + 9.2 + (i % 2) * 2.4, y: L.c.y + 10 + (i % 3) * 1.9 }, pose: 'sit', fight: false, showFx: false, facing: 1 });
     if (d.post === 'none' || d.activity === 'cultivating') return out.push({ d, p: home, pose: 'sit', fight: false, showFx: false, facing: 1 });
     // Day cycle for anyone with a post.
-    const route = d.post === 'hunter' || d.post === 'scout' ? [home, L.gate, ...L.trail, workSpot(s, d, L, i, 0.5)] : [home, workSpot(s, d, L, i, 0.25)];
+    const route = d.post === 'scout' ? [home, L.gate, L.trail[0], workSpot(s, d, L, i, 0.5)] : d.post === 'hunter' ? [home, L.gate, ...L.trail, workSpot(s, d, L, i, 0.5)] : [home, workSpot(s, d, L, i, 0.25)];
     if (f < 0.12) return out.push({ d, p: home, pose: 'sit', fight: false, showFx: false, facing: 1 });
     if (f < 0.25) {
       const p = along(route, (f - 0.12) / 0.13);
@@ -171,23 +199,48 @@ function mountains(width: number, base: number, amp: number, peaks: number, seed
   return d + ' Z';
 }
 
+/** How tall a standing disciple is, in map units: a head above the doors, so faces can be told apart. */
+const TALL = 46;
+/** A painted cultivator standing with their feet at y = foot. */
+export function Painted({ href, art, pose, foot = 13, tall = TALL }: { href: string; art: Art; pose: FigPose; foot?: number; tall?: number }) {
+  const h = tall * FIG[art][pose].size, w = h * FIG[art][pose].ratio;
+  return <image href={href} x={-w / 2} y={foot - h} width={w} height={h} />;
+}
+
 function Figure({ x, d, pose, fight, showFx, day, selected, facing, heir }: Placed & { x: Pt; day: number; selected: boolean; heir?: boolean }) {
   // Robe colour shows cultivation realm and layer (purple for elders); the belt and the carried item show the specialty.
   const col = robeColor(d);
   const belt = TALENTS[d.talent].color;
   const glow = REALM_GLOW[d.realm];
+  const art = artOf(d), as: FigPose = pose === 'sit' ? 'sit' : fight ? 'act' : 'stand';
+  const painted = useFigure(art, as, col, d.weapon ? BLADE[d.weapon] ?? BLADE.ironSword : WOODEN);
+  const head = 13 - TALL * FIG[art][as].size; // top of the head, for what floats above it
   return (
-    <g className={`fig pose-${pose}`} style={{ transform: `translate(${x.x * T}px, ${x.y * T}px)` }}>
-      <g transform="scale(1.45)">
-      <circle r="16" fill="transparent" />
-      {(heir || d.hallElder) && <text y="-19" textAnchor="middle" fontSize="9">{heir ? '👑' : d.hallElder === 'hall' ? '🏯' : '🏛️'}</text>}
+    <g className={`fig pose-${pose}`} style={{ transform: `translate(${x.x * T}px, ${x.y * T}px) scale(var(--fig, 1))` }}>
+      <g transform="scale(0.98)">
+      <circle r="21" fill="transparent" />
+      {(heir || d.hallElder) && <text y={painted ? head - 3 : -19} textAnchor="middle" fontSize="9">{heir ? '👑' : d.hallElder === 'hall' ? '🏯' : '🏛️'}</text>}
       {selected && <circle r="15" fill="none" stroke="#b23a2e" strokeWidth="2" strokeDasharray="4 3" className="spin selRing" />}
       {d.postDay !== undefined && day - d.postDay <= 1 && <circle r="12" fill="none" stroke="#3f7d6e" strokeWidth="2.5" className="orderPing" />}
       {d.realm !== 'qi' && <circle r={realmIndex(d.realm) >= 2 ? 15 : 13} fill={glow} opacity="0.28" className="aura" />}
       {realmIndex(d.realm) >= 2 && <circle r="17" fill="none" stroke={glow} strokeWidth="1.2" strokeDasharray="2 3" className="spin" />}
       {pose === 'sit' && <circle r="13" fill="none" stroke={glow} strokeWidth="2" className="qiRing" />}
       <g transform={`scale(${facing} 1)`}><g className="body">
-        {pose === 'lie' ? (
+        {painted && pose === 'lie' ? (
+          <g transform="rotate(-90) scale(0.78) translate(0 4)">
+            <rect x="-10" y="-25" width="20" height="40" rx="4" fill="#efe6d2" stroke="#6b5a44" />
+            <Painted href={painted} art={art} pose="stand" foot={17} tall={38} />
+            <rect x="-10" y="-9" width="20" height="24" rx="3" fill="#dfe7e2" stroke="#6b5a44" strokeWidth="0.8" />
+          </g>
+        ) : painted ? (
+          <g>
+            <ellipse cy="12.5" rx={pose === 'sit' ? 14 : 9} ry="3" fill="#000" opacity="0.2" />
+            {d.weapon && art !== 'sword' && <g transform={`translate(-3 ${pose === 'sit' ? -4 : -14})`}><Weapon id={d.weapon} t={d.talent} /></g>}
+            <Painted href={painted} art={art} pose={as} />
+            {d.talent !== 'body' && <Emblem t={d.talent} sitting={pose === 'sit'} />}
+            {pose === 'work' && !fight && <g transform="translate(6 2)"><Tool post={d.post} /></g>}
+          </g>
+        ) : pose === 'lie' ? (
           <g transform="rotate(90)">
             <rect x="-6" y="-9" width="12" height="20" rx="4" fill="#efe6d2" stroke="#6b5a44" />
             <circle cx="0" cy="-5" r="4" fill="#e9c9a5" stroke="#1f2522" />
@@ -219,23 +272,23 @@ function Figure({ x, d, pose, fight, showFx, day, selected, facing, heir }: Plac
       </g></g>
       {fight && (
         <g className="fight">
-          <g transform="translate(18 -2)">
+          {painted ? <image href={WOLF} x="12" y="-14" width="40" height="28.5" /> : <g transform="translate(18 -2)">
             <ellipse rx="9" ry="8" fill="#7a1f24" stroke="#2b0b0d" />
             <path d="M-6 -6 l-3 -6 M6 -6 l3 -6" stroke="#2b0b0d" strokeWidth="2" />
             <circle cx="-3" cy="-1" r="1.5" fill="#ffd35a" /><circle cx="3" cy="-1" r="1.5" fill="#ffd35a" />
-          </g>
+          </g>}
           <path className="slash" d="M2 -14 L22 8 M8 -16 L26 2" stroke="#fff" strokeWidth="2.5" />
         </g>
       )}
       {showFx && d.fx && d.fx.length > 0 && (
-        <text key={`${day}`} y="-20" textAnchor="middle" className="fx">{d.fx.join('  ')}</text>
+        <text key={`${day}`} y={painted ? head - 4 : -20} textAnchor="middle" className="fx">{d.fx.join('  ')}</text>
       )}
       </g>
-      <text y="34" textAnchor="middle" className="name">{d.root === 'heavenly' ? '✦' : ''}{d.name.split(' ')[1]}</text>
+      <g transform="scale(0.72)" className="tag"><text y="34" textAnchor="middle" className="name">{d.root === 'heavenly' ? '✦' : ''}{d.name.split(' ')[1]}</text>
       <g transform="translate(0 46)">
         <rect x="-19" y="-7" width="38" height="14" rx="7" fill={REALM_BADGE[d.realm]} stroke="#1f2522" strokeWidth="0.8" />
         <text y="3.5" textAnchor="middle" className="lvl">{REALM_SHORT[d.realm]} {d.layer}</text>
-      </g>
+      </g></g>
     </g>
   );
 }
@@ -363,24 +416,23 @@ function RankBanners({ s, gx, gy }: { s: GameState; gx: number; gy: number }) {
   return (
     <g className="rankBanners">
       {flags}
-      <text x={gx * T} y={(gy + 1.25) * T} textAnchor="middle" className="lbl big">{trial ? '⚔️ Promotion trial' : SECT_RANKS[r - 1].label}</text>
+      <Name x={gx * T} y={(gy + 1.25) * T} className="big">{trial ? '⚔️ Promotion trial' : SECT_RANKS[r - 1].label}</Name>
       {fresh && [0, 1, 2, 3, 4].map((i) => <circle key={i} cx={(gx + (i - 2) * 1.6) * T} cy={(gy - 2.5 - (i % 2)) * T} r="10" fill="none" stroke={['#e8c35a', '#b3362a', '#2f6f62', '#e8c35a', '#b3362a'][i]} strokeWidth="2.5" className="orderPing burst" style={{ animationDelay: `${i * 0.25}s` }} />)}
     </g>
   );
 }
 
-export function WorldView({ state, progress, selected, onSelect, onBuild, onPatriarch, onGraves }: { state: GameState; progress: number; selected: string | null; onSelect: (id: string | null) => void; onBuild: (b: BuildingId) => void; onPatriarch: () => void; onGraves: () => void }) {
+interface LandProps { state: GameState; onOpen: (p: PlaceId) => void }
+
+/** The land and everything standing on it. Memoised: it changes once a day, while people move all the time. */
+const Land = memo(function Land({ state, onOpen }: LandProps) {
   const L = layout(state);
   const P = L.plots;
   const b = state.buildings;
   const cons = state.construction;
-  const trib = state.tribulation;
-  const f = progress;
-  const placed = place(state, L, f);
-  const night = f < 0.08 || f > 0.92;
-  const tint = night ? { color: '#0d1330', opacity: 0.28 } : f < 0.2 ? { color: '#ffb36b', opacity: 0.12 } : f > 0.8 ? { color: '#ff8247', opacity: 0.14 } : { color: '#fff4d0', opacity: 0.04 };
+  const open = (p: PlaceId) => (e: React.MouseEvent) => { e.stopPropagation(); onOpen(p); };
   return (
-    <svg viewBox={`0 ${-SKY * T} ${W * T} ${(H + SKY) * T}`} className="world" role="img" aria-label={`${state.sectName} and its surroundings`} onClick={() => onSelect(null)}>
+    <>
       <defs>
         <pattern id="grass" width="48" height="48" patternUnits="userSpaceOnUse">
           <rect width="48" height="48" fill="#9fb67c" />
@@ -417,30 +469,41 @@ export function WorldView({ state, progress, selected, onSelect, onBuild, onPatr
       <path d={`M0 ${(H - 1.2) * T} Q ${W * T * 0.3} ${(H - 2.4) * T} ${W * T * 0.6} ${(H - 1) * T} T ${W * T} ${(H - 1.8) * T}`} stroke="#d7c9a0" strokeWidth="3" fill="none" />
       <path className="shimmer" d={`M${2 * T} ${(H - 0.8) * T} h40 M${14 * T} ${(H - 1.1) * T} h60 M${30 * T} ${(H - 0.6) * T} h50 M${46 * T} ${(H - 0.9) * T} h40 M${58 * T} ${(H - 0.7) * T} h30`} stroke="#e6f4f8" strokeWidth="1.5" strokeLinecap="round" />
       {/* Demon Woods */}
+      <g className="plot" onClick={open('woods')}>
       <rect x={L.woods.x * T} y={L.woods.y * T} width={L.woods.w * T} height={L.woods.h * T} fill="#4f6640" rx="40" opacity="0.7" />
-      {Array.from({ length: 46 }, (_, i) => {
+      {Array.from({ length: 58 }, (_, i) => {
         const h = hash(`w${i}`);
         return { i, x: (L.woods.x + (h % 1000) / 1000 * L.woods.w) * T, y: (L.woods.y + 1 + ((h >>> 10) % 1000) / 1000 * (L.woods.h - 1)) * T, r: 9 + (h % 6) };
       }).sort((a, b) => a.y - b.y).map((t) => <Prop key={t.i} kind="darktree" x={t.x / T} y={t.y / T + 0.6} w={t.r * 0.23} flip={t.i % 2 === 1} />)}
       <ellipse className="mist" cx={(L.woods.x + L.woods.w / 2) * T} cy={(L.woods.y + L.woods.h / 2) * T} rx={L.woods.w * T * 0.55} ry={L.woods.h * T * 0.45} fill="url(#miasma)" />
-      <text x={(L.woods.x + L.woods.w / 2) * T} y={(L.woods.y + L.woods.h + 1.4) * T} textAnchor="middle" className="lbl big">Demon Woods · hunting grounds</text>
+      <Name x={(L.woods.x + L.woods.w / 2) * T} y={(L.woods.y + L.woods.h - 0.8) * T} className="big">Demon Woods<tspan className="more"> · hunting grounds</tspan></Name>
+      </g>
       {/* Scattered trees */}
-      {Array.from({ length: 30 }, (_, i) => {
+      {Array.from({ length: 74 }, (_, i) => {
         const h = hash(`t${i}`);
         const x = (h % W), y = ((h >>> 8) % H);
         const inC = x > L.c.x - 2 && x < L.c.x + L.c.w + 2 && y < L.c.y + L.c.h + 2;
         const inW = x > L.woods.x - 2 && y < L.woods.y + L.woods.h + 2;
         const inH = x > HILL.x - 1 && y > HILL.y - 1 && y < HILL.y + HILL.h + 2;
-        if (inC || inW || inH || y > H - 4 || y < 3 || Math.abs(x - L.gate.x) < 3) return null;
+        const inL = Object.values(LANDS).some((p) => Math.abs(x - p.x) < 8 && Math.abs(y - p.y) < 6);
+        if (inC || inW || inH || inL || (y > H - 8 && x > L.gate.x - 3) || y > H - 4 || y < 3 || Math.abs(x - L.gate.x) < 3) return null;
         return <Prop key={i} kind={(['pine', 'pine', 'bamboo', 'maple', 'blossom'] as const)[h % 5]} x={x} y={y} w={2.4 + (h % 4) * 0.25} flip={h % 2 === 1} />;
       })}
-      <AncestralHill state={state} onOpen={onGraves} />
+      <AncestralHill state={state} onOpen={() => onOpen('hill')} />
+      <g className="plot" onClick={open('rift')}><Rift at={LANDS.rift} deep={state.calendar.some((c) => c.ref.startsWith('rift') && state.day >= c.opens && state.day < c.closes)} /></g>
       {/* Roads */}
-      <path d={`M${L.gate.x * T} ${L.gate.y * T} V${(H - 3) * T} H${W * T}`} stroke="#a8936a" strokeWidth={T * 1.9} fill="none" strokeLinejoin="round" />
-      <path d={`M${L.gate.x * T} ${L.gate.y * T} V${(H - 3) * T} H${W * T}`} stroke="#d6c59a" strokeWidth={T * 1.5} fill="none" strokeLinejoin="round" />
-      <path d={`M${L.gate.x * T} ${L.gate.y * T} V${(H - 3) * T} H${W * T}`} stroke="#c4b083" strokeWidth="2" strokeDasharray="3 14" fill="none" />
+      <path d={`M${L.gate.x * T} ${L.gate.y * T} V${(H - 5) * T} H${W * T}`} stroke="#a8936a" strokeWidth={T * 1.9} fill="none" strokeLinejoin="round" />
+      <path d={`M${L.gate.x * T} ${L.gate.y * T} V${(H - 5) * T} H${W * T}`} stroke="#d6c59a" strokeWidth={T * 1.5} fill="none" strokeLinejoin="round" />
+      <path d={`M${L.gate.x * T} ${L.gate.y * T} V${(H - 5) * T} H${W * T}`} stroke="#c4b083" strokeWidth="2" strokeDasharray="3 14" fill="none" />
       <path d={`M${L.gate.x * T} ${L.gate.y * T} ${L.trail.map((p) => `L${p.x * T} ${p.y * T}`).join(' ')}`} stroke="#b9a77a" strokeWidth="7" fill="none" strokeLinejoin="round" strokeLinecap="round" opacity="0.8" />
-      <text x={(W - 1) * T} y={(H - 4.6) * T} textAnchor="end" className="lbl big">Market, jobs and realms →</text>
+      {/* West road to the village, the lane up to the watchtower, and the mountain path to the rift */}
+      {[`M${L.gate.x * T} ${(LANDS.village.y + 3) * T} H${(LANDS.village.x - 9) * T}`, `M${L.trail[0].x * T} ${L.trail[0].y * T} L${LANDS.tower.x * T} ${(LANDS.tower.y + 0.5) * T}`,
+        `M${(LANDS.village.x - 5) * T} ${(LANDS.village.y - 4) * T} Q${8 * T} ${38 * T} ${18 * T} ${29 * T} T${LANDS.rift.x * T} ${(LANDS.rift.y + 3) * T}`].map((d) => (
+        <g key={d} fill="none" strokeLinecap="round"><path d={d} stroke="#a8936a" strokeWidth="17" /><path d={d} stroke="#cdbb8e" strokeWidth="13" /></g>
+      ))}
+      <g className="plot" onClick={open('village')}><Village at={LANDS.village} houses={Math.min(9, 3 + Math.floor(state.renown / 60))} jobs={state.jobs.length} /></g>
+      <g className="plot" onClick={open('market')}><Market at={LANDS.market} auction={state.calendar.some((c) => c.kind === 'auction' && state.day >= c.announce)} /></g>
+      <g className="plot" onClick={open('tower')}><Watchtower at={LANDS.tower} /></g>
       {/* Courtyard */}
       <Grounds hall={b.hall} rank={state.sectRank ?? 0} fame={[50, 300].filter((n) => state.renown >= n).length} grove={(state.sectRank ?? 0) >= 1 || b.infirmary > 0} />
       <rect x={L.c.x * T} y={L.c.y * T} width={L.c.w * T} height={L.c.h * T} fill="url(#light)" />
@@ -469,11 +532,22 @@ export function WorldView({ state, progress, selected, onSelect, onBuild, onPatr
         </g>
       )}
       {/* Paifang gate */}
+      <g className="plot" onClick={open('gate')}>
+      <rect x={(L.gate.x - 6) * T} y={(L.gate.y - 2.5) * T} width={12 * T} height={5 * T} fill="transparent" />
+      {state.candidates.slice(0, 5).map((c, i) => <Hopeful key={c.id} d={c} x={L.gate.x + 3.4 + i * 1.7} y={L.gate.y + 2.6 + (i % 2) * 0.5} />)}
       <rect x={(L.gate.x - 1.9) * T} y={(L.gate.y - 1.1) * T} width="6" height={1.5 * T} fill="#a8322a" stroke="#1f2522" strokeWidth="0.8" />
       <rect x={(L.gate.x + 1.9) * T - 6} y={(L.gate.y - 1.1) * T} width="6" height={1.5 * T} fill="#a8322a" stroke="#1f2522" strokeWidth="0.8" />
       <path d={`M${(L.gate.x - 2.6) * T} ${(L.gate.y - 1.0) * T} q ${T * 0.4} ${-T * 0.1} ${T * 0.6} ${-T * 0.5} H${(L.gate.x + 2.0) * T} q ${T * 0.2} ${T * 0.4} ${T * 0.6} ${T * 0.5} Z`} fill="#2c3e3a" stroke="#1f2522" />
       <rect x={(L.gate.x - 0.9) * T} y={(L.gate.y - 1.05) * T} width={1.8 * T} height="7" fill="#e8c35a" stroke="#1f2522" strokeWidth="0.6" />
       <RankBanners s={state} gx={L.gate.x} gy={L.gate.y} />
+      </g>
+      <g className="plot" onClick={open('yard')}><rect x={L.yard.x * T} y={L.yard.y * T} width={L.yard.w * T} height={L.yard.h * T} fill="transparent" />
+        {/* Above the yard: below it, the infirmary's bubble would cover it. */}
+        <Name x={(L.yard.x + L.yard.w / 2) * T} y={L.yard.y * T - 5}>Training yard</Name></g>
+      <g className="plot" onClick={open('store')}>
+        <Wing kind="hall" x={L.store.x + L.store.w / 2} y={L.store.y + L.store.h} level={1} />
+        <Name x={(L.store.x + L.store.w / 2 + 0.9) * T} y={(L.store.y + L.store.h) * T + 9}>📦 Storehouse</Name>
+      </g>
       <Prosperity s={state} L={L} />
       {state.disciples.map((_, i) => {
         const m = mat(L, i);
@@ -486,10 +560,10 @@ export function WorldView({ state, progress, selected, onSelect, onBuild, onPatr
         if (cons?.building === k && lvl === 0) {
           const pct = 1 - cons.daysLeft / cons.total;
           return (
-            <g key={k}>
+            <g key={k} className="plot" onClick={open(k)}>
               <rect x={r.x * T} y={r.y * T} width={r.w * T} height={r.h * T} fill="#d9c79a" stroke="#8a6a44" strokeDasharray="3 2" />
               <rect x={r.x * T} y={(r.y + r.h) * T + 3} width={r.w * T * pct} height="4" fill="#b8892d" />
-              <text x={(r.x + r.w / 2) * T} y={(r.y + r.h / 2) * T + 4} textAnchor="middle" className="lbl">🏗️ {BUILDINGS[k].label}</text>
+              <Name x={(r.x + r.w / 2) * T} y={(r.y + r.h / 2) * T + 4}>🏗️ {BUILDINGS[k].label}</Name>
             </g>
           );
         }
@@ -498,52 +572,85 @@ export function WorldView({ state, progress, selected, onSelect, onBuild, onPatr
           const locked = canBuild(state, k);
           const cx = (r.x + r.w / 2) * T, cy = (r.y + r.h / 2) * T;
           return (
-            <g key={k} opacity={locked ? 0.7 : 1} className="plot" onClick={(e) => { e.stopPropagation(); onBuild(k); }}>
+            <g key={k} opacity={locked ? 0.7 : 1} className="plot" onClick={open(k)}>
               <rect x={r.x * T} y={r.y * T} width={r.w * T} height={r.h * T} fill={lost ? '#6b5a44' : '#e9dcb8'} fillOpacity={lost ? 0.55 : locked ? 0 : 0.45} stroke={lost ? '#3b2a1c' : '#9c8f6e'} strokeDasharray="4 4" rx="3" />
               {lost && [[-28, 4, 20], [-8, -6, -35], [14, 6, 60], [28, -4, 10], [2, 14, -10]].map(([x, y, a], n) => <rect key={n} x={cx + x - 11} y={cy + y - 14} width="22" height="4" fill={n % 2 ? '#4a3323' : '#8a5a3a'} stroke="#2b1a12" strokeWidth="0.6" transform={`rotate(${a} ${cx + x} ${cy + y - 12})`} />)}
-              <text x={cx} y={cy + (lost ? 20 : 0)} textAnchor="middle" className={`lbl ${locked ? 'dim' : ''}`}>{lost ? '🏚️' : locked ? '🔒' : '🔨'} {BUILDINGS[k].label}</text>
-              {!locked && <text x={cx} y={cy + (lost ? 32 : 13)} textAnchor="middle" className="lbl">{lost ? 'Tap to rebuild' : 'Tap to build'}</text>}
+              <Name x={cx} y={cy + (lost ? 20 : 0)} className={locked ? 'dim' : ''}>{lost ? '🏚️' : locked ? '🔒' : '🔨'} {BUILDINGS[k].label}</Name>
+              {!locked && <Name x={cx} y={cy + (lost ? 32 : 13)} className="more">{lost ? 'Tap to rebuild' : 'Tap to build'}</Name>}
             </g>
           );
         }
         if (k === 'array') {
           const cx = (r.x + 4) * T, cy = (r.y + 4) * T;
           return (
-            <g key={k}>
+            <g key={k} className="plot" onClick={open(k)}>
+              <circle cx={cx} cy={cy} r={3.6 * T} fill="transparent" />
               {Array.from({ length: lvl }, (_, i) => <circle key={i} cx={cx} cy={cy} r={(1.6 + i * 0.55) * T} fill="none" stroke="#2f6f62" strokeWidth="2" opacity={0.85 - i * 0.1} />)}
               <circle cx={cx} cy={cy} r="7" fill="#6fd0b8" className="glow" />
-              <text x={cx} y={(r.y + r.h) * T + 12} textAnchor="middle" className="lbl">Spirit Array · {lvl}</text>
+              <Name x={cx} y={(r.y + r.h) * T + 12}>Spirit Array · {lvl}</Name>
             </g>
           );
         }
         if (k === 'garden') {
           const cols = Math.floor(r.w), rows = Math.floor(r.h);
+          // Special beds take the place of the herb rows under them.
+          const covered = (c: number, w: number) => (state.beds ?? []).slice(0, bedCount(state)).some((b, i) => b && Math.abs(c + 0.5 - (1 + (i % 4) * 2)) < 1 && Math.abs(w + 0.5 - (i < 4 ? 1.3 : 3.5)) < 1.1);
           return (
-            <g key={k}>
+            <g key={k} className="plot" onClick={open(k)}>
               <rect x={r.x * T} y={r.y * T} width={r.w * T} height={r.h * T} fill="#6b5233" rx="3" />
-              {Array.from({ length: cols * rows }, (_, i) => (
+              {(state.beds ?? []).slice(0, bedCount(state)).map((b, i) => b && (
+                <g key={`b${i}`} transform={`translate(${(r.x + 1 + (i % 4) * 2) * T} ${(r.y + (i < 4 ? 1.3 : 3.5)) * T})`}>
+                  <rect x={-0.92 * T} y={-0.9 * T} width={1.84 * T} height={1.8 * T} rx="4" fill="#4a3620" stroke="#9c7b4d" strokeWidth="1.5" />
+                  <text textAnchor="middle" y="6" fontSize={10 + 9 * Math.min(1, b.grown / PLANTS[b.plant].days)}>{ITEMS[b.plant].icon}</text>
+                </g>
+              ))}
+              {Array.from({ length: cols * rows }, (_, i) => !covered(i % cols, Math.floor(i / cols)) && (
                 <circle key={i} cx={(r.x + 0.5 + (i % cols)) * T} cy={(r.y + 0.5 + Math.floor(i / cols)) * T} r={2.5 + lvl * 0.6} fill="#7fb35a" />
               ))}
-              <text x={(r.x + r.w / 2) * T} y={(r.y + r.h) * T + 12} textAnchor="middle" className="lbl">Herb Garden · {lvl}</text>
+              <Name x={(r.x + r.w / 2) * T} y={(r.y + r.h) * T + 12}>Herb Garden · {lvl}</Name>
             </g>
           );
         }
-        const label = (foot: number) => <text x={(r.x + r.w / 2 + (k === 'hall' ? 4.4 : 0)) * T} y={foot * T + 9} textAnchor="middle" className="lbl">{k === 'hall' ? '' : `${BUILDINGS[k].icon} `}{BUILDINGS[k].label}{lvl > 1 ? ` · ${lvl}` : ''}</text>;
+        const label = (foot: number) => <Name x={(r.x + r.w / 2 + (k === 'hall' ? 3.4 : 0)) * T} y={foot * T + 9}>{k === 'hall' ? '' : `${BUILDINGS[k].icon} `}{BUILDINGS[k].label}{lvl > 1 ? ` · ${lvl}` : ''}</Name>;
         if (k === 'dorms') {
-          return <g key={k}>{Array.from({ length: Math.max(1, lvl) }, (_, i) => <Wing key={i} kind="hall" x={r.x + r.w / 2} y={r.y + i * 3 + 2.8} level={1} />)}{label(r.y + (Math.max(1, lvl) - 1) * 3 + 2.8)}</g>;
+          return <g key={k} className="plot" onClick={open(k)}>{Array.from({ length: Math.max(1, lvl) }, (_, i) => <Wing key={i} kind="hall" x={r.x + r.w / 2} y={r.y + i * 3 + 2.8} level={1} />)}{label(r.y + (Math.max(1, lvl) - 1) * 3 + 2.8)}</g>;
         }
         const foot = r.y + r.h + (k === 'hall' ? 1.1 : 0.4);
         return (
-          <g key={k} className="plot" onClick={(e) => { e.stopPropagation(); onBuild(k); }}>
+          <g key={k} className="plot" onClick={open(k)}>
             {k === 'hall' ? <Hall x={r.x + r.w / 2} y={foot} level={lvl} /> : <Wing kind={k === 'talismanRoom' ? 'talisman' : k as 'library' | 'alchemy' | 'forge' | 'infirmary'} x={r.x + r.w / 2} y={foot} level={lvl} />}
             {label(foot)}
           </g>
         );
       })}
       {cons && b[cons.building] > 0 && (
-        <text x={(P[cons.building].x + P[cons.building].w / 2) * T} y={P[cons.building].y * T - 4} textAnchor="middle" className="lbl">🏗️ {Math.round((1 - cons.daysLeft / cons.total) * 100)}%</text>
+        <Name x={(P[cons.building].x + P[cons.building].w / 2) * T} y={P[cons.building].y * T - 4}>🏗️ {Math.round((1 - cons.daysLeft / cons.total) * 100)}%</Name>
       )}
 
+    </>
+  );
+});
+
+export function WorldView({ state, progress, selected, onSelect, onOpen, cam, inset, follow, onTouch }: LandProps & {
+  progress: number; selected: string | null; onSelect: (id: string | null) => void;
+  cam: React.RefObject<CameraHandle | null>;
+  inset: Pt;
+  follow: string | null; onTouch: () => void;
+}) {
+  const [names, setNames] = useState<SVGGElement | null>(null);
+  const L = layout(state);
+  const P = L.plots;
+  const trib = state.tribulation;
+  const f = progress;
+  const placed = place(state, L, f);
+  const night = f < 0.08 || f > 0.92;
+  const tint = night ? { color: '#0d1330', opacity: 0.28 } : f < 0.2 ? { color: '#ffb36b', opacity: 0.12 } : f > 0.8 ? { color: '#ff8247', opacity: 0.14 } : { color: '#fff4d0', opacity: 0.04 };
+  const seen = follow ? placed.find((p) => p.d.id === follow)?.p : undefined;
+  return (
+    <NameLayer.Provider value={names}>
+    <Camera ref={cam} world={{ x: 0, y: -SKY * T, w: W * T, h: (H + SKY) * T }} start={{ x: L.mid * T, y: (P.hall.y + 7.5) * T }} inset={inset}
+      label={`${state.sectName} and its surroundings`} className="world" target={seen ? { x: seen.x * T, y: seen.y * T } : null} onTouch={onTouch} onTap={() => onSelect(null)}>
+      <Land state={state} onOpen={onOpen} />
       {trib?.live && (
         <g>
           <ellipse cx={(P.array.x + 4) * T} cy={(P.array.y) * T} rx={7 * T} ry={2 * T} fill="#2b2f3a" opacity="0.75" className="cloud" />
@@ -555,22 +662,70 @@ export function WorldView({ state, progress, selected, onSelect, onBuild, onPatr
       {state.parties.map((p, i) => {
         const label = p.kind === 'realm' ? SECRET_REALMS[p.target].label : p.kind === 'errand' ? 'Market errand' : p.title ?? 'Job';
         return (
-          <g key={p.id} transform={`translate(${(W - 2) * T} ${(H - 6 - i * 2.2) * T})`}>
+          <g key={p.id} transform={`translate(${(W - 2) * T} ${(H - 8 - i * 2.2) * T})`}>
             <rect x={-190} y={-12} width={190} height={22} rx="6" fill="#fbf8f1" stroke="#1f2522" opacity="0.92" />
             <text x={-182} y={3} className="lbl">🗺️ {p.memberIds.length} · {label.slice(0, 22)} · {p.daysLeft}d</text>
           </g>
         );
       })}
 
-      {placed.map((pl) => (
+      {/* Those further down stand in front. Whole tiles only, so the order changes seldom. */}
+      {[...placed].sort((a, b) => Math.round(a.p.y) - Math.round(b.p.y) || (a.d.id < b.d.id ? -1 : 1)).map((pl) => (
         <g key={pl.d.id} onClick={(e) => { e.stopPropagation(); onSelect(pl.d.id); }} style={{ cursor: 'pointer' }}>
           <Figure {...pl} x={pl.p} day={state.day} selected={selected === pl.d.id} heir={state.heir === pl.d.id} />
         </g>
       ))}
-      <PatriarchInSect state={state} x={P.hall.x - 0.4} y={P.hall.y + P.hall.h + 0.4} onOpen={onPatriarch} />
+      <PatriarchInSect state={state} x={P.hall.x - 0.4} y={P.hall.y + P.hall.h + 0.4} onOpen={() => onOpen('patriarch')} />
+      <g ref={setNames} />
       <Omens state={state} gate={L.gate} hall={{ x: L.mid, y: P.hall.y + P.hall.h - 1 }} />
       <rect y={-SKY * T} width={W * T} height={(H + SKY) * T} fill={tint.color} opacity={tint.opacity} pointerEvents="none" style={{ transition: 'opacity 1.2s, fill 1.2s' }} />
-      <text x={T} y={(H - 0.6) * T} className="lbl">{night ? '🌙 Night: everyone cultivates' : f < 0.25 ? '🌅 Morning' : f < 0.75 ? '☀️ Day: disciples at their posts' : '🌇 Evening'}</text>
-    </svg>
+      <Bubbles state={state} onOpen={onOpen} />
+    </Camera>
+    </NameLayer.Provider>
   );
 }
+
+/** Someone waiting outside, hoping to be taken in. */
+function Hopeful({ d, x, y }: { d: Disciple; x: number; y: number }) {
+  // Plain cloth: nobody has given them a robe yet.
+  const painted = useFigure(artOf(d), 'stand', '#b8aa8c', WOODEN);
+  return (
+    <g transform={`translate(${x * T} ${y * T})`} className="hopeful">
+      <ellipse cy="13" rx="8" ry="2.5" fill="#000" opacity="0.15" />
+      {painted ? <Painted href={painted} art={artOf(d)} pose="stand" tall={40} /> : <>
+      <path d="M-6 13 Q-6 -4 0 -4.5 Q6 -4 6 13 Z" fill="#b8aa8c" stroke="#1f2522" />
+      <path d="M-5.6 4 H5.6" stroke={TALENTS[d.talent].color} strokeWidth="2.2" />
+      <circle cy="-8" r="4.4" fill="#e9c9a5" stroke="#1f2522" />
+      <path d="M-4.4 -9 Q0 -15 4.4 -9 Q0 -11 -4.4 -9" fill="#2b2420" />
+      </>}
+    </g>
+  );
+}
+
+/** What needs the player, floating over the place where it can be done. They keep their size at any zoom. */
+const Bubbles = memo(function Bubbles({ state, onOpen }: LandProps) {
+  const L = layout(state);
+  const spot = (id: PlaceId): Pt => {
+    const p = placeSpot(state, id);
+    if (id === 'gate') return { x: p.x + 5.5, y: p.y + 1.2 };
+    if (id === 'hall') return { x: p.x + 5, y: L.plots.hall.y };
+    return { x: p.x, y: p.y - (id === 'woods' || id === 'array' ? 0 : 2.4) };
+  };
+  return (
+    <>
+      {signals(state).map((b) => {
+        const p = spot(b.place);
+        const w = b.text ? 30 + b.text.length * 7.4 : 32;
+        return (
+          <g key={b.place} transform={`translate(${p.x * T} ${p.y * T})`} className={`bubble ${b.tone}`} role="button" aria-label={`${PLACES[b.place].label}: ${b.say}`} onClick={(e) => { e.stopPropagation(); onOpen(b.place); }}>
+            <g className="keep"><g className="bob">
+              <rect x={-w / 2 - 5} y="-45" width={w + 10} height="46" fill="transparent" />
+              <path d={`M${-w / 2 + 14} -38 H${w / 2 - 14} a14 14 0 0 1 0 28 H6 L0 -2 L-6 -10 H${-w / 2 + 14} a14 14 0 0 1 0 -28 Z`} />
+              <text y="-18.5" textAnchor="middle">{b.icon}{b.text ? ` ${b.text}` : ''}</text>
+            </g></g>
+          </g>
+        );
+      })}
+    </>
+  );
+});
