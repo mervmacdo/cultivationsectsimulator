@@ -12,7 +12,7 @@ import { Grounds } from './Grounds';
 import { AncestralHill, HILL, Omens, PatriarchInSect } from './Patriarch';
 import { Name, NameLayer } from './Name';
 import { Hall, Prop, Wing } from './sprites';
-import { BUILDINGS, ITEMS, PLANTS, canBuild, SECRET_REALMS, SECT_RANKS, TALENTS, realmIndex, stonesValue } from '../../sim';
+import { BUILDINGS, ITEMS, PLANTS, bedCount, canBuild, SECRET_REALMS, SECT_RANKS, TALENTS, realmIndex, stonesValue } from '../../sim';
 
 export const T = 16;
 export const W = 106;
@@ -568,11 +568,11 @@ const Land = memo(function Land({ state, onOpen }: LandProps) {
         if (k === 'garden') {
           const cols = Math.floor(r.w), rows = Math.floor(r.h);
           // Special beds take the place of the herb rows under them.
-          const covered = (c: number, w: number) => (state.beds ?? []).slice(0, lvl + 2).some((b, i) => b && Math.abs(c + 0.5 - (1 + (i % 4) * 2)) < 1 && Math.abs(w + 0.5 - (i < 4 ? 1.3 : 3.5)) < 1.1);
+          const covered = (c: number, w: number) => (state.beds ?? []).slice(0, bedCount(state)).some((b, i) => b && Math.abs(c + 0.5 - (1 + (i % 4) * 2)) < 1 && Math.abs(w + 0.5 - (i < 4 ? 1.3 : 3.5)) < 1.1);
           return (
             <g key={k} className="plot" onClick={open(k)}>
               <rect x={r.x * T} y={r.y * T} width={r.w * T} height={r.h * T} fill="#6b5233" rx="3" />
-              {(state.beds ?? []).slice(0, lvl + 2).map((b, i) => b && (
+              {(state.beds ?? []).slice(0, bedCount(state)).map((b, i) => b && (
                 <g key={`b${i}`} transform={`translate(${(r.x + 1 + (i % 4) * 2) * T} ${(r.y + (i < 4 ? 1.3 : 3.5)) * T})`}>
                   <rect x={-0.92 * T} y={-0.9 * T} width={1.84 * T} height={1.8 * T} rx="4" fill="#4a3620" stroke="#9c7b4d" strokeWidth="1.5" />
                   <text textAnchor="middle" y="6" fontSize={10 + 9 * Math.min(1, b.grown / PLANTS[b.plant].days)}>{ITEMS[b.plant].icon}</text>

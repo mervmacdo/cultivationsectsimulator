@@ -1,7 +1,7 @@
 // Each disciple's own day: rest, learn, cultivate, work their post, and decide what they want.
 // The patriarch sets posts and policies; everything below happens without a click.
 import {
-  BOON, INFIRMARY, BOOST_DAYS, BOTTLENECK, CRAFT_GAIN, CRAFT_TIER, GRUDGE, NEXT_REALM, STUDY, DROP_CHANCE, HUNT, HUNT_CLASH, HUNT_GROUNDS, HOSTILE, ITEMS, EVERYDAY_PILLS, LEARN_DAYS, POST_CONTRIBUTION, POSTS, PURSE_BURN, REALMS, SCROLL_REST, SMITH_DIG,
+  BOON, INFIRMARY, BOOST_DAYS, BOTTLENECK, CRAFT_GAIN, CRAFT_TIER, GRUDGE, NEXT_REALM, SPROUT, STUDY, DROP_CHANCE, HUNT, HUNT_CLASH, HUNT_GROUNDS, HOSTILE, ITEMS, EVERYDAY_PILLS, LEARN_DAYS, POST_CONTRIBUTION, POSTS, PURSE_BURN, REALMS, SCROLL_REST, SMITH_DIG,
 } from './data';
 import { pushEvent } from './events';
 import { chance, pick, randInt } from './rng';
@@ -16,7 +16,7 @@ import { isActive, readScroll, readyFor, scrollFor, techDay } from './techniques
 import { addItem, injure, log, meet, note, pushNews, takeItem } from './state';
 import { regard } from './memory';
 import { craftSpeed, idleReason, studying, takeUpCraft } from './craft';
-import { tendBeds } from './garden';
+import { sprout, tendBeds } from './garden';
 import { groundFor } from './ranks';
 import type { HuntGround } from './data';
 import type { Disciple, GameState } from './types';
@@ -211,6 +211,8 @@ function work(s: GameState, d: Disciple): void {
         shareTreasures(s, [d], [ground.drop]);
         credit(d, ground.drop, 1);
       }
+      const herb = sprout(s, SPROUT.hunt, `${d.name} digs up a % in the ${ground.label} and carries it home alive.`, ground.element);
+      if (herb) { credit(d, herb, 1); d.fx!.push(`+1 ${ITEMS[herb].icon}`); }
       const big = realmIndex(d.realm) >= 1;
       const bounty = 1 + sig(d, 'huntBounty') / 100;
       const low = Math.round(randInt(s, HUNT.stones[0], HUNT.stones[1]) * (1 + d.layer / 5) * ground.reward * bounty);

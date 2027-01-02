@@ -1,5 +1,5 @@
 // Where things come from and how they are made: the answer to "how do I get this pill?".
-import { ALLOTMENT, AUCTION_POOL, CRAFT_TIER, FOUNDATION_BREW_GAP, HUNT_GROUNDS, ITEMS, JOB_TEMPLATES, MARKET_POOL, PLANTS, RUMOUR, RUMOUR_PLACES, SECRET_REALMS, STUDY } from './data';
+import { ALLOTMENT, AUCTION_POOL, CRAFT_TIER, FOUNDATION_BREW_GAP, HUNT_GROUNDS, ITEMS, JOB_TEMPLATES, MARKET_POOL, PLANTS, RUMOUR, RUMOUR_PLACES, SECRET_REALMS, SPROUT, STUDY } from './data';
 import { canHunt } from './ranks';
 import { bedCount } from './garden';
 import type { GameState } from './types';
@@ -29,6 +29,14 @@ export function sourcesOf(s: GameState, id: string): Source[] {
   if (PLANTS[id]) {
     const bed = s.beds?.slice(0, bedCount(s)).some((b) => b?.plant === id);
     out.push({ text: bed ? 'Growing in your herb garden now.' : 'Can be grown in the herb garden once you have one to plant.', action: { kind: 'garden' }, ready: !!bed });
+  }
+  if (PLANTS[id]) {
+    for (const [g, h] of Object.entries(HUNT_GROUNDS)) {
+      if (h.element !== PLANTS[id].element) continue;
+      const locked = canHunt(s, g) ?? (s.renown < h.renown ? `Needs ${h.renown} renown.` : null);
+      out.push({ text: `Sometimes dug up alive by hunters in the ${h.label}.${locked ? ` ${locked}` : ''}`, action: { kind: 'hunt', ground: g }, ready: !locked });
+    }
+    out.push({ text: `Sometimes brought home alive from jobs, explorations, secret realms, beast tides and the tournament${ITEMS[id].value > SPROUT.common ? `, once the sect has ${Math.max(0, Math.ceil((ITEMS[id].value - SPROUT.common) / SPROUT.perRenown))} renown` : ''}.`, ready: ITEMS[id].value <= SPROUT.common + s.renown * SPROUT.perRenown });
   }
   if (RUMOURED.has(id) || (ITEMS[id].makes && ITEMS[id].value < RUMOUR.secret)) out.push({ text: 'In hidden places that rumours tell of. Rumours are sold at the Jade Lake market.', action: { kind: 'market' }, ready: true });
   if (ITEMS[id].makes && ITEMS[id].value <= STUDY.max) out.push({ text: 'Worked out by your own craftsmen when all its ingredients are in store.', ready: false });

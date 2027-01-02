@@ -1,5 +1,5 @@
 // Parties away from the sect: secret realms, jobs, steward errands. Resolved when they return.
-import { BOND, BOTTLENECK, EXPLORE_SITES, GRUDGE, ITEMS, OUTCOMES, PARTY_ORDERS, PERMADEATH, REALM_RIVALRY, RESCUE, SECRET_REALMS, riftId } from './data';
+import { BOND, BOTTLENECK, EXPLORE_SITES, GRUDGE, ITEMS, OUTCOMES, PARTY_ORDERS, PERMADEATH, REALM_RIVALRY, RESCUE, SECRET_REALMS, SPROUT, riftId } from './data';
 import { chance, pick, rand, randInt } from './rng';
 import { partyPower } from './rules';
 import { foundStones, shareTreasures } from './spoils';
@@ -12,6 +12,7 @@ import { progressAmbition } from './ai';
 import { bond, bondOf, mourn, remember } from './memory';
 import { bringFinds, maybeCall, where } from './calls';
 import { openHaul, strengthNow } from './haul';
+import { sprout } from './garden';
 import type { Disciple, GameState, Party } from './types';
 
 export function partiesDay(s: GameState, offline: boolean, watching = false): void {
@@ -133,6 +134,11 @@ function fight(s: GameState, p: Party, members: Disciple[], offline: boolean, wa
       addItem(s, p.extra.item, p.extra.qty);
       found.push(`${p.extra.qty} ${ITEMS[p.extra.item].label}`);
     }
+  }
+  // A living plant for the gardeners, if the trip went well enough to stop and dig.
+  if (!p.turnedBack && !hollow && base.loot >= 0.5 && p.kind !== 'errand') {
+    const herb = sprout(s, SPROUT[realm ? (site ? 'explore' : 'realm') : 'job'], `${members[0].name} brings a % home ${realm ? `from the ${label.replace(/^the /i, '')}` : 'from the road'}, roots and all.`, realm?.element);
+    if (herb) found.push(`a living ${ITEMS[herb].label} for the gardeners`);
   }
   if (won) s.renown += site ? 5 : realm ? 10 : 2;
   const layer = p.kind === 'realm' ? SECRET_REALMS[p.target].layer : undefined;

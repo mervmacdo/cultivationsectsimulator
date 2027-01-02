@@ -48,7 +48,7 @@ export function Beds({ state, run }: PanelProps) {
   return (
     <>
       <h3>🌱 Special beds <span className="muted small">{beds.filter(Boolean).length} of {beds.length}</span></h3>
-      <p className="small muted">Plants your people bring home can grow here. One from the stores is the seed, then it gives more for good. Gardeners fill an empty bed on their own.{state.buildings.garden < 5 ? ' Each garden level adds a bed.' : ''}</p>
+      <p className="small muted">Hunters and parties bring living plants home from every kind of trip, and your gardeners grow more of them here. They fill an empty bed on their own.{state.buildings.garden < 2 ? ' Level 2 has a bed for every kind.' : state.buildings.garden < 5 ? ' Each garden level ripens them faster.' : ''}</p>
       {!tended && <p className="small bad">Nobody tends the garden, so nothing ripens.</p>}
       <div className="beds">
         {beds.map((b, i) => (

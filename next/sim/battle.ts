@@ -1,7 +1,7 @@
 // Battles at the sect's own walls: rival raids and demon beast tides. Fought round by round. The enemy
 // shows its next move, and the patriarch answers with what the sect really has. The same rules decide a
 // battle nobody watches (away, or left to the elders), so watching never changes the odds, only choices do.
-import { ALLIANCE, BATTLE, BOTTLENECK, ESCAPE_MAX, GRUDGE, ITEMS, SACK_GRACE, THUNDER } from './data';
+import { ALLIANCE, BATTLE, BOTTLENECK, ESCAPE_MAX, GRUDGE, ITEMS, SACK_GRACE, SPROUT, THUNDER } from './data';
 import { tryBreak } from './bottleneck';
 import { fallSect } from './fall';
 import { mourn, remember } from './memory';
@@ -9,6 +9,7 @@ import { chance, pick, rand, randInt } from './rng';
 import { allyHelp, homeDefence, isAvailable, patriarchPower, patriarchReady, power } from './rules';
 import { insight } from './patriarch';
 import { scar } from './graves';
+import { sprout } from './garden';
 import { warOutcome } from './war';
 import { addItem, injure, log, ruinBuilding, takeItem } from './state';
 import { pay, stonesValue } from './stones';
@@ -179,6 +180,7 @@ export function battleAid(s: GameState, aid: BattleAid, ref?: string): string | 
 
 function win(s: GameState, b: Battle, offline: boolean): void {
   b.done = 'won';
+  if (b.kind === 'tide') sprout(s, SPROUT.event, 'Seeds from the deep wilds cling to the fallen beasts. A % is saved for the gardeners.');
   const how = b.kind === 'tide' ? 'in the fury of the battle against the beast tide' : 'in the heat of defending the sect';
   let text: string;
   if (b.kind === 'tide') {

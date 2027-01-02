@@ -181,13 +181,14 @@ describe('disciples who remember', () => {
   });
 
   it('a grudge keeps pulling loyalty down long after the event', () => {
-    const run = (hurt: boolean) => {
-      const s = newGame(7);
+    // Several sects: in any one of them, this disciple may leave or fall for other reasons.
+    const run = (hurt: boolean) => [1, 2, 3, 4, 5, 6].reduce((sum, seed) => {
+      const s = newGame(seed);
       const d = s.disciples[2];
       d.traits = [];
       if (hurt) remember(s, d, '⛓️', 'abandoned', -25);
-      return advanceDays(s, 100).disciples.find((x) => x.id === d.id)?.loyalty ?? 0;
-    };
+      return sum + (advanceDays(s, 100).disciples.find((x) => x.id === d.id)?.loyalty ?? 0);
+    }, 0) / 6;
     expect(run(true)).toBeLessThan(run(false) - 8);
   });
 

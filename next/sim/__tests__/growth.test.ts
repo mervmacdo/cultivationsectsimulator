@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { ITEMS, PLANTS, RUMOUR, STUDY, advanceDays, bedCount, buyRumour, dropSite, groundFor, healRate, newGame, plantBed, sendExplore, setFetch, siteOf, sourcesOf, treatAll, type GameState } from '..';
 import { newRumours } from '../rumours';
+import { sprout } from '../garden';
 import { partiesDay } from '../parties';
 import { discipleDay } from '../ai';
 
@@ -62,13 +63,44 @@ describe('the herb garden', () => {
 
   it('has more beds with every level, and refuses what does not grow', () => {
     const s = rich();
-    expect(bedCount(s)).toBe(3);
+    expect(bedCount(s)).toBe(4);
     s.buildings.garden = 3;
-    expect(bedCount(s)).toBe(5);
+    expect(bedCount(s)).toBe(Object.keys(PLANTS).length); // room for every kind
     s.items.wolfFang = 2; s.items.fireLotus = 1;
     expect(plantBed(s, 0, 'wolfFang').ok).toBe(false);
-    expect(plantBed(s, 5, 'fireLotus').ok).toBe(false);
+    expect(plantBed(s, 6, 'fireLotus').ok).toBe(false);
     expect(ok(plantBed(s, 3, 'fireLotus')).items.fireLotus).toBe(0);
+  });
+
+  it('a plant dug up on a trip goes to the gardeners at once, and a kind not yet grown comes first', () => {
+    const s = rich();
+    s.renown = 1000;
+    s.disciples[0].post = 'gardener';
+    const got = Object.keys(PLANTS).map(() => sprout(s, 1, 'A % comes home.'));
+    expect(new Set(got.slice(0, 4)).size).toBe(4); // four beds, four kinds
+    expect(s.beds!.map((b) => b.plant)).toEqual(got.slice(0, 4));
+    expect(s.items[got[0]!] ?? 0).toBe(got.slice(4).filter((g) => g === got[0]).length); // in the ground, not in a pill
+    expect(sprout(s, 0, '%')).toBeUndefined();
+  });
+
+  it('a new sect is not handed the rarest plants', () => {
+    const s = rich();
+    for (let i = 0; i < 40; i++) expect(ITEMS[sprout(s, 1, '%', 'fire')!].value).toBeLessThanOrEqual(60);
+  });
+
+  it('comes home from hunts, jobs, explorations and realms alike', () => {
+    for (const kind of ['job', 'explore', 'realm'] as const) {
+      let n = 0;
+      for (let i = 0; i < 30; i++) {
+        const s = newGame(100 + i);
+        const d = s.disciples[0];
+        Object.assign(d, { realm: 'core', layer: 9, partyId: 'p1' });
+        s.parties = [{ id: 'p1', kind, target: kind === 'job' ? 'j1' : kind === 'explore' ? 'bambooValley' : 'rift1', memberIds: [d.id], daysLeft: 1, totalDays: 3, title: 'Clear a den', danger: 10, order: 'safe', calls: [] }];
+        partiesDay(s, false);
+        if (s.log.some((l) => l.text.includes('roots and all'))) n++;
+      }
+      expect(n, kind).toBeGreaterThan(3);
+    }
   });
 
   it('every plant has a source outside the garden', () => {

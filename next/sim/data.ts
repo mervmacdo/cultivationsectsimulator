@@ -126,7 +126,7 @@ export const BUILDINGS: Record<BuildingId, { label: string; icon: string; cost: 
   hall: { label: 'Main Hall', icon: '🏯', cost: 200, max: 6, text: 'Sect level. Each level allows more buildings levels and renown.' },
   dorms: { label: 'Dormitories', icon: '🏠', cost: 120, max: 6, text: '+4 disciples per level.' },
   array: { label: 'Spirit Gathering Array', icon: '🔆', cost: 150, max: 5, text: '+15% cultivation per level, tribulation support, defence.' },
-  garden: { label: 'Herb Garden', icon: '🌱', cost: 100, max: 5, text: 'Lets gardeners work. Each level grows more.' },
+  garden: { label: 'Herb Garden', icon: '🌱', cost: 100, max: 5, text: 'Lets gardeners work. Each level grows more, and faster.' },
   alchemy: { label: 'Alchemy Room', icon: '⚗️', cost: 150, max: 5, text: 'Lets alchemists work. Each level brews faster.' },
   forge: { label: 'Forge', icon: '🔨', cost: 180, max: 5, text: 'Lets blacksmiths work. Each level forges faster.' },
   library: { label: 'Library', icon: '📚', cost: 160, max: 5, text: 'Holds manuals so disciples can learn them.' },
@@ -258,10 +258,13 @@ export const STARTING_ITEMS: Record<string, number> = {
   basicBreath: 1, talismanPattern: 1, qiPillRecipe: 1, healPillRecipe: 1, ironSwordPlan: 1, practiceText: 1, herb: 20, ore: 10, qiPill: 3, healPill: 2,
 };
 /** What grows in the garden's beds: days of one gardener's work for each harvest, and how many it gives. */
-export const PLANTS: Record<string, { days: number; yield: number }> = {
-  spiritMushroom: { days: 15, yield: 2 }, rareHerb: { days: 45, yield: 1 }, moonOrchid: { days: 35, yield: 1 },
-  thunderBamboo: { days: 45, yield: 1 }, goldGinseng: { days: 75, yield: 1 }, fireLotus: { days: 100, yield: 1 },
+export const PLANTS: Record<string, { days: number; yield: number; element: Element }> = {
+  spiritMushroom: { days: 15, yield: 2, element: 'wood' }, rareHerb: { days: 45, yield: 1, element: 'wood' }, moonOrchid: { days: 35, yield: 1, element: 'water' },
+  thunderBamboo: { days: 45, yield: 1, element: 'metal' }, goldGinseng: { days: 75, yield: 1, element: 'earth' }, fireLotus: { days: 100, yield: 1, element: 'fire' },
 };
+/** Chance that a living plant comes home: per kill on a hunt, and per trip, tide or tournament that went well.
+ *  An unknown sect is offered only common ones: worth up to `common`, and more with renown. */
+export const SPROUT = { hunt: 0.08, job: 0.3, explore: 0.6, realm: 0.6, event: 0.75, common: 60, perRenown: 0.5 };
 export const LEARN_DAYS = 20; // to learn a manual, halved with a scripture keeper
 
 // ---- Stones ----
